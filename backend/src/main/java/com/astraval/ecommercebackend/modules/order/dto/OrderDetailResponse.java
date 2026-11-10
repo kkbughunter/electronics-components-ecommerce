@@ -1,0 +1,38 @@
+package com.astraval.ecommercebackend.modules.order.dto;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.util.List;
+
+import com.astraval.ecommercebackend.modules.address.dto.AddressResponse;
+import com.astraval.ecommercebackend.modules.order.OrderStatus;
+import com.astraval.ecommercebackend.modules.order.PaymentStatus;
+
+public record OrderDetailResponse(
+        Long orderId,
+        String orderNumber,
+        Long userId,
+        String userEmail,
+        Long customerId,
+        String customerFirstName,
+        String customerLastName,
+        OrderStatus status,
+        PaymentStatus paymentStatus,
+        BigDecimal subtotalAmount,
+        BigDecimal shippingFee,
+        BigDecimal taxAmount,
+        BigDecimal discountAmount,
+        BigDecimal totalAmount,
+        String currency,
+        Long shippingAddressId,
+        Long billingAddressId,
+        String contactPhone,
+        LocalDate expectedDeliveryDate,
+        AddressResponse shippingAddress,
+        AddressResponse billingAddress,
+        LocalDateTime createdDt,
+        LocalDateTime modifiedDt,
+        List<OrderItemResponse> items,
+        List<OrderTrackingResponse> tracking) {
+}
