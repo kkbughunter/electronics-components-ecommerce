@@ -496,3 +496,12 @@ CREATE TABLE payment_audit_log (
 * Storage on same VPS
 
 ---
+
+
+## New-order administrator emails
+
+After an order is committed, a background worker emails the registered addresses of active users with an active ADMIN or SUPER_ADMIN role. Each address receives one message with the order number, customer/contact details, shipping and billing addresses, payment status, item quantities/prices, and totals. Failed or rolled-back orders do not send notifications.
+
+Delivery uses the existing MAIL_HOST, MAIL_PORT, MAIL_USERNAME, MAIL_PASSWORD and SMTP settings. Optional timeouts (milliseconds): MAIL_SMTP_CONNECTION_TIMEOUT (5000), MAIL_SMTP_READ_TIMEOUT (10000), MAIL_SMTP_WRITE_TIMEOUT (10000).
+
+Email failures are logged and do not fail checkout. Delivery uses a bounded in-memory queue; it is not a durable outbox and does not retry failed deliveries automatically.

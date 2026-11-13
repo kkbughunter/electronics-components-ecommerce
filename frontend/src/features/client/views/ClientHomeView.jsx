@@ -12,6 +12,7 @@ import StoreFooter from "../components/StoreFooter";
 import StoreIcon from "../components/StoreIcon";
 import ProductImage from "../components/ProductImage";
 import ProductCard from "../components/ProductCard";
+import PromotionCarousel from "../components/PromotionCarousel";
 import useClientCategories from "../hooks/useClientCategories";
 import useClientProducts from "../hooks/useClientProducts";
 import useCart from "../hooks/useCart";
@@ -61,10 +62,8 @@ export default function ClientHomeView() {
   } = useCart({ enabled: customer });
   const [banners, setBanners] = useState([]);
   const [campaigns, setCampaigns] = useState([]);
-  const [bannerIndex, setBannerIndex] = useState(0);
   const [showAllCollections, setShowAllCollections] = useState(false);
   const filtered = Boolean(filters.q || filters.categoryId);
-  const banner = banners[bannerIndex];
   const category = categories.find(
     (item) => String(item.categoryId) === filters.categoryId,
   );
@@ -89,11 +88,11 @@ export default function ClientHomeView() {
         }
       }
       if (!active) return;
-      setBanners(next);
+      setBanners(next.filter((item) => item.isActive !== false));
       setCampaigns(
         sliders.status === "fulfilled" &&
           Array.isArray(sliders.value?.data?.data)
-          ? sliders.value.data.data
+          ? sliders.value.data.data.filter((item) => item.isActive !== false)
           : [],
       );
     };
@@ -149,105 +148,46 @@ export default function ClientHomeView() {
         cartCount={customer ? cartCount : null}
       />
       <main id="main-content" className="store-container" tabIndex="-1">
-        {!filtered && (
+        {!filtered && (banners.length > 0 ? (
+          <PromotionCarousel hero onOpen={openCampaign} slides={banners.map((item) => ({
+            id: item.mainBannerId,
+            imageUrl: item.imageUrl,
+            eyebrow: item.badgeText || item.subheadline,
+            title: item.headline,
+            description: item.description,
+            ctaLabel: item.primaryCtaLabel,
+            targetUrl: item.primaryCtaUrl,
+            secondaryCtaLabel: item.secondaryCtaLabel,
+            secondaryCtaUrl: item.secondaryCtaUrl,
+          }))} />
+        ) : (
           <section className="store-hero" aria-label="Welcome to Villpo">
             <div className="store-hero-copy">
-              <p className="store-eyebrow">
-                <span />
-                {banner?.badgeText ||
-                  banner?.subheadline ||
-                  "FOR THE MAKERS. THE THINKERS. THE BUILDERS."}
-              </p>
-              <h1>
-                {banner?.headline || (
-                  <>
-                    Your next big idea.
-                    <br />
-                    <em>Starts with a small part.</em>
-                  </>
-                )}
-              </h1>
+              <p className="store-eyebrow"><span />FOR THE MAKERS. THE THINKERS. THE BUILDERS.</p>
+              <h1>Your next big idea.<br /><em>Starts with a small part.</em></h1>
               <p className="store-hero-description">
-                {banner?.description ||
-                  "Boards, sensors, modules and everything in between. Bring your next project to life, one component at a time."}
+                Boards, sensors, modules and everything in between. Bring your next project to life, one component at a time.
               </p>
               <div className="store-hero-actions">
-                <button
-                  type="button"
-                  className="store-button"
-                  onClick={() =>
-                    banner
-                      ? openCampaign(banner.primaryCtaUrl)
-                      : scrollToProducts()
-                  }
-                >
-                  {banner?.primaryCtaLabel || "Explore components"}
-                  <StoreIcon name="arrow" />
+                <button type="button" className="store-button" onClick={scrollToProducts}>
+                  Explore components<StoreIcon name="arrow" />
                 </button>
-                {banner?.secondaryCtaLabel && banner?.secondaryCtaUrl ? (
-                  <button
-                    type="button"
-                    className="store-text-link"
-                    onClick={() => openCampaign(banner.secondaryCtaUrl)}
-                  >
-                    {banner.secondaryCtaLabel}
-                  </button>
-                ) : (
-                  <a href="#categories" className="store-text-link">
-                    Browse categories
-                  </a>
-                )}
+                <a href="#categories" className="store-text-link">Browse categories</a>
               </div>
-              {banners.length > 1 && (
-                <div className="store-slider-controls" aria-label="Promotions">
-                  {banners.map((item, index) => (
-                    <button
-                      key={item.mainBannerId || index}
-                      type="button"
-                      aria-label={`Show promotion ${index + 1}`}
-                      aria-pressed={index === bannerIndex}
-                      onClick={() => setBannerIndex(index)}
-                    >
-                      <span />
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
-            <div
-              className={`store-hero-visual ${banner?.imageUrl ? "has-image" : ""}`}
-            >
-              {banner?.imageUrl ? (
-                <ProductImage
-                  src={banner.imageUrl}
-                  alt={banner.headline || "Featured collection"}
-                  loading="eager"
-                />
-              ) : (
-                <div className="store-circuit" aria-hidden="true">
-                  <div className="store-circuit-ring ring-one" />
-                  <div className="store-circuit-ring ring-two" />
-                  <div className="store-circuit-line line-one" />
-                  <div className="store-circuit-line line-two" />
-                  <span className="store-circuit-label label-one">
-                    CREATE. CONNECT. BUILD.
-                  </span>
-                  <div className="store-chip">
-                    <StoreIcon name="chip" />
-                    <span>
-                      IDEAS
-                      <br />
-                      START HERE
-                    </span>
-                  </div>
-                  <span className="store-circuit-label label-two">
-                    <span /> READY FOR YOUR NEXT PROJECT
-                  </span>
-                </div>
-              )}
+            <div className="store-hero-visual">
+              <div className="store-circuit" aria-hidden="true">
+                <div className="store-circuit-ring ring-one" />
+                <div className="store-circuit-ring ring-two" />
+                <div className="store-circuit-line line-one" />
+                <div className="store-circuit-line line-two" />
+                <span className="store-circuit-label label-one">CREATE. CONNECT. BUILD.</span>
+                <div className="store-chip"><StoreIcon name="chip" /><span>IDEAS<br />START HERE</span></div>
+                <span className="store-circuit-label label-two"><span /> READY FOR YOUR NEXT PROJECT</span>
+              </div>
             </div>
           </section>
-        )}
+        ))}
 
         {!filtered && (
           <div className="store-benefits">
@@ -433,30 +373,15 @@ export default function ClientHomeView() {
 
         <section id="featured" className="store-section">
           {campaigns.length > 0 && (
-            <div className="store-campaign-grid">
-              {campaigns.map((item) => (
-                <article className="store-campaign" key={item.homeSliderId}>
-                  <div>
-                    <p className="store-eyebrow">
-                      {item.subtitle || "IN THE SPOTLIGHT"}
-                    </p>
-                    <h2>{item.title}</h2>
-                    {item.description && <p>{item.description}</p>}
-                    <button
-                      className="store-text-link"
-                      type="button"
-                      onClick={() => openCampaign(item.targetUrl)}
-                    >
-                      {item.ctaLabel || "Explore collection"}
-                      <StoreIcon name="arrow" />
-                    </button>
-                  </div>
-                  {item.imageUrl && (
-                    <ProductImage src={item.imageUrl} alt={item.title} />
-                  )}
-                </article>
-              ))}
-            </div>
+            <PromotionCarousel onOpen={openCampaign} slides={campaigns.map((item) => ({
+              id: item.homeSliderId,
+              imageUrl: item.imageUrl,
+              eyebrow: item.subtitle,
+              title: item.title,
+              description: item.description,
+              ctaLabel: item.ctaLabel || "Explore collection",
+              targetUrl: item.targetUrl,
+            }))} />
           )}
           <div className="store-project-callout">
             <span className="store-project-icon">

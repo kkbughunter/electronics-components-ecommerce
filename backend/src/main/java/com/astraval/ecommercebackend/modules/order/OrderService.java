@@ -13,6 +13,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.astraval.ecommercebackend.common.exception.BadRequestException;
@@ -61,6 +62,7 @@ public class OrderService {
     private final CustomerRepository customerRepository;
     private final AddressRepository addressRepository;
     private final SecurityUtil securityUtil;
+    private final ApplicationEventPublisher events;
 
     public OrderService(
             OrderRepository orderRepository,
@@ -69,7 +71,8 @@ public class OrderService {
             UserRepository userRepository,
             CustomerRepository customerRepository,
             AddressRepository addressRepository,
-            SecurityUtil securityUtil) {
+            SecurityUtil securityUtil,
+            ApplicationEventPublisher events) {
         this.orderRepository = orderRepository;
         this.orderTrackingEventRepository = orderTrackingEventRepository;
         this.productRepository = productRepository;
@@ -77,6 +80,7 @@ public class OrderService {
         this.customerRepository = customerRepository;
         this.addressRepository = addressRepository;
         this.securityUtil = securityUtil;
+        this.events = events;
     }
 
     @Transactional
@@ -193,7 +197,9 @@ public class OrderService {
         addTrackingEvent(savedOrder, OrderStatus.PLACED, null, "Order placed", actorUserId);
 
         Order updatedOrder = orderRepository.save(savedOrder);
-        return toOrderDetailResponse(updatedOrder);
+        OrderDetailResponse response = toOrderDetailResponse(updatedOrder);
+        events.publishEvent(new OrderPlacedEvent(response));
+        return response;
     }
 
     @Transactional(readOnly = true)

@@ -10,6 +10,8 @@ All API requests and image fixtures are intercepted in the browser. The script d
 
 The default browser is installed Microsoft Edge. Set `PLAYWRIGHT_CHANNEL=chrome` to use installed Chrome. `STOREFRONT_URL` overrides the default `http://127.0.0.1:5173`.
 
+Run `node tests/promotions.browser.mjs` with the same setup to check the default hero, inactive banners, full-image overlays at three viewport widths, banner and slider navigation, hidden-slide accessibility, reduced motion, and CTA links. Screenshots are saved as `villpo-promotion-*.png` in the OS temporary directory.
+
 Screenshots use test-only catalog data and are saved to `villpo-storefront-qa` in the OS temporary directory. Production catalog data is never replaced by these fixtures.
 
 ## Admin and super-admin drawers
