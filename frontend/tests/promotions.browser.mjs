@@ -54,13 +54,23 @@ try {
         const image = el.querySelector("img");
         const bounds = el.getBoundingClientRect();
         const imageBounds = image.getBoundingClientRect();
+        const copy = el.querySelector(".store-promotion-copy");
         return { fit: getComputedStyle(image).objectFit, width: bounds.width, imageWidth: imageBounds.width,
           height: bounds.height, imageHeight: imageBounds.height,
+          imageRatio: image.naturalWidth / image.naturalHeight,
+          copyWidth: copy.getBoundingClientRect().width,
+          copyBlur: getComputedStyle(copy).backdropFilter,
+          imageBlur: getComputedStyle(image).filter,
+          slideBlur: getComputedStyle(el).backdropFilter,
           duration: getComputedStyle(el).transitionDuration };
       });
       assert.equal(geometry.fit, "contain");
       assert.equal(geometry.imageWidth, geometry.width);
-      assert.equal(geometry.imageHeight, geometry.height);
+      assert.ok(Math.abs(geometry.imageWidth / geometry.imageHeight - geometry.imageRatio) < 0.01, "Image keeps its original aspect ratio");
+      assert.ok(geometry.copyWidth < geometry.width, "Readability panel does not cover the entire image");
+      assert.equal(geometry.copyBlur, "blur(6px)");
+      assert.equal(geometry.imageBlur, "none");
+      assert.equal(geometry.slideBlur, "none");
       assert.ok(geometry.duration.includes("0.65s"));
     }
     await hero.screenshot({ path: join(tmpdir(), `villpo-promotion-${width}.png`) });

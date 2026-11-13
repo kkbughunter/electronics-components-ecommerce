@@ -4,6 +4,8 @@ import CreateProductForm from "../components/CreateProductForm";
 import { useNavigate } from "react-router-dom";
 import AdminConsoleLayout from "../components/AdminConsoleLayout";
 import ProductTable from "../components/ProductTable";
+import ProductTransfer from "../components/ProductTransfer";
+import { hasAnyRole } from "../../../core/auth/session";
 import useAdminDashboard from "../hooks/useAdminDashboard";
 
 const AdminProductsView = ({ createInitiallyOpen = false }) => {
@@ -39,6 +41,7 @@ const AdminProductsView = ({ createInitiallyOpen = false }) => {
       searchPlaceholder="Search products..."
       topActions={
         <div className="flex flex-wrap justify-end gap-2">
+          {hasAnyRole(["SUPER_ADMIN"]) && <ProductTransfer onImported={refreshProducts} />}
           <button
             type="button"
             onClick={refreshProducts}

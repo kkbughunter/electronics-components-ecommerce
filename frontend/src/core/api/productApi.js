@@ -2,6 +2,8 @@ import ENDPOINTS from "../config/endpoints";
 import apiClient from "./apiClient";
 
 const productApi = {
+  exportProducts: () => apiClient.get(`${ENDPOINTS.PRODUCTS.ADMIN_LIST}/export`),
+  importProducts: (rows) => apiClient.post(`${ENDPOINTS.PRODUCTS.ADMIN_LIST}/import`, { rows }),
   getActiveProducts: (params) =>
     apiClient.get(ENDPOINTS.PRODUCTS.ACTIVE_LIST, { params }),
   getActiveCategoriesWithProducts: (params) =>

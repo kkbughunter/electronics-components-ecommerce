@@ -1,3 +1,4 @@
+import PromotionExpiry from "../components/PromotionExpiry";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import homeSliderApi from "../../../core/api/homeSliderApi";
 import getApiErrorMessage from "../../../core/utils/apiError";
@@ -392,6 +393,7 @@ const AdminSlidersView = () => {
                       <th className="px-3 py-2">Details</th>
                       <th className="px-3 py-2">Placement</th>
                       <th className="px-3 py-2">Order</th>
+                      <th className="px-3 py-2">Ends in</th>
                       <th className="px-3 py-2">Status</th>
                       <th className="px-3 py-2">Actions</th>
                     </tr>
@@ -457,6 +459,7 @@ const AdminSlidersView = () => {
                             </span>
                           </div>
                         </td>
+                        <td className="px-3 py-2"><PromotionExpiry endDt={slider.endDt} /></td>
                         <td className="px-3 py-2">
                           <span
                             className={`rounded-full px-2 py-1 text-xs font-semibold ${
@@ -570,7 +573,7 @@ const AdminSlidersView = () => {
             </label>
 
             {canUploadImage ? (
-              <SingleImagePicker file={imageFile} existingUrl={form.imageUrl} onChange={setImageFile} width={1200} height={600} disabled={isSubmitting} required />
+              <SingleImagePicker file={imageFile} existingUrl={form.imageUrl} onChange={setImageFile} width={1600} height={500} disabled={isSubmitting} required />
             ) : form.imageUrl ? <img src={form.imageUrl} alt="Current image" className="max-h-48 rounded-lg object-contain" /> : null}
 
             <div className="grid gap-3 md:grid-cols-2">
