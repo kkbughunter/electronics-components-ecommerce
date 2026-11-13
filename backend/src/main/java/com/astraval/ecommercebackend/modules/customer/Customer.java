@@ -30,9 +30,16 @@ public class Customer {
     @Column(name = "customer_id")
     private Long customerId;
 
-    @OneToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "user_id", nullable = false, unique = true)
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", unique = true)
     private User user;
+    private String customerType = "ONLINE";
+    private String businessName;
+    private String contactEmail;
+    private String contactPhone;
+    private String gstin;
+    private String stateCode;
+    @Column(length=1000) private String businessAddress;
 
     @Column(name = "first_name", length = 100, nullable = false)
     private String firstName;

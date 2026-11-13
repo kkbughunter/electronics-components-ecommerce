@@ -1,3 +1,5 @@
+import TaxBreakdown from "../../backoffice/TaxBreakdown";
+import BillDownloadButton from "../../backoffice/BillDownloadButton";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import orderApi from "../../../core/api/orderApi";
@@ -60,7 +62,7 @@ const getPaymentStatusBadgeClass = (status) => {
   }
 };
 
-const buildInvoiceNumber = (orderId) => `INV-${String(orderId || 0).padStart(8, "0")}`;
+
 
 const isWithinDays = (value, dayRange) => {
   if (dayRange === "ALL") {
@@ -113,7 +115,7 @@ const AdminInvoicesView = () => {
       const datePass = isWithinDays(item?.createdDt, filters.dateRange);
       const text = [
         item?.orderNumber,
-        buildInvoiceNumber(item?.orderId),
+        (item?.invoiceNumber || `Order #${item?.orderId}`),
         item?.customerFirstName,
         item?.customerLastName,
       ]
@@ -274,7 +276,7 @@ const AdminInvoicesView = () => {
             <table className="min-w-full border-collapse">
               <thead>
                 <tr className="border-b border-[#edf0f3] text-left text-xs uppercase tracking-[0.08em] text-[#94a3b8]">
-                  <th className="px-4 py-2">Invoice #</th>
+                  <th className="px-4 py-2">Invoice / order</th>
                   <th className="px-4 py-2">Order</th>
                   <th className="px-4 py-2">Customer</th>
                   <th className="px-4 py-2">Order Date</th>
@@ -296,7 +298,7 @@ const AdminInvoicesView = () => {
                       onClick={() => openInvoice(order.orderId)}
                       className="cursor-pointer border-b border-[#f1f5f9] text-sm text-[#334155] hover:bg-[#f8fafc]"
                     >
-                      <td className="px-4 py-3 font-semibold text-[#111827]">{buildInvoiceNumber(order.orderId)}</td>
+                      <td className="px-4 py-3 font-semibold text-[#111827]">{order.invoiceNumber || `Legacy order #${order.orderId}`}</td>
                       <td className="px-4 py-3">{order.orderNumber}</td>
                       <td className="px-4 py-3">
                         {[order?.customerFirstName, order?.customerLastName].filter(Boolean).join(" ") || "-"}
@@ -344,7 +346,7 @@ const AdminInvoicesView = () => {
       <AdminRightPanel
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
-        title={selectedOrderId ? `Invoice ${buildInvoiceNumber(selectedOrderId)}` : "Invoice Details"}
+        title={selectedOrderId ? selectedOrder?.invoiceNumber || `Order #${selectedOrderId}` : "Invoice Details"}
         subtitle={selectedOrder?.orderNumber ? `Order ${selectedOrder.orderNumber}` : "Itemized invoice details"}
       >
         {!selectedOrderId ? (
@@ -353,6 +355,7 @@ const AdminInvoicesView = () => {
           <p className="text-sm text-[#64748b]">Loading invoice details...</p>
         ) : (
           <div className="space-y-4">
+            <BillDownloadButton orderId={selectedOrderId} /><TaxBreakdown quote={selectedOrder?.taxBreakdown} />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-xs uppercase tracking-[0.08em] text-[#94a3b8]">Billing Summary</p>

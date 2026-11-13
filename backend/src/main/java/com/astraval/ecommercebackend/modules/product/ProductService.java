@@ -39,6 +39,8 @@ public class ProductService {
     private static final Sort PRODUCT_SORT = Sort.by(Sort.Direction.DESC, "createdDt");
     private static final Sort CATEGORY_SORT = Sort.by(Sort.Direction.ASC, "categoryName");
 
+    private final com.astraval.ecommercebackend.modules.backoffice.InventoryService inventory;
+    private final com.astraval.ecommercebackend.modules.backoffice.CompanyService company;
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
     private final SecurityUtil securityUtil;
@@ -52,7 +54,10 @@ public class ProductService {
             SecurityUtil securityUtil,
             UploadService uploadService,
             UploadRepository uploadRepository,
-            ProductReviewService productReviewService) {
+            ProductReviewService productReviewService,
+            com.astraval.ecommercebackend.modules.backoffice.InventoryService inventory,
+            com.astraval.ecommercebackend.modules.backoffice.CompanyService company) {
+        this.inventory=inventory;this.company=company;
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
         this.securityUtil = securityUtil;
@@ -91,7 +96,7 @@ public class ProductService {
         product.setPrice(request.price());
         product.setMaxPrice(resolveMaxPrice(request.maxPrice(), request.price()));
         product.setGstPercentage(request.gstPercentage());
-        product.setStockQuantity(request.stockQuantity());
+        product.setStockQuantity(0);
         product.setWidthCm(request.widthCm());
         product.setHeightCm(request.heightCm());
         product.setWeightKg(request.weightKg());
@@ -102,6 +107,7 @@ public class ProductService {
         product.setCreatedBy(actorUserId);
         product.setCreatedDt(LocalDateTime.now());
         Product savedProduct = productRepository.save(product);
+        inventory.apply(savedProduct,request.stockQuantity(),"OPENING_STOCK",savedProduct.getProductId().toString(),actorUserId);
         validateMainImageUploadId(savedProduct.getMainImageUploadId(), savedProduct.getProductId());
         return toProductResponse(savedProduct);
     }
@@ -109,7 +115,7 @@ public class ProductService {
     @Transactional
     public ProductResponse updateProduct(Long productId, UpdateProductRequest request) {
         Long actorUserId = getCurrentUserId();
-        Product product = productRepository.findById(productId)
+        Product product = productRepository.findForStockUpdate(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
 
         product.setName(request.name().trim());
@@ -117,7 +123,13 @@ public class ProductService {
         product.setPrice(request.price());
         product.setMaxPrice(resolveMaxPrice(request.maxPrice(), request.price()));
         product.setGstPercentage(request.gstPercentage());
-        product.setStockQuantity(request.stockQuantity());
+        if(!java.util.Objects.equals(product.getStockQuantity(),request.stockQuantity())) {
+            if(request.expectedStockQuantity()==null || !java.util.Objects.equals(request.expectedStockQuantity(),product.getStockQuantity()))
+                throw new BadRequestException("Stock changed or its original value is missing. Reload the product before adjusting inventory.");
+            inventory.apply(product,request.stockQuantity()-product.getStockQuantity(),"CATALOG_ADJUSTMENT",java.util.UUID.randomUUID().toString(),actorUserId);
+        }
+        var floor=company.cost(product);
+        if(floor!=null && request.price().compareTo(floor)<=0)throw new BadRequestException("Selling price must be strictly above purchase cost");
         product.setWidthCm(request.widthCm());
         product.setHeightCm(request.heightCm());
         product.setWeightKg(request.weightKg());

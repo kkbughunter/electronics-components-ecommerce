@@ -1,0 +1,47 @@
+# Backoffice setup and operation
+
+This update adds the Backoffice menu to the existing console. Superadmins manage Vendors, Purchase orders, Company details and Price changes. Admins and superadmins can manage Business customers and Create sale.
+
+## Upgrade an existing database
+
+1. Back up PostgreSQL and stop application writers.
+2. Run [2026-11-13-backoffice.sql](migrations/2026-11-13-backoffice.sql) against a staging copy, verify it, then apply it to the target database before starting this backend version. Hibernate schema updates alone do not backfill product versions or historical stock markers.
+3. Start the backend and frontend together. The migration preserves stock balances; it records opening audit entries and does not invent purchase costs or historical tax invoices.
+4. Create vendor/product mappings for existing products to establish purchase costs. **Unknown costs block new sales**, including online checkout. Ensure catalog sale prices exceed the selected cost policy before reopening checkout.
+5. In Company details, configure the real seller name, address, state, GST registration/GSTIN, invoice prefix, phone and email. Set each product's HSN and sale unit. The product GST percentage is the **combined** rate; prices exclude GST.
+6. Enable live billing after verifying these settings. Until then, PDFs are explicitly marked **DEVELOPMENT BILL – NOT A TAX INVOICE**. Missing seller state produces estimated GST. An unregistered company charges no GST.
+7. Keep the existing SMTP configuration enabled to deliver order and negotiation notifications. Active ADMIN/SUPER_ADMIN accounts receive new-order emails; only active SUPER_ADMIN accounts receive admin-negotiation notices. Failed email delivery is logged; orders stay committed and negotiation history remains in Price changes.
+
+## Purchase-cost policy
+
+Company details offers `HIGHEST`, `LATEST`, and `AVERAGE`:
+
+| Policy | Baseline |
+| --- | --- |
+| Highest known | Highest per-piece vendor quote or actual receipt cost ever recorded |
+| Latest receipt | Most recent actual received per-piece cost |
+| Weighted average | Existing on-hand quantity × its average cost, plus incoming quantity × actual cost, divided by the resulting quantity |
+
+Latest and average fall back to highest known cost until receipts establish those values. Policies compare tax-exclusive purchase and sale values. Item and whole-order discounts must leave **every item's effective price strictly above** its baseline. Superadmins have no bypass. Changing policy affects subsequent sales, never existing bills.
+
+## Purchasing and receiving
+
+Create a vendor, then use Products & prices to map supplied catalog products. The same product may belong to several vendors. Define purchase units and pieces per unit: for example, 1 BOX × 10 pieces adds 10 catalog pieces when received.
+
+Create a purchase order and save its draft. Submit it when ready. In Receive delivery, enter only the new delivery's quantity, leaving other lines at zero. Actual products, units and prices can differ from the order; changes require a reason. For substitutes, explicitly record how many originally ordered pieces are fulfilled. For the same product, fulfilled and received pieces must match. Only products mapped to the vendor can be received.
+
+Each posted receipt atomically updates stock, purchase-cost baselines and fulfilled quantities. Retry protection prevents double receipt. Stale versions require reloading the purchase order. Partial receipts remain open; close an unreceived balance with a reason. Posted receipts preserve their original details and cannot be edited or reversed through this release. Inspect receipt history before making any operational correction. Product stock adjustments are separately audited.
+
+## Direct sales and bills
+
+Create/select a business customer, then add items and quantities in Create sale. Change per-piece prices or apply an order discount with a reason. Review the server-calculated tax totals, then create the order. Stock deduction and bill issuance happen together; a bill validation failure rolls back the entire sale. Admin price changes notify superadmins immediately and **do not wait for approval**.
+
+Payment starts as PENDING. Use the existing superadmin order payment-status controls to record payment; this update does not give admins payment verification authority or add a separate cash/tender ledger.
+
+Download bill PDF from the sale confirmation, order details or invoice listing. The backend generates the PDF using Apache PDFBox and embedded Noto Sans (license in `src/main/resources/fonts/OFL.txt`). It follows `Bill_template.png`, supports multiple pages and stores immutable seller, buyer, delivery, product and tax details. Current billing and shipping addresses are captured separately. Old orders without verified snapshots remain legacy orders; the system will not invent historic tax invoices.
+
+Same-state supply splits GST into CGST + SGST/UTGST; interstate supply uses IGST. Place of supply defaults to shipping state online and customer state for manual sales, with a manual destination override. The existing delivery-fee calculation/tax policy is retained. Government e-invoice/IRN submission, receipt reversal and credit-note workflows are outside this release.
+
+## Verification
+
+Backend: `gradlew.bat test`. Frontend: `npm test`, `npm run build`, and `npx eslint src/features/backoffice`. Browser: start Vite, then run `node tests/backoffice.browser.mjs` using the optional Playwright setup in `frontend/tests/README.md`. Browser API calls are mocked; integration tests use H2 and mock email. PostgreSQL staging migration and real SMTP delivery must be verified in the deployment environment.

@@ -1,6 +1,8 @@
 package com.astraval.ecommercebackend.modules.order;
 
 import java.math.BigDecimal;
+import com.astraval.ecommercebackend.modules.backoffice.*;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -63,6 +65,11 @@ public class OrderService {
     private final AddressRepository addressRepository;
     private final SecurityUtil securityUtil;
     private final ApplicationEventPublisher events;
+    private final InventoryService inventory;
+    private final CompanyService company;
+    private final TaxService taxes;
+    private final InvoiceService invoices;
+    private final ObjectMapper json;
 
     public OrderService(
             OrderRepository orderRepository,
@@ -72,7 +79,8 @@ public class OrderService {
             CustomerRepository customerRepository,
             AddressRepository addressRepository,
             SecurityUtil securityUtil,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events, InventoryService inventory, CompanyService company,
+            TaxService taxes, InvoiceService invoices, ObjectMapper json) {
         this.orderRepository = orderRepository;
         this.orderTrackingEventRepository = orderTrackingEventRepository;
         this.productRepository = productRepository;
@@ -81,6 +89,7 @@ public class OrderService {
         this.addressRepository = addressRepository;
         this.securityUtil = securityUtil;
         this.events = events;
+        this.inventory=inventory; this.company=company; this.taxes=taxes; this.invoices=invoices; this.json=json;
     }
 
     @Transactional
@@ -133,6 +142,11 @@ public class OrderService {
         order.setCreatedBy(actorUserId);
         order.setModifiedBy(actorUserId);
 
+        if (itemRequests.stream().anyMatch(item -> item == null || item.productId() == null || item.quantity() == null || item.quantity()<1))
+            throw new BadRequestException("Each order item requires a valid product and quantity");
+        var settings=company.lock();
+        var lockedProducts=inventory.lock(itemRequests.stream().map(PlaceOrderItemRequest::productId).toList());
+        if(lockedProducts.size()!=itemRequests.size()) throw new BadRequestException("Duplicate products in order");
         List<OrderItem> orderItems = new ArrayList<>();
         BigDecimal subtotal = ZERO;
         BigDecimal totalTax = ZERO;
@@ -144,8 +158,7 @@ public class OrderService {
                 throw new BadRequestException("Each order item must include valid product id and quantity");
             }
 
-            Product product = productRepository.findById(itemRequest.productId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + itemRequest.productId()));
+            Product product = lockedProducts.get(itemRequest.productId());
 
             if (!Boolean.TRUE.equals(product.getIsActive())) {
                 throw new BadRequestException("Inactive product cannot be ordered: " + product.getProductId());
@@ -156,8 +169,7 @@ public class OrderService {
                 throw new BadRequestException("Insufficient stock for product: " + product.getProductId());
             }
 
-            product.setStockQuantity(availableStock - itemRequest.quantity());
-            product.setModifiedBy(actorUserId);
+            inventory.apply(product,-itemRequest.quantity(),"ONLINE_SALE",order.getOrderNumber(),actorUserId);
 
             BigDecimal unitPrice = product.getPrice().setScale(2, RoundingMode.HALF_UP);
             BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(itemRequest.quantity()))
@@ -174,6 +186,7 @@ public class OrderService {
             OrderItem orderItem = new OrderItem();
             orderItem.setOrder(order);
             orderItem.setProduct(product);
+            orderItem.setPurchaseCostAtSale(company.valuationCost(product));
             orderItem.setProductName(product.getName());
             orderItem.setUnitPrice(unitPrice);
             orderItem.setQuantity(itemRequest.quantity());
@@ -185,6 +198,19 @@ public class OrderService {
         BigDecimal totalAmount = subtotal.add(shippingFee).add(totalTax).subtract(DISCOUNT_AMOUNT)
                 .setScale(2, RoundingMode.HALF_UP);
 
+        var shipping = addressRepository.findByAddressIdAndUserUserIdAndIsActiveTrue(shippingAddressId,actorUserId).orElseThrow();
+        var buyer = customerRepository.findByUserUserId(actorUserId).orElse(null);
+        var quote = taxes.calculate(orderItems.stream().map(item -> new TaxService.Input(item.getProduct().getProductId(),item.getProductName(),
+            item.getProduct().getHsnCode(),item.getProduct().getBaseUnit(),item.getQuantity(),item.getUnitPrice(),item.getUnitPrice(),
+            settings.isGstRegistered()?item.getProduct().getGstPercentage():BigDecimal.ZERO,company.cost(item.getProduct()))).toList(),DISCOUNT_AMOUNT,settings.getStateCode(),shipping.getState());
+        subtotal=quote.subtotal(); totalTax=quote.tax(); totalAmount=quote.total().add(shippingFee);
+        var billing = addressRepository.findByAddressIdAndUserUserIdAndIsActiveTrue(billingAddressId,actorUserId).orElseThrow();
+        order.setBuyerName(billing.getFullName()); order.setBuyerEmail(user.getEmail());
+        order.setBuyerAddress(java.util.stream.Stream.of(billing.getLine1(),billing.getLine2(),billing.getCity(),billing.getState(),billing.getPostalCode()).filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.joining(", ")));
+        order.setDeliveryAddressSnapshot(java.util.stream.Stream.of(shipping.getLine1(),shipping.getLine2(),shipping.getCity(),shipping.getState(),shipping.getPostalCode()).filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.joining(", ")));
+        order.setPlaceOfSupply(States.code(shipping.getState())); order.setBuyerGstin(buyer==null?null:buyer.getGstin());
+        order.setCustomerId(buyer==null?null:buyer.getCustomerId());order.setStockCommitted(true);
+        try {order.setTaxSnapshot(json.writeValueAsString(quote));}catch(Exception ex){throw new IllegalStateException(ex);}
         order.setSubtotalAmount(subtotal);
         order.setShippingFee(shippingFee);
         order.setTaxAmount(totalTax);
@@ -197,6 +223,7 @@ public class OrderService {
         addTrackingEvent(savedOrder, OrderStatus.PLACED, null, "Order placed", actorUserId);
 
         Order updatedOrder = orderRepository.save(savedOrder);
+        invoices.issue(updatedOrder,quote);
         OrderDetailResponse response = toOrderDetailResponse(updatedOrder);
         events.publishEvent(new OrderPlacedEvent(response));
         return response;
@@ -229,10 +256,10 @@ public class OrderService {
     @Transactional
     public OrderDetailResponse cancelOrder(Long orderId, CancelOrderRequest request) {
         Long actorUserId = getCurrentUserId();
-        Order order = loadOrderWithDetails(orderId);
+        Order order = loadOrderForUpdate(orderId);
         authorizeOrderAccess(order);
 
-        if (EnumSet.of(OrderStatus.SHIPPED, OrderStatus.OUT_FOR_DELIVERY, OrderStatus.DELIVERED, OrderStatus.RETURNED)
+        if (EnumSet.of(OrderStatus.SHIPPED, OrderStatus.OUT_FOR_DELIVERY, OrderStatus.DELIVERED, OrderStatus.RETURNED, OrderStatus.REFUNDED, OrderStatus.REFUND_IN_PROCESS)
                 .contains(order.getStatus())) {
             throw new BadRequestException("Order cannot be cancelled at status: " + order.getStatus());
         }
@@ -281,7 +308,7 @@ public class OrderService {
             throw new UnauthorizedException("Only super admins can manage payment status and refunds");
         }
         Long actorUserId = getCurrentUserId();
-        Order order = loadOrderWithDetails(orderId);
+        Order order = loadOrderForUpdate(orderId);
 
         if (!isValidTransition(order.getStatus(), request.status())) {
             throw new BadRequestException(
@@ -312,13 +339,26 @@ public class OrderService {
         return toOrderDetailResponse(orderRepository.save(order));
     }
 
+    private Order loadOrderForUpdate(Long id) {
+        return orderRepository.findForPaymentUpdate(id).orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+    }
+
     private void restockOrderItems(Order order, Long actorUserId) {
-        for (OrderItem item : order.getItems()) {
-            Product product = item.getProduct();
-            int currentStock = product.getStockQuantity() != null ? product.getStockQuantity() : 0;
-            product.setStockQuantity(currentStock + item.getQuantity());
-            product.setModifiedBy(actorUserId);
-        }
+        if(Boolean.FALSE.equals(order.getStockCommitted())) return;
+        if(order.getStockCommitted()==null && EnumSet.of(OrderStatus.CANCELLED,OrderStatus.REFUND_IN_PROCESS,OrderStatus.REFUNDED,OrderStatus.RETURNED).contains(order.getStatus())) return;
+        var locked=inventory.lock(order.getItems().stream().map(item -> item.getProduct().getProductId()).toList());
+        var quantities=new java.util.TreeMap<Long,Integer>();
+        for(var item:order.getItems()) quantities.merge(item.getProduct().getProductId(),item.getQuantity(),Math::addExact);
+        quantities.forEach((id,quantity) -> {
+            var lines=order.getItems().stream().filter(item->item.getProduct().getProductId().equals(id)).toList();
+            if(lines.stream().allMatch(item->item.getPurchaseCostAtSale()!=null)) {
+                var originalValue=lines.stream().map(item->item.getPurchaseCostAtSale().multiply(BigDecimal.valueOf(item.getQuantity())))
+                    .reduce(BigDecimal.ZERO,BigDecimal::add);
+                company.restoreValuation(locked.get(id),originalValue.divide(BigDecimal.valueOf(quantity),4,RoundingMode.HALF_UP),quantity);
+            }
+            inventory.apply(locked.get(id),quantity,"ORDER_CANCEL",order.getOrderId().toString(),actorUserId);
+        });
+        order.setStockCommitted(false);
     }
 
     private void addTrackingEvent(Order order, OrderStatus status, String location, String note, Long actorUserId) {
@@ -336,7 +376,7 @@ public class OrderService {
             return;
         }
         Long currentUserId = getCurrentUserId();
-        if (!order.getUser().getUserId().equals(currentUserId)) {
+        if (order.getUser()==null || !order.getUser().getUserId().equals(currentUserId)) {
             throw new UnauthorizedException("You are not authorized to access this order");
         }
     }
@@ -425,7 +465,7 @@ public class OrderService {
                 order.getPaymentStatus(),
                 order.getTotalAmount(),
                 order.getCurrency(),
-                order.getCreatedDt());
+                order.getCreatedDt(), invoices.number(order.getOrderId()), order.getSource());
     }
 
     private OrderDetailResponse toOrderDetailResponse(Order order) {
@@ -437,8 +477,8 @@ public class OrderService {
                 .map(this::toOrderTrackingResponse)
                 .toList();
 
-        Long userId = order.getUser().getUserId();
-        Customer customer = customerRepository.findByUserUserId(userId).orElse(null);
+        Long userId = order.getUser()==null?null:order.getUser().getUserId();
+        Customer customer = order.getCustomerId()!=null?customerRepository.findById(order.getCustomerId()).orElse(null):userId==null?null:customerRepository.findByUserUserId(userId).orElse(null);
         Address shippingAddress = resolveOrderAddress(order.getShippingAddressId(), userId);
         Address billingAddress = resolveOrderAddress(order.getBillingAddressId(), userId);
 
@@ -446,10 +486,10 @@ public class OrderService {
                 order.getOrderId(),
                 order.getOrderNumber(),
                 userId,
-                order.getUser().getEmail(),
+                order.getBuyerEmail()!=null?order.getBuyerEmail():order.getUser()==null?null:order.getUser().getEmail(),
                 customer != null ? customer.getCustomerId() : null,
-                customer != null ? customer.getFirstName() : null,
-                customer != null ? customer.getLastName() : null,
+                order.getBuyerName()!=null?order.getBuyerName():customer != null ? customer.getFirstName() : null,
+                order.getBuyerName()!=null?null:customer != null ? customer.getLastName() : null,
                 order.getStatus(),
                 order.getPaymentStatus(),
                 order.getSubtotalAmount(),
@@ -467,7 +507,12 @@ public class OrderService {
                 order.getCreatedDt(),
                 order.getModifiedDt(),
                 itemResponses,
-                trackingResponses);
+                trackingResponses, invoices.number(order.getOrderId()), order.getSource(), order.getBuyerAddress(), order.getDeliveryAddressSnapshot(), taxSnapshot(order));
+    }
+
+    private TaxService.Quote taxSnapshot(Order order) {
+        if(order.getTaxSnapshot()==null)return null;
+        try{return json.readValue(order.getTaxSnapshot(),TaxService.Quote.class);}catch(Exception ex){throw new IllegalStateException("Invalid stored tax breakdown",ex);}
     }
 
     private Address resolveOrderAddress(Long addressId, Long userId) {

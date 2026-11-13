@@ -1,6 +1,6 @@
 package com.astraval.ecommercebackend.modules.product;
 
-import java.util.HashSet;
+import java.util.TreeSet;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Sort;
@@ -33,7 +33,7 @@ public class ProductTransferService {
                 new CreateProductRequest(product.getName(), product.getDescription(), product.getPrice(), product.getMaxPrice(),
                         product.getGstPercentage(), product.getStockQuantity(), product.getWidthCm(), product.getHeightCm(),
                         product.getWeightKg(), product.getMainImageUploadId(), product.getProductTag(),
-                        product.getCategory() == null ? null : product.getCategory().getCategoryId(), product.getIsActive())))
+                        product.getCategory() == null ? null : product.getCategory().getCategoryId(), product.getIsActive()), product.getStockQuantity()))
                 .toList();
     }
 
@@ -42,7 +42,7 @@ public class ProductTransferService {
         if (rows == null || rows.isEmpty() || rows.size() > 500) {
             throw new BadRequestException("Import between 1 and 500 products per file");
         }
-        var ids = new HashSet<Long>();
+        var ids = new TreeSet<Long>();
         // Validate the complete file before making any changes.
         for (int index = 0; index < rows.size(); index++) {
             var row = rows.get(index);
@@ -55,6 +55,15 @@ public class ProductTransferService {
             if (!violations.isEmpty()) throw invalid(index, violations.stream()
                     .map(value -> value.getPropertyPath() + ": " + value.getMessage()).sorted().collect(Collectors.joining("; ")));
         }
+        // Take every existing-product lock in the same order as checkout and receiving.
+        // Keep CSV row order below for error reporting and user-visible processing order.
+        for (Long id : ids) {
+            if (repository.findForStockUpdate(id).isEmpty()) {
+                int index = 0;
+                while (!id.equals(rows.get(index).productId())) index++;
+                throw invalid(index, "Product not found");
+            }
+        }
         int created = 0, updated = 0;
         for (int index = 0; index < rows.size(); index++) {
             var row = rows.get(index);
@@ -66,7 +75,7 @@ public class ProductTransferService {
                 } else {
                     products.updateProduct(row.productId(), new UpdateProductRequest(data.name(), data.description(), data.price(),
                             data.maxPrice(), data.gstPercentage(), data.stockQuantity(), data.widthCm(), data.heightCm(),
-                            data.weightKg(), data.mainImageUploadId(), data.productTag(), data.categoryId()));
+                            data.weightKg(), data.mainImageUploadId(), data.productTag(), data.categoryId(), row.expectedStockQuantity()));
                     if (data.isActive() != null) {
                         if (data.isActive()) products.activateProduct(row.productId());
                         else products.deactivateProduct(row.productId());

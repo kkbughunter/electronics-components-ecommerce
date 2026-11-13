@@ -1,3 +1,5 @@
+import TaxBreakdown from "../../backoffice/TaxBreakdown";
+import BillDownloadButton from "../../backoffice/BillDownloadButton";
 import { useEffect, useMemo, useState } from "react";
 import orderApi from "../../../core/api/orderApi";
 import { Link } from "react-router-dom";
@@ -121,6 +123,8 @@ const isStepReached = (orderStatus, step) => {
 };
 
 const calculateItemTax = (item, order) => {
+  const snapshot = order?.taxBreakdown?.lines?.find(line => line.productId === item.productId);
+  if (snapshot) return Number(snapshot.tax);
   const subtotal = Number(order?.subtotalAmount || 0);
   const taxTotal = Number(order?.taxAmount || 0);
   const lineTotal = Number(item?.lineTotal || 0);
@@ -343,6 +347,8 @@ const ClientOrdersView = () => {
                 </section>
 
                 <section className="grid gap-4 xl:grid-cols-[2fr_1fr]">
+                  <BillDownloadButton orderId={selectedOrder?.orderId} />
+                  <TaxBreakdown quote={selectedOrder?.taxBreakdown} />
                   <article className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3">
                     <h4 className="text-sm font-semibold text-[#111827]">
                       Progress

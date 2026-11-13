@@ -11,6 +11,9 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface ProductRepository extends JpaRepository<Product, Long> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Product p where p.productId = :id")
+    java.util.Optional<Product> findForStockUpdate(@Param("id") Long id);
     long countByCategoryCategoryId(Integer categoryId);
 
 

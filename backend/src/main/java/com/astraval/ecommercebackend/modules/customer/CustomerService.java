@@ -85,7 +85,7 @@ public class CustomerService {
     private CustomerResponse updateCustomerInternal(Customer customer, UpdateCustomerRequest request) {
         mapCustomerFields(customer, request.firstName(), request.lastName(), request.gender(), request.dateOfBirth());
 
-        Long userId = customer.getUser().getUserId();
+        Long userId = (customer.getUser() == null ? null : customer.getUser().getUserId());
         customer.setBillingAddress(resolveAddressUpsert(
                 userId,
                 AddressType.BILLING,
@@ -168,7 +168,7 @@ public class CustomerService {
         }
 
         Long currentUserId = getCurrentUserId();
-        Long customerUserId = customer.getUser().getUserId();
+        Long customerUserId = (customer.getUser() == null ? null : customer.getUser().getUserId());
         if (!currentUserId.equals(customerUserId)) {
             throw new UnauthorizedException("You are not allowed to access this customer profile");
         }
@@ -198,7 +198,7 @@ public class CustomerService {
     private CustomerResponse toResponse(Customer customer) {
         return new CustomerResponse(
                 customer.getCustomerId(),
-                customer.getUser().getUserId(),
+                (customer.getUser() == null ? null : customer.getUser().getUserId()),
                 customer.getFirstName(),
                 customer.getLastName(),
                 customer.getGender() != null ? customer.getGender().toUpperCase(Locale.ROOT) : null,
@@ -233,10 +233,10 @@ public class CustomerService {
     private CustomerListResponse toListResponse(Customer customer) {
         return new CustomerListResponse(
                 customer.getCustomerId(),
-                customer.getUser().getUserId(),
+                (customer.getUser() == null ? null : customer.getUser().getUserId()),
                 customer.getFirstName(),
                 customer.getLastName(),
-                customer.getUser().getEmail(),
+                (customer.getUser() == null ? customer.getContactEmail() : customer.getUser().getEmail()),
                 customer.getIsActive(),
                 customer.getCreatedAt());
     }

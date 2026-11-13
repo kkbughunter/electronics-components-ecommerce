@@ -8,7 +8,7 @@ const product = { name: 'Board, "Mini"', description: "Line one\nLine two", pric
   categoryId: 2, mainImageUploadId: null, productTag: "TRENDING_PRODUCTS", isActive: false };
 
 test("CSV round-trips quoted text, newlines, IDs, inactive state and numeric values", () => {
-  assert.deepEqual(parseProductsCsv(exportProductsCsv([{ productId: 42, product }])), [{ productId: 42, product }]);
+  assert.deepEqual(parseProductsCsv(exportProductsCsv([{ productId: 42, product }])), [{ productId: 42, expectedStockQuantity: 12, product }]);
 });
 test("CSV export neutralizes spreadsheet formulas without changing reimported text", () => {
   for (const name of ["=HYPERLINK(1)", "+1+1", " @SUM(1)", "'=literal"]) {

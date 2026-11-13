@@ -5,6 +5,17 @@ import AppFooter from "../../../layouts/AppFooter";
 
 const NAV_GROUPS = [
   {
+    key: "backoffice", label: "Backoffice",
+    items: [
+      ["manualSale", "Create sale", "sales/new"],
+      ["businessCustomers", "Business customers", "business-customers"],
+      ["vendors", "Vendors", "vendors"],
+      ["purchases", "Purchase orders", "purchases"],
+      ["company", "Company details", "company"],
+      ["priceChanges", "Price changes", "price-changes"],
+    ].map(([key, label, path]) => ({ key, label, path: `/superadmin/${path}`, icon: "M4 4h16v3H4V4zm0 6h16v10H4V10zm3 3v2h10v-2H7z" })),
+  },
+  {
     key: "overview",
     label: "Overview",
     items: [
@@ -98,6 +109,7 @@ const NAV_GROUPS = [
 const FLAT_NAV_ITEMS = NAV_GROUPS.flatMap((group) => group.items);
 const DEFAULT_EXPANDED_GROUPS = {
   overview: true,
+  backoffice: true,
   catalog: true,
   marketing: true,
   operations: true,
@@ -108,7 +120,7 @@ const filterNavGroupsByRole = (roles) => {
   if (!roles?.includes("ADMIN")) return [];
   return NAV_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter((item) => item.key === "orders").map((item) => ({ ...item, path: "/admin/orders" })),
+    items: group.items.filter((item) => ["orders", "manualSale", "businessCustomers"].includes(item.key)).map((item) => ({ ...item, path: item.path.replace("/superadmin", "/admin") })),
   })).filter((group) => group.items.length);
 };
 

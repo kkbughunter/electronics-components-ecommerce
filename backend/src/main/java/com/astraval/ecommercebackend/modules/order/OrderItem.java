@@ -41,6 +41,11 @@ public class OrderItem {
     @Column(name = "unit_price", precision = 10, scale = 2, nullable = false)
     private BigDecimal unitPrice;
 
+    // Private inventory valuation; never part of customer-facing order or invoice DTOs.
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(precision = 12, scale = 4)
+    private BigDecimal purchaseCostAtSale;
+
     @Column(name = "quantity", nullable = false)
     private Integer quantity;
 

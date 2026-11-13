@@ -166,7 +166,7 @@ public class CashfreePaymentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Cashfree payment transaction not found"));
     }
     private void authorize(Order order) {
-        if (!order.getUser().getUserId().equals(actor())) throw new UnauthorizedException("You cannot pay for this order");
+        if (order.getUser()==null || !order.getUser().getUserId().equals(actor())) throw new UnauthorizedException("You cannot pay for this order");
     }
     private Long actor() {
         try { return Long.parseLong(security.getCurrentSub()); }

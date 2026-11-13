@@ -44,6 +44,7 @@ public class CartService {
     private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
     private static final BigDecimal DISCOUNT_AMOUNT = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
 
+    private final com.astraval.ecommercebackend.modules.backoffice.CompanyService company;
     private final CartRepository cartRepository;
     private final ProductRepository productRepository;
     private final UserRepository userRepository;
@@ -61,7 +62,8 @@ public class CartService {
             SecurityUtil securityUtil,
             OrderService orderService,
             RazorpayPaymentService razorpayPaymentService,
-            UploadService uploadService, CashfreePaymentService cashfreePaymentService, GatewaySettingsService gatewaySettings) {
+            UploadService uploadService, CashfreePaymentService cashfreePaymentService, GatewaySettingsService gatewaySettings, com.astraval.ecommercebackend.modules.backoffice.CompanyService company) {
+        this.company = company;
         this.cashfreePaymentService = cashfreePaymentService;
         this.gatewaySettings = gatewaySettings;
         this.cartRepository = cartRepository;
@@ -267,8 +269,8 @@ public class CartService {
             int quantity = item.getQuantity() != null ? item.getQuantity() : 0;
             BigDecimal unitPrice = safeMoney(product.getPrice());
             BigDecimal lineSubtotal = unitPrice.multiply(BigDecimal.valueOf(quantity)).setScale(2, RoundingMode.HALF_UP);
-            BigDecimal gstPercentage = safeMoney(product.getGstPercentage());
-            BigDecimal lineTax = lineSubtotal.multiply(gstPercentage).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+            BigDecimal gstPercentage = company.get().isGstRegistered() ? safeMoney(product.getGstPercentage()) : ZERO;
+            BigDecimal lineTax = com.astraval.ecommercebackend.modules.backoffice.TaxService.taxAmount(lineSubtotal,gstPercentage);
             BigDecimal lineTotal = lineSubtotal.add(lineTax).setScale(2, RoundingMode.HALF_UP);
             BigDecimal unitWeightKg = safeWeightKg(product);
             BigDecimal lineWeightKg = unitWeightKg.multiply(BigDecimal.valueOf(quantity));

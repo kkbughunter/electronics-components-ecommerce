@@ -1,3 +1,9 @@
+import CompanyView from "../backoffice/CompanyView";
+import VendorsView from "../backoffice/VendorsView";
+import PurchasesView from "../backoffice/PurchasesView";
+import CustomersView from "../backoffice/CustomersView";
+import SalesView from "../backoffice/SalesView";
+import PriceChangesView from "../backoffice/PriceChangesView";
 import { Navigate } from "react-router-dom";
 import { createElement } from "react";
 import AdminCategoriesView from "./views/AdminCategoriesView";
@@ -16,6 +22,10 @@ import AdminReportsView from "./views/AdminReportsView";
 
 const superAdminPages = [
   ["", AdminHomeView],
+  ["company", CompanyView],
+  ["vendors", VendorsView],
+  ["purchases", PurchasesView],
+  ["price-changes", PriceChangesView],
   ["products", AdminProductsView],
   ["products/new", AdminCreateProductView],
   ["categories", AdminCategoriesView],
@@ -29,6 +39,10 @@ const superAdminPages = [
 ];
 
 const adminRoutes = [
+  ...["/admin", "/superadmin"].flatMap(prefix => [["business-customers", CustomersView], ["sales/new", SalesView]].map(([path, View]) => ({
+    path: `${prefix}/${path}`,
+    element: <ProtectedRoute allowedRoles={["ADMIN", "SUPER_ADMIN"]}>{createElement(View)}</ProtectedRoute>,
+  }))),
   ...superAdminPages.map(([path, View]) => ({
     path: `/superadmin${path ? `/${path}` : ""}`,
     element: <ProtectedRoute allowedRoles={["SUPER_ADMIN"]}>{createElement(View)}</ProtectedRoute>,

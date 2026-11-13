@@ -9,6 +9,8 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface UserRoleMapRepository extends JpaRepository<UserRoleMap, Integer> {
+    @Query("select distinct lower(trim(m.user.email)) from UserRoleMap m where m.isActive=true and m.user.isActive=true and m.role.roleCode='SUPER_ADMIN'")
+    List<String> findActiveSuperAdminEmails();
 
     @Query("select distinct lower(trim(m.user.email)) from UserRoleMap m "
             + "where m.isActive = true and m.user.isActive = true "

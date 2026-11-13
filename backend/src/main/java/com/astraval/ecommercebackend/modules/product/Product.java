@@ -46,6 +46,17 @@ public class Product {
     @Column(name = "gst_percentage", precision = 5, scale = 2, nullable = false)
     private BigDecimal gstPercentage = BigDecimal.ZERO;
 
+    @Column(name = "purchase_cost", precision = 12, scale = 4)
+    private BigDecimal purchaseCost;
+    @Column(precision=12,scale=4) private BigDecimal latestPurchaseCost;
+    @Column(precision=12,scale=4) private BigDecimal averagePurchaseCost;
+    @Column(name = "hsn_code", length = 8)
+    private String hsnCode;
+    @Column(name = "base_unit", length = 20)
+    private String baseUnit = "PCS";
+    @jakarta.persistence.Version
+    private Long version;
+
     @Column(name = "stock_quantity", nullable = false)
     private Integer stockQuantity = 0;
 

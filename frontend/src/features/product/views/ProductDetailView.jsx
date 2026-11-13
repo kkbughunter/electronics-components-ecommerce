@@ -373,6 +373,7 @@ const ProductDetailView = () => {
           : Number(editForm.price),
         gstPercentage: Number(editForm.gstPercentage),
         stockQuantity: Number(editForm.stockQuantity),
+        expectedStockQuantity: Number(product.stockQuantity),
         widthCm: Number(editForm.widthCm),
         heightCm: Number(editForm.heightCm),
         weightKg: Number(editForm.weightKg),

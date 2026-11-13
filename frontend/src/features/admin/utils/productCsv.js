@@ -1,4 +1,4 @@
-export const PRODUCT_CSV_COLUMNS = ["productId", "name", "description", "price", "maxPrice", "gstPercentage",
+export const PRODUCT_CSV_COLUMNS = ["productId", "expectedStockQuantity", "name", "description", "price", "maxPrice", "gstPercentage",
   "stockQuantity", "widthCm", "heightCm", "weightKg", "mainImageUploadId", "productTag", "categoryId", "isActive"];
 const dangerous = /^(?:'|\s*[=+\-@]|[\t\r\n])/;
 
@@ -9,8 +9,8 @@ function cell(value) {
 }
 
 export function exportProductsCsv(rows) {
-  return "\uFEFF" + [PRODUCT_CSV_COLUMNS.join(","), ...rows.map(({ productId, product }) =>
-    PRODUCT_CSV_COLUMNS.map(key => cell(key === "productId" ? productId : product[key])).join(","))].join("\r\n");
+  return "\uFEFF" + [PRODUCT_CSV_COLUMNS.join(","), ...rows.map(({ productId, product, expectedStockQuantity }) =>
+    PRODUCT_CSV_COLUMNS.map(key => cell(key === "productId" ? productId : key === "expectedStockQuantity" ? (expectedStockQuantity ?? (productId ? product.stockQuantity : null)) : product[key])).join(","))].join("\r\n");
 }
 
 function readCsv(source) {
@@ -75,7 +75,7 @@ export function parseProductsCsv(source) {
     if (!["", "true", "false"].includes(active)) fail("isActive must be true, false or blank.");
     const tag = data.productTag?.trim() || null;
     if (tag && !["FLASH_SALES", "TRENDING_PRODUCTS"].includes(tag)) fail("productTag must be FLASH_SALES, TRENDING_PRODUCTS or blank.");
-    return { productId, product: {
+    return { productId, expectedStockQuantity: number("expectedStockQuantity", true, true), product: {
       name: data.name.trim(), description: data.description || "", price: number("price"), maxPrice: number("maxPrice", true),
       gstPercentage: number("gstPercentage"), stockQuantity: number("stockQuantity", false, true),
       widthCm: number("widthCm"), heightCm: number("heightCm"), weightKg: number("weightKg"),

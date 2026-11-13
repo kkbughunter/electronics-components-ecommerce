@@ -34,5 +34,6 @@ public record OrderDetailResponse(
         LocalDateTime createdDt,
         LocalDateTime modifiedDt,
         List<OrderItemResponse> items,
-        List<OrderTrackingResponse> tracking) {
+        List<OrderTrackingResponse> tracking, String invoiceNumber, String source, String buyerAddress, String deliveryAddressSnapshot,
+        com.astraval.ecommercebackend.modules.backoffice.TaxService.Quote taxBreakdown) {
 }

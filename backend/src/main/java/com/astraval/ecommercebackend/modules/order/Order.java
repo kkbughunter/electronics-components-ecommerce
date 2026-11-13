@@ -39,9 +39,22 @@ public class Order {
     @Column(name = "order_number", length = 40, nullable = false, unique = true)
     private String orderNumber;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "user_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id")
     private User user;
+    private Long customerId;
+    private String source = "ONLINE";
+    @Column(unique=true,length=80) private String manualRequestKey;
+    @Column(length=64) private String manualRequestHash;
+    private Boolean stockCommitted;
+    private String buyerName;
+    private String buyerEmail;
+    private String buyerGstin;
+    @Column(length=1000) private String buyerAddress;
+    @Column(length=1000) private String deliveryAddressSnapshot;
+    private String placeOfSupply;
+    @Column(columnDefinition="TEXT") private String taxSnapshot;
+    @Column(length=1000) private String priceChangeReason;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", length = 40, nullable = false)

@@ -636,7 +636,7 @@ public class RazorpayPaymentService {
             return;
         }
         Long userId = getCurrentUserId();
-        if (!order.getUser().getUserId().equals(userId)) {
+        if (order.getUser()==null || !order.getUser().getUserId().equals(userId)) {
             throw new UnauthorizedException("You are not authorized to access this order payment");
         }
     }

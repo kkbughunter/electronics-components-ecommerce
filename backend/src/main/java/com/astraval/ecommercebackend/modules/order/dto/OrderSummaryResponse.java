@@ -13,5 +13,5 @@ public record OrderSummaryResponse(
         PaymentStatus paymentStatus,
         BigDecimal totalAmount,
         String currency,
-        LocalDateTime createdDt) {
+        LocalDateTime createdDt, String invoiceNumber, String source) {
 }

@@ -24,5 +24,10 @@ public record UpdateProductRequest(
         @NotNull(message = "Weight is required") @DecimalMin(value = "0.00", message = "Weight must be non-negative") @Digits(integer = 7, fraction = 3) BigDecimal weightKg,
         @Size(max = 36, message = "Main image upload id must be at most 36 characters") String mainImageUploadId,
         ProductTag productTag,
-        Integer categoryId) {
+        Integer categoryId,
+        Integer expectedStockQuantity) {
+    public UpdateProductRequest(String name,String description,BigDecimal price,BigDecimal maxPrice,BigDecimal gstPercentage,
+            Integer stockQuantity,BigDecimal widthCm,BigDecimal heightCm,BigDecimal weightKg,String mainImageUploadId,ProductTag productTag,Integer categoryId) {
+        this(name,description,price,maxPrice,gstPercentage,stockQuantity,widthCm,heightCm,weightKg,mainImageUploadId,productTag,categoryId,null);
+    }
 }

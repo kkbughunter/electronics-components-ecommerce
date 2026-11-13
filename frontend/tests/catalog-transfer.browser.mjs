@@ -10,7 +10,7 @@ const token = Buffer.from(JSON.stringify({ sub: "1", roles: ["SUPER_ADMIN"], exp
 await context.addInitScript(value => localStorage.setItem("accessToken", value), `test.${token}.test`);
 const product = { name: 'CSV "test", board', description: "Two\nlines", price: 100, maxPrice: 120, gstPercentage: 18,
   stockQuantity: 5, widthCm: 2, heightCm: 3, weightKg: 0.025, categoryId: null, mainImageUploadId: null, productTag: null, isActive: false };
-const rows = [{ productId: 42, product }];
+const rows = [{ productId: 42, expectedStockQuantity: 5, product }];
 let submitted;
 let failImport = false;
 await context.route("**/api/**", async route => {

@@ -1,3 +1,5 @@
+import TaxBreakdown from "../../backoffice/TaxBreakdown";
+import BillDownloadButton from "../../backoffice/BillDownloadButton";
 import { getUserRoles } from "../../../core/auth/session";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -485,6 +487,7 @@ const AdminOrdersView = () => {
                 <p className="text-sm text-[#334155]">
                   Customer: <span className="font-semibold">{formatCustomerName(selectedOrder)}</span>
                 </p>
+                <BillDownloadButton orderId={selectedOrderId} /><TaxBreakdown quote={selectedOrder?.taxBreakdown} />
                 {isSuperAdmin && (<button
                   type="button"
                   onClick={() => navigate(`/superadmin/invoices?orderId=${selectedOrderId}`)}
@@ -495,6 +498,8 @@ const AdminOrdersView = () => {
               </div>
               <p className="mt-1 text-xs text-[#64748b]">
                 Email: {selectedOrder?.userEmail || "-"} | Phone: {selectedOrder?.contactPhone || "-"}
+                <br />Bill to: {selectedOrder?.buyerAddress || "See billing address"}
+                <br />Deliver to: {selectedOrder?.deliveryAddressSnapshot || "See shipping address"}
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${getOrderStatusBadgeClass(selectedOrder?.status)}`}>

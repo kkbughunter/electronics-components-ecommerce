@@ -70,8 +70,8 @@ public class OrderNotificationService {
                 .append("\nPhone: ").append(order.contactPhone())
                 .append("\nOrder status: ").append(order.status())
                 .append("\nPayment status: ").append(order.paymentStatus())
-                .append("\nShipping address: ").append(address(order.shippingAddress()))
-                .append("\nBilling address: ").append(address(order.billingAddress()))
+                .append("\nShipping address: ").append(order.deliveryAddressSnapshot()!=null?order.deliveryAddressSnapshot():address(order.shippingAddress()))
+                .append("\nBilling address: ").append(order.buyerAddress()!=null?order.buyerAddress():address(order.billingAddress()))
                 .append("\n\nOrder items:\n");
         for (var item : order.items()) {
             text.append("\n").append(item.productName()).append(" (Product ID: ").append(item.productId())
