@@ -5,11 +5,19 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.astraval.ecommercebackend.common.util.*;
 import com.astraval.ecommercebackend.modules.cart.dto.CartCheckoutResponse;
+import com.astraval.ecommercebackend.modules.cart.CartService;
+import com.astraval.ecommercebackend.modules.cart.dto.CheckoutCartRequest;
+import jakarta.validation.Valid;
 
 @RestController
 public class CheckoutController {
     private final CheckoutService service;
-    public CheckoutController(CheckoutService service) { this.service=service; }
+    private final CartService carts;
+    public CheckoutController(CheckoutService service, CartService carts) { this.service=service; this.carts=carts; }
+    @PostMapping("/api/checkout/reserve")
+    public ApiResponse<CartCheckoutResponse> reserve(@Valid @RequestBody CheckoutCartRequest request) {
+        return ApiResponseFactory.ok(carts.checkout(request), "Inventory reserved for 12 minutes and payment initiated");
+    }
     @GetMapping("/api/checkout/pending")
     public ApiResponse<List<CartCheckoutResponse>> pending() { return ApiResponseFactory.ok(service.pending(), "Pending checkouts"); }
     @GetMapping("/api/checkout/{id}")

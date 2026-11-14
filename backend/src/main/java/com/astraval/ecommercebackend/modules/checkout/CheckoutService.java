@@ -17,6 +17,7 @@ import com.astraval.ecommercebackend.modules.cart.dto.CartCheckoutResponse.Order
 import com.astraval.ecommercebackend.modules.order.*;
 import com.astraval.ecommercebackend.modules.order.dto.PlaceOrderItemRequest;
 import com.astraval.ecommercebackend.modules.payment.*;
+import com.astraval.ecommercebackend.modules.product.ProductRepository;
 import lombok.extern.slf4j.Slf4j;
 
 @Service
@@ -24,6 +25,8 @@ import lombok.extern.slf4j.Slf4j;
 public class CheckoutService {
     private static final List<String> OPEN = List.of("PENDING", "PAID_REVIEW");
     private final CheckoutSessionRepository sessions;
+    private final CheckoutQueueRepository checkoutQueue;
+    private final ProductRepository products;
     private final CheckoutGatewayClient gateway;
     private final GatewaySettingsService settings;
     private final OrderService orders;
@@ -35,11 +38,11 @@ public class CheckoutService {
     private final ObjectMapper json;
     private final TransactionTemplate transaction;
 
-    public CheckoutService(CheckoutSessionRepository sessions, CheckoutGatewayClient gateway,
+    public CheckoutService(CheckoutSessionRepository sessions, CheckoutQueueRepository checkoutQueue, ProductRepository products, CheckoutGatewayClient gateway,
             GatewaySettingsService settings, OrderService orders, OrderRepository orderRepository, CartRepository carts,
             PaymentTransactionRepository payments, PaymentStatusTrackingRepository tracking, SecurityUtil security,
             ObjectMapper json, PlatformTransactionManager manager) {
-        this.sessions=sessions; this.gateway=gateway; this.settings=settings; this.orders=orders;
+        this.sessions=sessions; this.checkoutQueue=checkoutQueue; this.products=products; this.gateway=gateway; this.settings=settings; this.orders=orders;
         this.orderRepository=orderRepository; this.carts=carts; this.payments=payments; this.tracking=tracking;
         this.security=security; this.json=json;
         transaction = new TransactionTemplate(manager);
@@ -53,6 +56,9 @@ public class CheckoutService {
         if (cart.getUser() == null || !userId.equals(cart.getUser().getUserId())) throw new UnauthorizedException("This cart does not belong to you");
         // An existing payment can still succeed after a closed browser window. Reuse it, including across gateways.
         for (var prior : sessions.findByUserIdAndStatusInOrderByCreatedAtDesc(userId, OPEN)) {
+            if ("PENDING".equals(prior.getStatus()) && checkoutQueue.findByCheckoutId(prior.getId()).stream()
+                    .noneMatch(hold -> hold.getStatus() == CheckoutQueueStatus.RESERVED && hold.getExpiresAt().isAfter(LocalDateTime.now())))
+                continue;
             var old = snapshot(prior);
             boolean overlap = old.getItems().stream().anyMatch(line -> selected.stream()
                     .anyMatch(item -> Objects.equals(line.cartItemId(), item.getCartItemId())));
@@ -63,8 +69,15 @@ public class CheckoutService {
             throw new BadRequestException("An existing payment session includes these items. Resume or check that payment from your cart before starting another checkout.");
         }
         settings.requireAvailable(provider);
-        var quote = orders.prepareCheckout(userId, selected.stream()
-                .map(item -> new PlaceOrderItemRequest(item.getProduct().getProductId(), item.getQuantity())).toList());
+        CheckoutSnapshot quote;
+        try {
+            quote = orders.prepareCheckout(userId, selected.stream()
+                    .map(item -> new PlaceOrderItemRequest(item.getProduct().getProductId(), item.getQuantity())).toList());
+        } catch (BadRequestException ex) {
+            if (ex.getMessage() != null && ex.getMessage().startsWith("Insufficient stock for product:"))
+                throw new ConflictException("Item is currently reserved by another customer");
+            throw ex;
+        }
         if (quote.getTotalAmount().compareTo(BigDecimal.ONE) < 0) throw new BadRequestException("Payment amount must be at least INR 1");
         quote.setItems(quote.getItems().stream().map(line -> new CheckoutSnapshot.Item(line.productId(),
                 selected.stream().filter(item -> item.getProduct().getProductId().equals(line.productId())).findFirst().orElseThrow().getCartItemId(),
@@ -77,7 +90,25 @@ public class CheckoutService {
         var payment = gateway.create(session, quote.getContactPhone());
         session.setGatewayOrderId(payment.gatewayOrderId()); session.setPaymentSessionId(payment.paymentSessionId());
         sessions.save(session);
+        reserveStock(session, quote);
         return view(session);
+    }
+
+    private void reserveStock(CheckoutSession session, CheckoutSnapshot quote) {
+        var now = LocalDateTime.now();
+        var expiresAt = now.plusMinutes(12);
+        for (var line : quote.getItems()) {
+            Long reserved = checkoutQueue.activeQuantity(line.productId(), CheckoutQueueStatus.RESERVED, now);
+            var product = products.findForStockUpdate(line.productId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+            int physical = product.getStockQuantity() == null ? 0 : product.getStockQuantity();
+            if (physical - (reserved == null ? 0 : reserved) < line.quantity())
+                throw new ConflictException("Item is currently reserved by another customer");
+            var hold = new CheckoutQueueEntry();
+            hold.setItem(product); hold.setUserId(session.getUserId()); hold.setCheckoutId(session.getId());
+            hold.setQuantity(line.quantity()); hold.setStatus(CheckoutQueueStatus.RESERVED); hold.setExpiresAt(expiresAt);
+            checkoutQueue.save(hold);
+        }
     }
 
     @Transactional(readOnly = true)
@@ -124,6 +155,10 @@ public class CheckoutService {
 
     private CartCheckoutResponse finalizePayment(CheckoutSession session) {
         if (!"PAID_REVIEW".equals(session.getStatus())) return view(session);
+        var holds = checkoutQueue.lockByCheckoutId(session.getId());
+        LocalDateTime now = LocalDateTime.now();
+        if (holds.isEmpty() || holds.stream().anyMatch(hold -> hold.getStatus() != CheckoutQueueStatus.RESERVED || !hold.getExpiresAt().isAfter(now)))
+            throw new BadRequestException("Payment received after the inventory reservation expired; refund review is required");
         var cart = carts.findForUpdate(session.getUserId()).orElse(null);
         var quote = snapshot(session);
         // A closed browser/session can pay late. Do not fulfill the same cart rows twice.
@@ -134,6 +169,7 @@ public class CheckoutService {
                 throw new BadRequestException("Another completed checkout already purchased these cart items. Review this payment for a refund.");
         }
         var order = orders.finalizePaidCheckout(session.getUserId(), quote, session.getId());
+        holds.forEach(hold -> hold.setStatus(CheckoutQueueStatus.COMPLETED));
         var payment = new PaymentTransaction();
         payment.setOrder(orderRepository.getReferenceById(order.orderId())); payment.setUserId(session.getUserId());
         payment.setGateway(session.getGateway()); payment.setProvider(session.getGateway().name());
@@ -210,6 +246,9 @@ public class CheckoutService {
         return transaction.execute(tx -> {
             var session = locked(id); authorize(session);
             if ("PENDING".equals(session.getStatus())) session.setStatus("CLOSED");
+            checkoutQueue.lockByCheckoutId(id).forEach(hold -> {
+                if (hold.getStatus() == CheckoutQueueStatus.RESERVED) hold.setStatus(CheckoutQueueStatus.CANCELLED);
+            });
             return view(session);
         });
     }
@@ -218,6 +257,9 @@ public class CheckoutService {
         var payment = new LinkedHashMap<String,Object>();
         payment.put("gateway", session.getGateway()); payment.put("status", session.getStatus());
         payment.put("currency", session.getCurrency()); payment.put("amountInSubunits", CheckoutGatewayClient.subunits(session.getAmount()));
+        LocalDateTime reservationExpiry = checkoutQueue.findByCheckoutId(session.getId()).stream()
+                .map(CheckoutQueueEntry::getExpiresAt).min(LocalDateTime::compareTo).orElse(null);
+        if (reservationExpiry != null) payment.put("reservationExpiresAt", reservationExpiry);
         if ("PENDING".equals(session.getStatus())) {
             if (session.getGateway() == PaymentGateway.CASHFREE) {
                 payment.put("paymentSessionId", session.getPaymentSessionId()); payment.put("mode", gateway.cashfreeMode());
@@ -231,7 +273,8 @@ public class CheckoutService {
                 : "PAID_REVIEW".equals(session.getStatus()) ? "Payment received. Your order needs fulfillment review. Please do not pay again; contact support with checkout " + session.getId() + "."
                 : "CLOSED".equals(session.getStatus()) ? "Checkout closed. Your cart has been kept. Any payment still processing will be reconciled."
                 : "Payment is not complete. Your cart has been kept.";
-        return new CartCheckoutResponse(session.getId(), session.getStatus(), order, payment, session.getAmount(), session.getCurrency(), message);
+        return new CartCheckoutResponse(session.getId(), session.getStatus(), order, payment, session.getAmount(),
+                session.getCurrency(), message, session.getId(), reservationExpiry);
     }
     private CheckoutSnapshot snapshot(CheckoutSession session) {
         try { return json.readValue(session.getSnapshot(), CheckoutSnapshot.class); }
