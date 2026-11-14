@@ -1,4 +1,5 @@
 import TaxBreakdown from "../../backoffice/TaxBreakdown";
+import CheckoutReviews from "../components/CheckoutReviews";
 import BillDownloadButton from "../../backoffice/BillDownloadButton";
 import { getUserRoles } from "../../../core/auth/session";
 import { useEffect, useMemo, useState } from "react";
@@ -340,6 +341,7 @@ const AdminOrdersView = () => {
       }
     >
       <div className="space-y-4">
+        {getUserRoles().some((role) => ["ADMIN", "SUPER_ADMIN"].includes(role)) && <CheckoutReviews onCompleted={() => loadAdminOrders(ordersPage.page, ordersPage.size)} />}
         {error ? <p className="text-sm text-red-600">{error}</p> : null}
         {success ? <p className="text-sm text-emerald-600">{success}</p> : null}
 

@@ -29,6 +29,10 @@ const ClientCartView = () => {
     removeFromCart,
     clearCart,
     checkout,
+    pendingCheckouts,
+    pendingError,
+    recoverCheckout,
+    loadPendingCheckouts,
   } = useCart();
   const [excludedProductIds, setExcludedProductIds] = useState([]);
   const [localQuantities, setLocalQuantities] = useState({});
@@ -100,6 +104,24 @@ const ClientCartView = () => {
           <p className="mb-3 text-sm text-red-600">{error}</p>
         )}
         {success && <p className="mb-3 text-sm text-emerald-600">{success}</p>}
+        {pendingError && <div role="alert" className="mb-4 rounded-xl border border-amber-300 p-4">
+          <p>{pendingError}</p><button type="button" onClick={loadPendingCheckouts}>Reload pending payments</button>
+        </div>}
+        {!!pendingCheckouts.length && <section className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4" aria-label="Pending checkouts">
+          <h2 className="font-semibold">Pending payments and order reviews</h2>
+          <p className="mt-1 text-sm">Check an existing payment before paying again. Your cart stays saved until an order is confirmed.</p>
+          {pendingCheckouts.map((session) => <div key={session.checkoutId} className="mt-3 border-t border-amber-200 pt-3">
+            <p className="text-sm font-semibold">{session.payment?.gateway} ? {new Intl.NumberFormat("en-IN", { style: "currency", currency: session.currency || "INR" }).format(session.totalAmount || 0)}</p>
+            <p className="text-xs">Checkout {session.checkoutId}</p>
+            {session.status === "PAID_REVIEW" && <p role="status" className="mt-2 text-sm">Payment received. Your order needs review. Do not pay again.</p>}
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="button" disabled={isMutatingCart} onClick={() => recoverCheckout(session)} className="rounded-lg border border-amber-700 px-3 py-2 text-sm disabled:opacity-50">Check status</button>
+              {session.status === "PENDING" && <button type="button" disabled={isMutatingCart} onClick={() => recoverCheckout(session, true)} className="rounded-lg border border-amber-700 px-3 py-2 text-sm disabled:opacity-50">Resume existing payment</button>}
+              {session.status === "PENDING" && <button type="button" disabled={isMutatingCart} onClick={() => recoverCheckout(session, false, true)} className="rounded-lg border border-amber-700 px-3 py-2 text-sm disabled:opacity-50">Close checkout</button>}
+            </div>
+            {session.status === "PENDING" && <p className="mt-2 text-xs">Closing keeps your cart. If payment is processing, check its status before paying again.</p>}
+          </div>)}
+        </section>}
         {isLoadingCart ? (
           <p className="text-sm text-slate-500">Loading cart...</p>
         ) : (
@@ -298,7 +320,7 @@ const ClientCartView = () => {
                 <button
                   type="button"
                   onClick={() => checkout(selectedProductIds, paymentOptions.selectedGateway)}
-                  disabled={isMutatingCart || !selectedProductIds.length || !paymentOptions.selectedGateway}
+                  disabled={isMutatingCart || !!pendingError || !selectedProductIds.length || !paymentOptions.selectedGateway}
                   className="h-10 rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white disabled:opacity-50"
                 >
                   Checkout Selected ({selectedProductIds.length})

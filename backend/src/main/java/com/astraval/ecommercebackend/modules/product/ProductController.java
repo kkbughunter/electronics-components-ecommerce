@@ -59,6 +59,12 @@ public class ProductController {
                 ApiResponseFactory.ok(catalog.activeProducts(page, size, q), "Active products fetched successfully"));
     }
 
+    @GetMapping("/api/products/creation-vendors")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<java.util.List<ProductService.CreationVendor>>> getCreationVendors() {
+        return ResponseEntity.ok(ApiResponseFactory.ok(productService.getCreationVendors(), "Active vendors fetched successfully"));
+    }
+
     @PostMapping("/api/products")
     @Operation(summary = "Create product")
     @PreAuthorize("hasRole('SUPER_ADMIN')")

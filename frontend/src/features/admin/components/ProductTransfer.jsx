@@ -69,7 +69,7 @@ export default function ProductTransfer({ onImported }) {
       <AdminRightPanel isOpen={open} title="Import products" subtitle="Upload a CSV to create or update your catalog." busy={busy} onClose={() => setOpen(false)}>
         <div className="space-y-4 text-sm text-slate-700">
           <p>Use an exported CSV or download the template. Leave productId blank to create a product; keep an existing ID to update it. All rows are saved together after validation.</p>
-          <p>Keep every template column. Up to 500 products and 5 MB per file. categoryId must match an existing category. Existing image references are supported; upload new images from the product editor. Blank optional fields clear their values. Blank isActive keeps an existing product’s status; new products default to active.</p>
+          <p>Keep every template column. Up to 500 products and 5 MB per file. categoryId must match an existing category. Existing image references are supported; upload new images from the product editor. Blank optional fields clear their values. Blank isActive keeps an existing product’s status; new products are saved inactive until images are added and activation checks pass. New rows require hsnCode, vendorId, vendorProductName, vendorUnit, piecesPerUnit, purchaseUnitPrice, description and categoryId. Supplier columns are ignored on existing-product updates.</p>
           <button type="button" className={buttonClass} onClick={() => downloadCsv("product-import-template.csv", exportProductsCsv([]))}>Download CSV template</button>
           <label className="block font-semibold">Product CSV
             <input ref={input} type="file" accept=".csv,text/csv" disabled={busy} onChange={selectFile} className="mt-2 block w-full text-sm" />

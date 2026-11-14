@@ -51,7 +51,11 @@ public class ProductTransferService {
                 if (row.productId() < 1) throw invalid(index, "Product ID must be positive");
                 if (!ids.add(row.productId())) throw invalid(index, "Duplicate product ID " + row.productId());
             }
-            var violations = validator.validate(row.product());
+            var data = row.product();
+            Object validated = row.productId() == null ? data : new UpdateProductRequest(data.name(), data.description(), data.price(),
+                    data.maxPrice(), data.gstPercentage(), data.stockQuantity(), data.widthCm(), data.heightCm(),
+                    data.weightKg(), data.mainImageUploadId(), data.productTag(), data.categoryId(), row.expectedStockQuantity());
+            var violations = validator.validate(validated);
             if (!violations.isEmpty()) throw invalid(index, violations.stream()
                     .map(value -> value.getPropertyPath() + ": " + value.getMessage()).sorted().collect(Collectors.joining("; ")));
         }
@@ -77,8 +81,9 @@ public class ProductTransferService {
                             data.maxPrice(), data.gstPercentage(), data.stockQuantity(), data.widthCm(), data.heightCm(),
                             data.weightKg(), data.mainImageUploadId(), data.productTag(), data.categoryId(), row.expectedStockQuantity()));
                     if (data.isActive() != null) {
-                        if (data.isActive()) products.activateProduct(row.productId());
-                        else products.deactivateProduct(row.productId());
+                        if (data.isActive()) {
+                            if (!Boolean.TRUE.equals(repository.findById(row.productId()).orElseThrow().getIsActive())) products.activateProduct(row.productId());
+                        } else products.deactivateProduct(row.productId());
                     }
                     updated++;
                 }

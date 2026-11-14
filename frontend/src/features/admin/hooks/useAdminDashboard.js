@@ -3,6 +3,8 @@ import categoryApi from "../../../core/api/categoryApi";
 import productApi from "../../../core/api/productApi";
 import getApiErrorMessage from "../../../core/utils/apiError";
 
+import { createProductWithImages } from "../utils/createProduct";
+
 const initialFilters = {
   q: "",
   page: 0,
@@ -10,6 +12,12 @@ const initialFilters = {
 };
 
 const initialCreateForm = {
+  hsnCode: "",
+  vendorId: "",
+  vendorProductName: "",
+  vendorUnit: "PCS",
+  piecesPerUnit: "1",
+  purchaseUnitPrice: "",
   name: "",
   description: "",
   price: "",
@@ -28,6 +36,14 @@ const useAdminDashboard = () => {
   const [filters, setFilters] = useState(initialFilters);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [vendors, setVendors] = useState([]);
+  const [vendorError, setVendorError] = useState("");
+  const [isLoadingVendors, setIsLoadingVendors] = useState(true);
+  useEffect(() => {
+    productApi.getCreationVendors().then(response => setVendors(response?.data?.data || []))
+      .catch(err => setVendorError(getApiErrorMessage(err, "Unable to load active vendors.")))
+      .finally(() => setIsLoadingVendors(false));
+  }, []);
   const [pageMeta, setPageMeta] = useState({
     page: 0,
     size: 20,
@@ -168,7 +184,17 @@ const useAdminDashboard = () => {
         return;
       }
 
+      const perPieceCost = Number(createForm.purchaseUnitPrice) / Number(createForm.piecesPerUnit);
+      if (!Number.isFinite(perPieceCost) || Number(createForm.price) <= perPieceCost) {
+        throw new Error("Selling price must be strictly above purchase cost per piece.");
+      }
       const createPayload = {
+        hsnCode: createForm.hsnCode.trim(),
+        vendorId: Number(createForm.vendorId),
+        vendorProductName: createForm.vendorProductName.trim(),
+        vendorUnit: createForm.vendorUnit.trim(),
+        piecesPerUnit: Number(createForm.piecesPerUnit),
+        purchaseUnitPrice: Number(createForm.purchaseUnitPrice),
         name: createForm.name.trim(),
         description: createForm.description.trim() || null,
         price: Number(createForm.price),
@@ -184,43 +210,11 @@ const useAdminDashboard = () => {
         isActive: Boolean(createForm.isActive),
       };
 
-      const createResponse = await productApi.createProduct(createPayload);
-      const createdProduct = createResponse?.data?.data;
-      const createdProductId = createdProduct?.productId;
-
-      if (!createdProductId) {
-        throw new Error("Create product response missing product id.");
-      }
-
-      let mainImageUploadId = null;
-      if (createFiles.length) {
-        const uploadResponse = await productApi.uploadProductImages(createdProductId, createFiles);
-        const uploadedImages = uploadResponse?.data?.data || [];
-        mainImageUploadId = uploadedImages?.[0]?.uploadId || null;
-      }
-
-      if (mainImageUploadId) {
-        const updatePayload = {
-          name: createdProduct?.name?.trim() || createPayload.name,
-          description: createdProduct?.description ?? createPayload.description,
-          price: Number(createdProduct?.price ?? createPayload.price),
-          maxPrice: Number(createdProduct?.maxPrice ?? createPayload.maxPrice),
-          gstPercentage: Number(createdProduct?.gstPercentage ?? createPayload.gstPercentage),
-          stockQuantity: Number(createdProduct?.stockQuantity ?? createPayload.stockQuantity),
-          expectedStockQuantity: Number(createdProduct?.stockQuantity ?? createPayload.stockQuantity),
-          widthCm: Number(createdProduct?.widthCm ?? createPayload.widthCm),
-          heightCm: Number(createdProduct?.heightCm ?? createPayload.heightCm),
-          weightKg: Number(createdProduct?.weightKg ?? createPayload.weightKg),
-          mainImageUploadId,
-          productTag: createdProduct?.productTag ?? createPayload.productTag,
-          categoryId: createdProduct?.categoryId ?? createPayload.categoryId,
-        };
-        await productApi.updateProduct(createdProductId, updatePayload);
-      }
+      await createProductWithImages(productApi, createPayload, createFiles, createForm.isActive);
 
       setSuccess(
         createFiles.length
-          ? "Product created and images uploaded. First image set as main image."
+          ? (createForm.isActive ? "Product created, images uploaded, and product activated." : "Product saved inactive with its images.")
           : "Product created successfully.",
       );
       setCreateForm({
@@ -397,6 +391,9 @@ const useAdminDashboard = () => {
     filters,
     products,
     categories,
+    vendors,
+    vendorError,
+    isLoadingVendors,
     pageMeta,
     createForm,
     dashboardStats,

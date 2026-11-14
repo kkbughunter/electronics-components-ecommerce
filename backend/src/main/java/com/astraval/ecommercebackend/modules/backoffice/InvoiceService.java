@@ -23,16 +23,23 @@ public class InvoiceService {
         long next=settings.getInvoiceSequence()+1;if(next>999999)throw new BadRequestException("Invoice series exhausted; configure a new series");
         settings.setInvoiceSequence(next);String number=settings.getInvoicePrefix()+"/"+fy+"/"+String.format("%06d",next);
         boolean development=!settings.isBillingEnabled();
+        var snapshot=validate(order,quote);
+        snapshot=new Snapshot(number,today.toString(),snapshot.orderNumber(),snapshot.seller(),snapshot.buyerName(),snapshot.buyerAddress(),snapshot.buyerGstin(),snapshot.placeOfSupply(),quote,snapshot.shipping(),snapshot.total(),development,snapshot.paymentStatus(),snapshot.deliveryAddress());
+        var invoice=new Invoice();invoice.setOrderId(order.getOrderId());invoice.setNumber(number);invoice.setDevelopment(development);
+        try{invoice.setSnapshot(json.writeValueAsString(snapshot));}catch(Exception ex){throw new IllegalStateException(ex);}
+        return invoices.save(invoice);
+    }
+    public Snapshot validate(Order order, TaxService.Quote quote) {
+        var settings=company.get();
+        boolean development=!settings.isBillingEnabled();
         if(!development && quote.lines().stream().anyMatch(line->line.hsn()==null||!line.hsn().matches("[0-9]{4,8}")))
             throw new BadRequestException("Configure each product's HSN before issuing a live invoice");
         if(!development && "ESTIMATED".equals(quote.jurisdiction()))throw new BadRequestException("Configure seller and destination states before billing");
         var seller=new Seller(settings.getBusinessName(),settings.getAddress(),settings.getStateCode(),settings.isGstRegistered()?settings.getGstin():null,settings.getPhone(),settings.getEmail(),settings.getDeclaration());
-        var snapshot=new Snapshot(number,today.toString(),order.getOrderNumber(),seller,order.getBuyerName(),order.getBuyerAddress(),order.getBuyerGstin(),order.getPlaceOfSupply(),quote,
+        var snapshot=new Snapshot("CHECKOUT",LocalDate.now(ZoneId.of("Asia/Kolkata")).toString(),order.getOrderNumber(),seller,order.getBuyerName(),order.getBuyerAddress(),order.getBuyerGstin(),order.getPlaceOfSupply(),quote,
             order.getShippingFee(),order.getTotalAmount(),development,order.getPaymentStatus().name(),order.getDeliveryAddressSnapshot());
         if(!development)renderer.validateLiveText(snapshot);
-        var invoice=new Invoice();invoice.setOrderId(order.getOrderId());invoice.setNumber(number);invoice.setDevelopment(development);
-        try{invoice.setSnapshot(json.writeValueAsString(snapshot));}catch(Exception ex){throw new IllegalStateException(ex);}
-        return invoices.save(invoice);
+        return snapshot;
     }
     public String number(Long orderId) {return invoices.findByOrderId(orderId).map(Invoice::getNumber).orElse(null);}
     public Snapshot snapshot(Long orderId) {

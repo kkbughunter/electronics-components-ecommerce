@@ -392,6 +392,21 @@ const ProductDetailView = () => {
     }
   };
 
+  const handleActivate = async () => {
+    setError("");
+    setSuccess("");
+    setIsUpdating(true);
+    try {
+      await productApi.activateProduct(productId);
+      await loadProduct();
+      setSuccess("Product activated successfully.");
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Unable to activate product. Complete the product details and save its main image first."));
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
   const handleFileChange = (event) => {
     setSelectedFiles(Array.from(event.target.files || []));
     if (error || success) {
@@ -1153,6 +1168,13 @@ const ProductDetailView = () => {
                       label="Added"
                       value={formatDateTime(product.createdDt)}
                     />
+                  </div>
+                )}
+
+                {hasAnyRole(["SUPER_ADMIN"]) && product.isActive === false && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+                    <p className="mb-2 text-sm text-amber-900">This product is inactive. Save its main image and complete its details before publishing.</p>
+                    <button type="button" onClick={handleActivate} disabled={isUpdating || isUploading || isEditMode} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{isUpdating ? "Saving..." : "Activate product"}</button>
                   </div>
                 )}
 

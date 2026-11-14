@@ -3,6 +3,9 @@ import { useRef } from "react";
 const CreateProductForm = ({
   form,
   categories,
+  vendors = [],
+  vendorError,
+  isLoadingVendors,
   isLoadingCategories,
   isCreatingProduct,
   createFiles,
@@ -118,6 +121,7 @@ const CreateProductForm = ({
               </button>
             </div>
             <textarea
+              required
               ref={descriptionRef}
               name="description"
               value={form.description}
@@ -128,6 +132,36 @@ const CreateProductForm = ({
             />
             <p className="text-xs text-slate-500">Supports basic markdown-style text formatting.</p>
           </label>
+        </section>
+
+        <section className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.08em] text-slate-600">Tax & Supplier</p>
+          {vendorError && <p role="alert" className="mb-3 text-sm text-red-700">{vendorError}</p>}
+          {!isLoadingVendors && !vendorError && !vendors.length && <p className="mb-3 text-sm text-amber-700">Add an active vendor in Vendors before creating a product.</p>}
+          <div className="grid gap-3 md:grid-cols-2">
+            <label className="space-y-1"><span className="text-xs font-semibold text-slate-700">HSN code</span>
+              <input name="hsnCode" value={form.hsnCode} onChange={onChange} required pattern="[0-9]{4}|[0-9]{6}|[0-9]{8}" maxLength={8} inputMode="numeric" placeholder="4, 6 or 8 digits" className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm" />
+            </label>
+            <label className="space-y-1"><span className="text-xs font-semibold text-slate-700">Vendor</span>
+              <select name="vendorId" value={form.vendorId} onChange={onChange} required disabled={isLoadingVendors} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm">
+                <option value="">{isLoadingVendors ? "Loading vendors..." : "Select active vendor"}</option>
+                {vendors.map(vendor => <option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}
+              </select>
+            </label>
+            <label className="space-y-1"><span className="text-xs font-semibold text-slate-700">Vendor product name / reference</span>
+              <input name="vendorProductName" value={form.vendorProductName} onChange={onChange} required maxLength={255} className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm" />
+            </label>
+            <label className="space-y-1"><span className="text-xs font-semibold text-slate-700">Purchase unit (PCS, BOX, PACK)</span>
+              <input name="vendorUnit" value={form.vendorUnit} onChange={onChange} required maxLength={20} className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm" />
+            </label>
+            <label className="space-y-1"><span className="text-xs font-semibold text-slate-700">Pieces per purchase unit</span>
+              <input type="number" name="piecesPerUnit" value={form.piecesPerUnit} onChange={onChange} required min="1" step="1" className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm" />
+            </label>
+            <label className="space-y-1"><span className="text-xs font-semibold text-slate-700">Purchase price per unit</span>
+              <input type="number" name="purchaseUnitPrice" value={form.purchaseUnitPrice} onChange={onChange} required min="0" step="0.01" className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm" />
+            </label>
+          </div>
+          <p className="mt-2 text-xs text-slate-600">Stock and selling price are per piece. Purchase cost per piece: {form.purchaseUnitPrice !== "" && Number(form.piecesPerUnit) > 0 ? (Number(form.purchaseUnitPrice) / Number(form.piecesPerUnit)).toFixed(4) : "?"}. Selling price must be higher.</p>
         </section>
 
         <section className="rounded-xl border border-slate-200 bg-slate-50 p-3">
@@ -249,6 +283,7 @@ const CreateProductForm = ({
           <label className="space-y-1">
             <span className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-700">Category</span>
             <select
+              required
               name="categoryId"
               value={form.categoryId}
               onChange={onChange}
@@ -282,6 +317,7 @@ const CreateProductForm = ({
           <label className="space-y-1 md:col-span-2">
             <span className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-700">Upload Product Images</span>
             <input
+              required
               type="file"
               accept="image/*"
               multiple
@@ -309,7 +345,7 @@ const CreateProductForm = ({
 
           <button
             type="submit"
-            disabled={isCreatingProduct}
+            disabled={isCreatingProduct || isLoadingVendors || !vendors.length}
             className="h-10 rounded-lg bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isCreatingProduct ? "Creating..." : "Create Product"}

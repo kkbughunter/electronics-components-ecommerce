@@ -177,7 +177,8 @@ class BackofficeFlowTests {
         var previous=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
         org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(u.getUserId().toString(),"unused",List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_USER"))));
         try {
-            var order=orderService.placeOrderFromItems(List.of(new com.astraval.ecommercebackend.modules.order.dto.PlaceOrderItemRequest(p.getProductId(),2)));
+            var quote=orderService.prepareCheckout(u.getUserId(),List.of(new com.astraval.ecommercebackend.modules.order.dto.PlaceOrderItemRequest(p.getProductId(),2)));
+            var order=orderService.finalizePaidCheckout(u.getUserId(),quote,"test-paid-"+UUID.randomUUID());
             assertThat(order.taxBreakdown().igst()).isEqualByComparingTo("36");assertThat(order.taxBreakdown().cgst()).isZero();
             var invoice=invoices.snapshot(order.orderId());assertThat(invoice.buyerAddress()).contains("Billing Chennai");assertThat(invoice.deliveryAddress()).contains("Delivery Bangalore");
         } finally {org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(previous);company.update(new CompanyService.Settings("Development store",null,null,null,null,null,false,true,"HIGHEST","VP",null));}

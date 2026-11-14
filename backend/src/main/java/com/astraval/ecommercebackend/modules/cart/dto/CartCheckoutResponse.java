@@ -1,8 +1,7 @@
 package com.astraval.ecommercebackend.modules.cart.dto;
 
-import com.astraval.ecommercebackend.modules.order.dto.OrderDetailResponse;
-
 public record CartCheckoutResponse(
-        OrderDetailResponse order,
-        Object payment) {
+        String checkoutId, String status, OrderReference order, Object payment,
+        java.math.BigDecimal totalAmount, String currency, String message) {
+    public record OrderReference(Long orderId, String orderNumber) {}
 }

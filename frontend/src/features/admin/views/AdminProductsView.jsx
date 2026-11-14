@@ -21,6 +21,9 @@ const AdminProductsView = ({ createInitiallyOpen = false }) => {
     goToPage,
     refreshProducts,
     categories,
+    vendors,
+    vendorError,
+    isLoadingVendors,
     createForm,
     isLoadingCategories,
     isCreatingProduct,
@@ -97,6 +100,9 @@ const AdminProductsView = ({ createInitiallyOpen = false }) => {
         <CreateProductForm
           form={createForm}
           categories={categories}
+          vendors={vendors}
+          vendorError={vendorError}
+          isLoadingVendors={isLoadingVendors}
           isLoadingCategories={isLoadingCategories}
           isCreatingProduct={isCreatingProduct}
           createFiles={createFiles}

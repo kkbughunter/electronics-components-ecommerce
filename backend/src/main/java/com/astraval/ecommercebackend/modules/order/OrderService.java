@@ -94,19 +94,18 @@ public class OrderService {
 
     @Transactional
     public OrderDetailResponse placeOrder(PlaceOrderRequest request) {
-        if (request == null) {
-            throw new BadRequestException("Order payload is required");
-        }
-        return placeOrderFromItems(request.items());
+        throw new BadRequestException("Complete payment through cart checkout before placing an order");
     }
 
     @Transactional
     public OrderDetailResponse placeOrderFromItems(List<PlaceOrderItemRequest> itemRequests) {
-        Long actorUserId = getCurrentUserId();
-        return createOrderFromItems(actorUserId, itemRequests);
+        throw new BadRequestException("Complete payment through cart checkout before placing an order");
     }
 
-    private OrderDetailResponse createOrderFromItems(Long actorUserId, List<PlaceOrderItemRequest> itemRequests) {
+    /** Build a quote without writing any order, invoice, stock movement or notification. */
+    @Transactional
+    public com.astraval.ecommercebackend.modules.checkout.CheckoutSnapshot prepareCheckout(
+            Long actorUserId, List<PlaceOrderItemRequest> itemRequests) {
         if (itemRequests == null || itemRequests.isEmpty()) {
             throw new BadRequestException("At least one order item is required");
         }
@@ -169,7 +168,7 @@ public class OrderService {
                 throw new BadRequestException("Insufficient stock for product: " + product.getProductId());
             }
 
-            inventory.apply(product,-itemRequest.quantity(),"ONLINE_SALE",order.getOrderNumber(),actorUserId);
+
 
             BigDecimal unitPrice = product.getPrice().setScale(2, RoundingMode.HALF_UP);
             BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(itemRequest.quantity()))
@@ -209,7 +208,7 @@ public class OrderService {
         order.setBuyerAddress(java.util.stream.Stream.of(billing.getLine1(),billing.getLine2(),billing.getCity(),billing.getState(),billing.getPostalCode()).filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.joining(", ")));
         order.setDeliveryAddressSnapshot(java.util.stream.Stream.of(shipping.getLine1(),shipping.getLine2(),shipping.getCity(),shipping.getState(),shipping.getPostalCode()).filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.joining(", ")));
         order.setPlaceOfSupply(States.code(shipping.getState())); order.setBuyerGstin(buyer==null?null:buyer.getGstin());
-        order.setCustomerId(buyer==null?null:buyer.getCustomerId());order.setStockCommitted(true);
+        order.setCustomerId(buyer==null?null:buyer.getCustomerId());order.setStockCommitted(false);
         try {order.setTaxSnapshot(json.writeValueAsString(quote));}catch(Exception ex){throw new IllegalStateException(ex);}
         order.setSubtotalAmount(subtotal);
         order.setShippingFee(shippingFee);
@@ -218,13 +217,52 @@ public class OrderService {
         order.setTotalAmount(totalAmount);
         order.setItems(orderItems);
 
-        Order savedOrder = orderRepository.save(order);
-        savedOrder.setOrderNumber(generateOrderNumber(savedOrder.getOrderId()));
-        addTrackingEvent(savedOrder, OrderStatus.PLACED, null, "Order placed", actorUserId);
+        invoices.validate(order, quote);
+        return com.astraval.ecommercebackend.modules.checkout.CheckoutSnapshot.from(order);
+    }
 
-        Order updatedOrder = orderRepository.save(savedOrder);
-        invoices.issue(updatedOrder,quote);
-        OrderDetailResponse response = toOrderDetailResponse(updatedOrder);
+    /** Only called by checkout finalization after the provider payment has been recorded. */
+    @Transactional
+    public OrderDetailResponse finalizePaidCheckout(Long actorUserId,
+            com.astraval.ecommercebackend.modules.checkout.CheckoutSnapshot snapshot, String checkoutId) {
+        company.lock(); // Keep the same company -> product lock order as backoffice sales.
+        var locked = inventory.lock(snapshot.getItems().stream().map(item -> item.productId()).toList());
+        // Check every line before making any changes; a paid checkout may need fulfillment review.
+        for (var item : snapshot.getItems()) {
+            var product = locked.get(item.productId());
+            if (!Boolean.TRUE.equals(product.getIsActive()) || product.getStockQuantity() == null
+                    || product.getStockQuantity() < item.quantity()) {
+                throw new BadRequestException("Insufficient stock for paid checkout product: " + item.productId());
+            }
+        }
+        var order = new Order();
+        org.springframework.beans.BeanUtils.copyProperties(snapshot, order, "items");
+        order.setOrderNumber(generateTemporaryOrderNumber());
+        order.setUser(userRepository.findById(actorUserId).orElseThrow(() -> new ResourceNotFoundException("User not found")));
+        order.setPaymentStatus(PaymentStatus.PAID);
+        order.setStatus(OrderStatus.PLACED);
+        order.setStockCommitted(true);
+        order.setCreatedBy(actorUserId);
+        order.setModifiedBy(actorUserId);
+        var items = new ArrayList<OrderItem>();
+        for (var line : snapshot.getItems()) {
+            var product = locked.get(line.productId());
+            inventory.apply(product, -line.quantity(), "ONLINE_SALE", checkoutId, actorUserId);
+            var item = new OrderItem();
+            item.setOrder(order); item.setProduct(product); item.setProductName(line.productName());
+            item.setQuantity(line.quantity()); item.setUnitPrice(line.unitPrice()); item.setLineTotal(line.lineTotal());
+            item.setPurchaseCostAtSale(company.valuationCost(product));
+            items.add(item);
+        }
+        order.setItems(items);
+        var saved = orderRepository.save(order);
+        saved.setOrderNumber(generateOrderNumber(saved.getOrderId()));
+        addTrackingEvent(saved, OrderStatus.PLACED, null, "Payment completed; order placed", actorUserId);
+        TaxService.Quote quote;
+        try { quote = json.readValue(snapshot.getTaxSnapshot(), TaxService.Quote.class); }
+        catch (Exception ex) { throw new IllegalStateException("Unable to read checkout quote", ex); }
+        invoices.issue(saved, quote);
+        var response = toOrderDetailResponse(orderRepository.save(saved));
         events.publishEvent(new OrderPlacedEvent(response));
         return response;
     }

@@ -12,7 +12,7 @@ test("CSV round-trips quoted text, newlines, IDs, inactive state and numeric val
 });
 test("CSV export neutralizes spreadsheet formulas without changing reimported text", () => {
   for (const name of ["=HYPERLINK(1)", "+1+1", " @SUM(1)", "'=literal"]) {
-    const csv = exportProductsCsv([{ productId: null, product: { ...product, name } }]);
+    const csv = exportProductsCsv([{ productId: null, product: { ...product, name, hsnCode: "85340000", vendorId: 7, vendorProductName: "Board", vendorUnit: "PCS", piecesPerUnit: 1, purchaseUnitPrice: 10 } }]);
     assert.ok(csv.includes("'"));
     assert.equal(parseProductsCsv(csv)[0].product.name, name.trim());
   }
@@ -37,4 +37,10 @@ test("updates require complete headers and blank status does not reactivate a pr
   assert.throws(() => parseProductsCsv("productId,name,price,gstPercentage,stockQuantity,widthCm,heightCm,weightKg\n42,Board,5,18,1,2,3,0.1"), /Missing required column/);
   const csv = exportProductsCsv([{ productId: 42, product: { ...product, isActive: null } }]);
   assert.equal(parseProductsCsv(csv)[0].product.isActive, null);
+});
+
+test("new CSV products require supplier and HSN while legacy updates remain supported", () => {
+  assert.throws(() => parseProductsCsv(exportProductsCsv([{productId: null, product}])), /hsnCode/);
+  const data = { ...product, hsnCode: "85340000", vendorId: 7, vendorProductName: "Board", vendorUnit: "BOX", piecesPerUnit: 10, purchaseUnitPrice: 100 };
+  assert.deepEqual(parseProductsCsv(exportProductsCsv([{productId: null, product: data}]))[0].product, data);
 });

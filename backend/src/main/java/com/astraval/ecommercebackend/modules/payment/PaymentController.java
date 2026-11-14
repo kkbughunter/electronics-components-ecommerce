@@ -30,8 +30,10 @@ import jakarta.validation.Valid;
 public class PaymentController {
 
     private final RazorpayPaymentService razorpayPaymentService;
+    private final com.astraval.ecommercebackend.modules.checkout.CheckoutService checkouts;
 
-    public PaymentController(RazorpayPaymentService razorpayPaymentService) {
+    public PaymentController(RazorpayPaymentService razorpayPaymentService, com.astraval.ecommercebackend.modules.checkout.CheckoutService checkouts) {
+        this.checkouts=checkouts;
         this.razorpayPaymentService = razorpayPaymentService;
     }
 
@@ -79,6 +81,9 @@ public class PaymentController {
     public ResponseEntity<ApiResponse<Map<String, Object>>> handleRazorpayWebhook(
             @RequestHeader(name = "X-Razorpay-Signature", required = false) String signature,
             @RequestBody String payload) {
+        if (checkouts.razorpayWebhook(signature, payload)) {
+            return ResponseEntity.ok(ApiResponseFactory.ok(Map.of("processed", true), "Checkout payment checked"));
+        }
         Map<String, Object> response = razorpayPaymentService.handleWebhook(signature, payload);
         return ResponseEntity.ok(ApiResponseFactory.ok(response, "Webhook processed"));
     }

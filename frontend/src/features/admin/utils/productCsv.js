@@ -1,5 +1,7 @@
 export const PRODUCT_CSV_COLUMNS = ["productId", "expectedStockQuantity", "name", "description", "price", "maxPrice", "gstPercentage",
   "stockQuantity", "widthCm", "heightCm", "weightKg", "mainImageUploadId", "productTag", "categoryId", "isActive"];
+const CREATION_COLUMNS = ["hsnCode", "vendorId", "vendorProductName", "vendorUnit", "piecesPerUnit", "purchaseUnitPrice"];
+const ALL_COLUMNS = [...PRODUCT_CSV_COLUMNS, ...CREATION_COLUMNS];
 const dangerous = /^(?:'|\s*[=+\-@]|[\t\r\n])/;
 
 function cell(value) {
@@ -9,8 +11,8 @@ function cell(value) {
 }
 
 export function exportProductsCsv(rows) {
-  return "\uFEFF" + [PRODUCT_CSV_COLUMNS.join(","), ...rows.map(({ productId, product, expectedStockQuantity }) =>
-    PRODUCT_CSV_COLUMNS.map(key => cell(key === "productId" ? productId : key === "expectedStockQuantity" ? (expectedStockQuantity ?? (productId ? product.stockQuantity : null)) : product[key])).join(","))].join("\r\n");
+  return "\uFEFF" + [ALL_COLUMNS.join(","), ...rows.map(({ productId, product, expectedStockQuantity }) =>
+    ALL_COLUMNS.map(key => cell(key === "productId" ? productId : key === "expectedStockQuantity" ? (expectedStockQuantity ?? (productId ? product.stockQuantity : null)) : product[key])).join(","))].join("\r\n");
 }
 
 function readCsv(source) {
@@ -47,7 +49,7 @@ export function parseProductsCsv(source) {
   const columns = header.map(value => value.trim());
   if (new Set(columns).size !== columns.length) throw new Error("Duplicate column headings.");
   for (const name of PRODUCT_CSV_COLUMNS) if (!columns.includes(name)) throw new Error(`Missing required column: ${name}. Keep every template heading, even for blank values.`);
-  for (const name of columns) if (!PRODUCT_CSV_COLUMNS.includes(name)) throw new Error(`Unknown column: ${name}. Use the product CSV template.`);
+  for (const name of columns) if (!ALL_COLUMNS.includes(name)) throw new Error(`Unknown column: ${name}. Use the product CSV template.`);
   if (!rows.length || rows.length > 500) throw new Error("Import between 1 and 500 products per file.");
   const ids = new Set();
   return rows.map((values, index) => {
@@ -75,7 +77,22 @@ export function parseProductsCsv(source) {
     if (!["", "true", "false"].includes(active)) fail("isActive must be true, false or blank.");
     const tag = data.productTag?.trim() || null;
     if (tag && !["FLASH_SALES", "TRENDING_PRODUCTS"].includes(tag)) fail("productTag must be FLASH_SALES, TRENDING_PRODUCTS or blank.");
+    const supplier = {};
+    if (productId == null) {
+      if (!/^(?:[0-9]{4}|[0-9]{6}|[0-9]{8})$/.test(data.hsnCode || "")) fail("A 4, 6 or 8 digit hsnCode is required for new products.");
+      for (const key of ["vendorProductName", "vendorUnit"]) if (!data[key]?.trim()) fail(`${key} is required for new products.`);
+      if (!data.description?.trim()) fail("description is required for new products.");
+      if (!number("categoryId", true, true)) fail("categoryId is required for new products.");
+      supplier.hsnCode = data.hsnCode;
+      supplier.vendorId = number("vendorId", false, true);
+      supplier.vendorProductName = data.vendorProductName.trim();
+      supplier.vendorUnit = data.vendorUnit.trim();
+      supplier.piecesPerUnit = number("piecesPerUnit", false, true);
+      supplier.purchaseUnitPrice = number("purchaseUnitPrice");
+      if (!supplier.vendorId || !supplier.piecesPerUnit) fail("vendorId and piecesPerUnit must be positive.");
+    }
     return { productId, expectedStockQuantity: number("expectedStockQuantity", true, true), product: {
+      ...supplier,
       name: data.name.trim(), description: data.description || "", price: number("price"), maxPrice: number("maxPrice", true),
       gstPercentage: number("gstPercentage"), stockQuantity: number("stockQuantity", false, true),
       widthCm: number("widthCm"), heightCm: number("heightCm"), weightKg: number("weightKg"),

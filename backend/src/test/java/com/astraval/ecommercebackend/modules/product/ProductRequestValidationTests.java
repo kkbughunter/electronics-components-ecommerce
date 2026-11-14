@@ -36,9 +36,9 @@ class ProductRequestValidationTests {
 
     @Test
     void acceptsValidBoundaryValues() {
-        var request = new CreateProductRequest("Product", null, new BigDecimal("99999999.99"),
+        var request = new CreateProductRequest("Product", "Description", new BigDecimal("99999999.99"),
                 null, new BigDecimal("100.00"), 0, new BigDecimal("99999999.99"),
-                BigDecimal.ZERO, new BigDecimal("9999999.999"), null, null, null, true);
+                BigDecimal.ZERO, new BigDecimal("9999999.999"), null, null, 1, true, "85340000", 1L, "Board", "PCS", 1, BigDecimal.ONE);
         assertThat(FACTORY.getValidator().validate(request)).isEmpty();
     }
 

@@ -41,6 +41,8 @@ public class ProductService {
 
     private final com.astraval.ecommercebackend.modules.backoffice.InventoryService inventory;
     private final com.astraval.ecommercebackend.modules.backoffice.CompanyService company;
+    private final com.astraval.ecommercebackend.modules.backoffice.VendorRepository vendors;
+    private final com.astraval.ecommercebackend.modules.backoffice.VendorProductPriceRepository vendorPrices;
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
     private final SecurityUtil securityUtil;
@@ -56,7 +58,10 @@ public class ProductService {
             UploadRepository uploadRepository,
             ProductReviewService productReviewService,
             com.astraval.ecommercebackend.modules.backoffice.InventoryService inventory,
-            com.astraval.ecommercebackend.modules.backoffice.CompanyService company) {
+            com.astraval.ecommercebackend.modules.backoffice.CompanyService company,
+            com.astraval.ecommercebackend.modules.backoffice.VendorRepository vendors,
+            com.astraval.ecommercebackend.modules.backoffice.VendorProductPriceRepository vendorPrices) {
+        this.vendors = vendors; this.vendorPrices = vendorPrices;
         this.inventory=inventory;this.company=company;
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
@@ -90,7 +95,17 @@ public class ProductService {
     public ProductResponse createProduct(CreateProductRequest request) {
         Long actorUserId = getCurrentUserId();
 
+        var vendor = vendors.findById(request.vendorId())
+                .orElseThrow(() -> new BadRequestException("Vendor not found"));
+        if (!vendor.isActive()) throw new BadRequestException("Vendor is inactive");
+        BigDecimal cost = request.purchaseUnitPrice().divide(BigDecimal.valueOf(request.piecesPerUnit()), 4, java.math.RoundingMode.HALF_UP);
+        if (request.price().compareTo(cost) <= 0) throw new BadRequestException("Selling price must be strictly above purchase cost per piece");
         Product product = new Product();
+        product.setHsnCode(request.hsnCode());
+        product.setBaseUnit("PCS");
+        product.setPurchaseCost(cost);
+        product.setLatestPurchaseCost(cost);
+        product.setAveragePurchaseCost(cost);
         product.setName(request.name().trim());
         product.setDescription(request.description());
         product.setPrice(request.price());
@@ -103,10 +118,19 @@ public class ProductService {
         product.setCategory(resolveCategory(request.categoryId()));
         product.setMainImageUploadId(trimToNull(request.mainImageUploadId()));
         product.setProductTag(request.productTag());
-        product.setIsActive(request.isActive() != null ? request.isActive() : true);
+        // Images need a persisted product ID; publish only through readiness-checked activation.
+        product.setIsActive(false);
         product.setCreatedBy(actorUserId);
         product.setCreatedDt(LocalDateTime.now());
         Product savedProduct = productRepository.save(product);
+        var supplierProduct = new com.astraval.ecommercebackend.modules.backoffice.VendorProductPrice();
+        supplierProduct.setVendorId(vendor.getId());
+        supplierProduct.setProductId(savedProduct.getProductId());
+        supplierProduct.setVendorProductName(request.vendorProductName().trim());
+        supplierProduct.setUnit(request.vendorUnit().trim());
+        supplierProduct.setPiecesPerUnit(request.piecesPerUnit());
+        supplierProduct.setUnitPrice(request.purchaseUnitPrice());
+        vendorPrices.save(supplierProduct);
         inventory.apply(savedProduct,request.stockQuantity(),"OPENING_STOCK",savedProduct.getProductId().toString(),actorUserId);
         validateMainImageUploadId(savedProduct.getMainImageUploadId(), savedProduct.getProductId());
         return toProductResponse(savedProduct);
@@ -208,10 +232,35 @@ public class ProductService {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
 
+        if (active) validateReadyForListing(product);
         product.setIsActive(active);
         product.setModifiedBy(actorUserId);
 
         return toProductResponse(productRepository.save(product));
+    }
+
+    public record CreationVendor(Long id, String name) {}
+
+    @Transactional(readOnly = true)
+    public List<CreationVendor> getCreationVendors() {
+        return vendors.findAll(Sort.by("name")).stream().filter(vendor -> vendor.isActive())
+                .map(vendor -> new CreationVendor(vendor.getId(), vendor.getName())).toList();
+    }
+
+    private void validateReadyForListing(Product product) {
+        if (product.getHsnCode() == null || !product.getHsnCode().matches("[0-9]{4}|[0-9]{6}|[0-9]{8}"))
+            throw new BadRequestException("A valid HSN code is required before activation");
+        if (product.getDescription() == null || product.getDescription().isBlank() || product.getCategory() == null)
+            throw new BadRequestException("Description and category are required before activation");
+        if (trimToNull(product.getMainImageUploadId()) == null)
+            throw new BadRequestException("A main product image is required before activation");
+        validateMainImageUploadId(product.getMainImageUploadId(), product.getProductId());
+        var cost = company.cost(product);
+        if (cost == null || product.getPrice() == null || product.getPrice().compareTo(cost) <= 0)
+            throw new BadRequestException("Selling price must be strictly above a recorded purchase cost before activation");
+        boolean hasVendor = vendorPrices.findByProductIdAndActiveTrue(product.getProductId()).stream()
+                .anyMatch(price -> vendors.findById(price.getVendorId()).map(vendor -> vendor.isActive()).orElse(false));
+        if (!hasVendor) throw new BadRequestException("An active vendor product mapping is required before activation");
     }
 
     private Category resolveCategory(Integer categoryId) {

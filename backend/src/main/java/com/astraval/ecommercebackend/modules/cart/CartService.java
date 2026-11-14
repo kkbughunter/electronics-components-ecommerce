@@ -23,13 +23,6 @@ import com.astraval.ecommercebackend.modules.cart.dto.CartItemResponse;
 import com.astraval.ecommercebackend.modules.cart.dto.CartResponse;
 import com.astraval.ecommercebackend.modules.cart.dto.CheckoutCartRequest;
 import com.astraval.ecommercebackend.modules.cart.dto.UpdateCartItemRequest;
-import com.astraval.ecommercebackend.modules.order.OrderService;
-import com.astraval.ecommercebackend.modules.order.dto.OrderDetailResponse;
-import com.astraval.ecommercebackend.modules.order.dto.PlaceOrderItemRequest;
-import com.astraval.ecommercebackend.modules.payment.RazorpayPaymentService;
-import com.astraval.ecommercebackend.modules.payment.dto.CreateRazorpayOrderRequest;
-import com.astraval.ecommercebackend.modules.payment.CashfreePaymentService;
-import com.astraval.ecommercebackend.modules.payment.GatewaySettingsService;
 import com.astraval.ecommercebackend.modules.payment.PaymentGateway;
 import com.astraval.ecommercebackend.modules.product.Product;
 import com.astraval.ecommercebackend.modules.product.ProductRepository;
@@ -49,30 +42,16 @@ public class CartService {
     private final ProductRepository productRepository;
     private final UserRepository userRepository;
     private final SecurityUtil securityUtil;
-    private final OrderService orderService;
-    private final RazorpayPaymentService razorpayPaymentService;
-    private final CashfreePaymentService cashfreePaymentService;
-    private final GatewaySettingsService gatewaySettings;
+    private final com.astraval.ecommercebackend.modules.checkout.CheckoutService checkoutService;
     private final UploadService uploadService;
 
-    public CartService(
-            CartRepository cartRepository,
-            ProductRepository productRepository,
-            UserRepository userRepository,
-            SecurityUtil securityUtil,
-            OrderService orderService,
-            RazorpayPaymentService razorpayPaymentService,
-            UploadService uploadService, CashfreePaymentService cashfreePaymentService, GatewaySettingsService gatewaySettings, com.astraval.ecommercebackend.modules.backoffice.CompanyService company) {
-        this.company = company;
-        this.cashfreePaymentService = cashfreePaymentService;
-        this.gatewaySettings = gatewaySettings;
-        this.cartRepository = cartRepository;
-        this.productRepository = productRepository;
-        this.userRepository = userRepository;
-        this.securityUtil = securityUtil;
-        this.orderService = orderService;
-        this.razorpayPaymentService = razorpayPaymentService;
-        this.uploadService = uploadService;
+    public CartService(CartRepository cartRepository, ProductRepository productRepository,
+            UserRepository userRepository, SecurityUtil securityUtil,
+            com.astraval.ecommercebackend.modules.checkout.CheckoutService checkoutService,
+            UploadService uploadService, com.astraval.ecommercebackend.modules.backoffice.CompanyService company) {
+        this.cartRepository=cartRepository; this.productRepository=productRepository;
+        this.userRepository=userRepository; this.securityUtil=securityUtil;
+        this.checkoutService=checkoutService; this.uploadService=uploadService; this.company=company;
     }
 
     @Transactional(readOnly = true)
@@ -168,7 +147,7 @@ public class CartService {
     @Transactional
     public CartResponse clearCart() {
         Long actorUserId = getCurrentUserId();
-        return cartRepository.findByUserUserId(actorUserId)
+        return cartRepository.findForUpdate(actorUserId)
                 .map(cart -> {
                     cart.getItems().clear();
                     cart.setModifiedBy(actorUserId);
@@ -197,31 +176,20 @@ public class CartService {
             throw new BadRequestException("Selected cart items are not available for checkout");
         }
 
-        List<PlaceOrderItemRequest> orderItems = selectedCartItems.stream()
-                .map(item -> new PlaceOrderItemRequest(item.getProduct().getProductId(), item.getQuantity()))
-                .toList();
-
+        if (selectedCartItems.size() != selectedProductIds.size()) {
+            throw new BadRequestException("Some selected cart items are no longer available. Refresh your cart.");
+        }
         PaymentGateway gateway = request.gateway() == null ? PaymentGateway.RAZORPAY : request.gateway();
-        gatewaySettings.requireAvailable(gateway);
-        OrderDetailResponse order = orderService.placeOrderFromItems(orderItems);
-        Object payment = gateway == PaymentGateway.CASHFREE ? cashfreePaymentService.create(order.orderId())
-                : razorpayPaymentService.createRazorpayOrder(new CreateRazorpayOrderRequest(order.orderId()));
-
-        cart.getItems().removeIf(item -> item.getProduct() != null
-                && selectedProductIds.contains(item.getProduct().getProductId()));
-        cart.setModifiedBy(actorUserId);
-        cartRepository.save(cart);
-
-        return new CartCheckoutResponse(order, payment);
+        return checkoutService.start(cart, selectedCartItems, gateway);
     }
 
     private Cart getOrCreateCart(Long userId) {
-        return cartRepository.findByUserUserId(userId)
+        return cartRepository.findForUpdate(userId)
                 .orElseGet(() -> createCart(userId));
     }
 
     private Cart loadExistingCart(Long userId) {
-        return cartRepository.findByUserUserId(userId)
+        return cartRepository.findForUpdate(userId)
                 .orElseThrow(() -> new BadRequestException("Cart is empty"));
     }
 

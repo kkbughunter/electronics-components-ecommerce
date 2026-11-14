@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import cartApi from "../../../core/api/cartApi";
-import { completePayment } from "../../../core/utils/paymentCheckout";
+import { completeCheckoutPayment } from "../../../core/utils/paymentCheckout";
 import getApiErrorMessage from "../../../core/utils/apiError";
+
+import { checkoutMessage, isCheckoutComplete } from "../../../core/utils/checkoutSession.js";
 
 const emptyCart = {
   cartId: null,
@@ -48,6 +50,15 @@ const useCart = ({ enabled = true } = {}) => {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [itemErrors, setItemErrors] = useState({});
+  const [pendingCheckouts, setPendingCheckouts] = useState([]);
+  const [pendingError, setPendingError] = useState("");
+  const loadPendingCheckouts = useCallback(async () => {
+    try {
+      const response = await cartApi.getPendingCheckouts();
+      setPendingCheckouts(response?.data?.data || []);
+      setPendingError("");
+    } catch { setPendingError("Unable to load pending payments. Refresh before starting another checkout."); }
+  }, []);
 
   const loadCart = useCallback(async () => {
     setIsLoadingCart(true);
@@ -75,7 +86,8 @@ const useCart = ({ enabled = true } = {}) => {
       return;
     }
     loadCart();
-  }, [enabled, loadCart]);
+    loadPendingCheckouts();
+  }, [enabled, loadCart, loadPendingCheckouts]);
 
   const addToCart = async (productId, quantity = 1) => {
     if (!enabled) {
@@ -215,14 +227,31 @@ const useCart = ({ enabled = true } = {}) => {
     setSuccess("");
     try {
       const response = await cartApi.checkout({ productIds, gateway });
-      const order = response?.data?.data?.order;
-      const payment = response?.data?.data?.payment;
-      await loadCart();
-      await completePayment(order, payment);
-      setSuccess(`Order ${order.orderNumber} placed and payment completed successfully.`);
+      const session = response?.data?.data;
+      setPendingCheckouts((previous) => [...previous.filter((item) => item.checkoutId !== session.checkoutId), session]);
+      const result = await completeCheckoutPayment(session);
+      setSuccess(checkoutMessage(result));
+      if (isCheckoutComplete(result)) await loadCart();
     } catch (err) {
-      setError(getApiErrorMessage(err, "Unable to checkout."));
+      setError(getApiErrorMessage(err, "Unable to confirm checkout. Check pending payments before trying again."));
     } finally {
+      await loadPendingCheckouts();
+      setIsMutatingCart(false);
+    }
+  };
+
+  const recoverCheckout = async (session, resume = false, close = false) => {
+    setIsMutatingCart(true);
+    setError(""); setSuccess("");
+    try {
+      const result = close ? (await cartApi.closeCheckout(session.checkoutId))?.data?.data
+        : await completeCheckoutPayment(session, resume);
+      setSuccess(checkoutMessage(result));
+      if (isCheckoutComplete(result)) await loadCart();
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Unable to confirm payment. Check status before paying again."));
+    } finally {
+      await loadPendingCheckouts();
       setIsMutatingCart(false);
     }
   };
@@ -232,6 +261,10 @@ const useCart = ({ enabled = true } = {}) => {
   return {
     cart,
     cartCount,
+    pendingCheckouts,
+    pendingError,
+    recoverCheckout,
+    loadPendingCheckouts,
     isLoadingCart,
     isMutatingCart,
     error,
