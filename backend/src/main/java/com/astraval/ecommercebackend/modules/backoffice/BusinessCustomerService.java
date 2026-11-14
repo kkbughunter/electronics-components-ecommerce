@@ -18,11 +18,13 @@ public class BusinessCustomerService {
     }
     public Buyer get(Long id) {return dto(customers.findById(id).orElseThrow(()->new ResourceNotFoundException("Customer not found")));}
     public Buyer save(Long id,CustomerInput input) {
-        if(!Set.of("RESELLER","SCHOOL","COLLEGE","LOCAL","ONLINE").contains(input.customerType()))throw new BadRequestException("Invalid customer type");
+        if(!Set.of("RESELLER","SCHOOL","COLLEGE","LOCAL").contains(input.customerType()))throw new BadRequestException("Only LOCAL, RESELLER, SCHOOL, and COLLEGE customers can be managed here");
         String state=States.code(input.stateCode());if(state==null)throw new BadRequestException("Select a valid state");
         String gstin=input.gstin()==null?null:input.gstin().trim().toUpperCase();
         if(gstin!=null&&!gstin.isBlank()&&(!gstin.matches("[0-9]{2}[A-Z0-9]{13}")||!gstin.startsWith(state)))throw new BadRequestException("GSTIN must match the billing state");
         var customer=id==null?new Customer():customers.findById(id).orElseThrow(()->new ResourceNotFoundException("Customer not found"));
+        if (id != null && "ONLINE".equalsIgnoreCase(customer.getCustomerType()))
+            throw new BadRequestException("Online customer details cannot be edited by administrators");
         customer.setFirstName(input.firstName().trim());customer.setLastName(input.lastName());customer.setCustomerType(input.customerType());customer.setBusinessName(input.businessName());
         customer.setContactEmail(input.email());customer.setContactPhone(input.phone());customer.setBusinessAddress(input.address());customer.setStateCode(state);customer.setGstin(gstin);customer.setIsActive(input.active());
         return dto(customers.save(customer));

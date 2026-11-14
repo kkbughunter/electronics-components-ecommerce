@@ -22,7 +22,7 @@ export default function CustomersView() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Field label="First name" required maxLength={100} value={form.firstName} onChange={v => change("firstName", v)} />
         <Field label="Last name" maxLength={100} value={form.lastName} onChange={v => change("lastName", v)} />
-        <Field label="Customer type" required value={form.customerType} onChange={v => change("customerType", v)} options={["LOCAL", "RESELLER", "SCHOOL", "COLLEGE", "ONLINE"].map(value => ({ value, label: value }))} />
+        <Field label="Customer type" required value={form.customerType} onChange={v => change("customerType", v)} options={["LOCAL", "RESELLER", "SCHOOL", "COLLEGE"].map(value => ({ value, label: value }))} />
         <Field label="Business / institution name" maxLength={200} value={form.businessName} onChange={v => change("businessName", v)} />
         <Field label="Email" type="email" value={form.email} onChange={v => change("email", v)} />
         <Field label="Phone" required maxLength={30} value={form.phone} onChange={v => change("phone", v)} />
@@ -32,7 +32,7 @@ export default function CustomersView() {
       </div><Check label="Active customer" checked={form.active} onChange={v => change("active", v)} />
       <div className="flex gap-2"><Button primary type="submit">Save customer</Button><Button onClick={() => setForm(null)}>Cancel</Button></div>
     </fieldset></form></Panel>}
-    <Panel><Table headers={["Customer", "Type", "Contact", "State", "Status", "Action"]}>{customers.data?.map(c => <tr key={c.id}><td><strong>{c.businessName || `${c.firstName} ${c.lastName || ""}`}</strong><p className="text-xs text-slate-500">{c.address}</p></td><td>{c.customerType}</td><td>{c.phone}<br />{c.email}</td><td>{c.stateCode || "—"}</td><td>{c.active ? "Active" : "Inactive"}</td><td><Button onClick={() => setForm({ ...c })}>Edit</Button></td></tr>)}</Table>
+    <Panel><Table headers={["Customer", "Type", "Contact", "State", "Status", "Action"]}>{customers.data?.map(c => <tr key={c.id}><td><strong>{c.businessName || `${c.firstName} ${c.lastName || ""}`}</strong><p className="text-xs text-slate-500">{c.address}</p></td><td>{c.customerType}</td><td>{c.phone}<br />{c.email}</td><td>{c.stateCode || "—"}</td><td>{c.active ? "Active" : "Inactive"}</td><td>{String(c.customerType).toUpperCase() === "ONLINE" ? <span className="text-xs text-slate-500">Managed by customer</span> : <Button onClick={() => setForm({ ...c })}>Edit</Button>}</td></tr>)}</Table>
       {!customers.data && !customers.error && <p>Loading customers…</p>}{customers.data?.length === 0 && <p className="p-4 text-slate-500">No customers found.</p>}
     </Panel>
   </AdminConsoleLayout>;
