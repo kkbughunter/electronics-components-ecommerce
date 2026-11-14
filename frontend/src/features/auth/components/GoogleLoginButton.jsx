@@ -76,11 +76,26 @@ export default function GoogleLoginButton({ onCredential, disabled }) {
     return () => { cancelled = true; };
   }, [attempt]);
 
-  if (state === "disabled") return null;
+  const showPlaceholder = state === "loading" || state === "disabled";
   return (
     <div className="space-y-4">
-      <div ref={container} className={`flex justify-center ${disabled ? "pointer-events-none opacity-50" : ""}`} aria-busy={disabled} />
-      {state === "loading" && <p className="text-center text-sm text-slate-500">Loading Google sign-in…</p>}
+      <div className="relative flex min-h-11 justify-center" aria-busy={state === "loading" || disabled}>
+        {showPlaceholder && (
+          <button
+            type="button"
+            disabled
+            aria-label={state === "disabled" ? "Google sign-in is unavailable" : "Loading Google sign-in"}
+            className="h-11 w-full max-w-80 cursor-wait rounded-md border border-slate-300 bg-white px-4 text-sm font-medium text-slate-600 opacity-80"
+          >
+            <span className="mr-2 font-semibold text-blue-600" aria-hidden="true">G</span>
+            {state === "disabled" ? "Google sign-in unavailable" : "Continue with Google"}
+          </button>
+        )}
+        <div
+          ref={container}
+          className={`absolute inset-0 flex justify-center ${state === "ready" && disabled ? "pointer-events-none opacity-50" : ""}`}
+        />
+      </div>
       {state === "error" && (
         <div className="text-center space-y-2">
           <p role="status" className="text-center text-sm text-slate-500">

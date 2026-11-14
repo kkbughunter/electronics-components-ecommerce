@@ -105,13 +105,7 @@ const LoginView = () => {
                     ? "Let’s start building."
                     : "Check your inbox."}
               </h1>
-              <p className="text-sm text-slate-600">
-                {mode === "login"
-                  ? "Sign in to save your components, manage your orders and keep your next project moving."
-                  : mode === "register"
-                    ? "Register with your email. We will send an OTP to verify your account."
-                    : "Enter your email and OTP sent to your inbox."}
-              </p>
+              
 
               {mode !== "verify" && <GoogleLoginButton onCredential={handleGoogleLogin} disabled={isLoading} />}
               {mode === "login" ? (
