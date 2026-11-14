@@ -1,9 +1,12 @@
+import { useEffect } from "react";
 import {
   Navigate,
   Outlet,
   ScrollRestoration,
   createBrowserRouter,
+  useNavigate,
 } from "react-router-dom";
+import { AUTH_SESSION_EXPIRED_EVENT } from "./core/auth/session";
 import adminRoutes from "./features/admin/routes";
 import authRoutes from "./features/auth/routes";
 import clientRoutes from "./features/client/routes";
@@ -11,14 +14,19 @@ import legalRoutes from "./features/legal/routes";
 import LandingPageView from "./features/landing/views/LandingPageView";
 import productRoutes from "./features/product/routes";
 
+function AppRoot() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    const expire = () => navigate("/login", { replace: true });
+    window.addEventListener(AUTH_SESSION_EXPIRED_EVENT, expire);
+    return () => window.removeEventListener(AUTH_SESSION_EXPIRED_EVENT, expire);
+  }, [navigate]);
+  return <><Outlet /><ScrollRestoration /></>;
+}
+
 const router = createBrowserRouter([
   {
-    element: (
-      <>
-        <Outlet />
-        <ScrollRestoration />
-      </>
-    ),
+    element: <AppRoot />,
     children: [
       {
         path: "/",

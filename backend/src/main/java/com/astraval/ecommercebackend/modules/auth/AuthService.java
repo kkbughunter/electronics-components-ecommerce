@@ -140,7 +140,7 @@ public class AuthService {
             throw new UnauthorizedException("Account is not verified. Verify OTP first.");
         }
 
-        return buildAuthTokens(user);
+        return buildAuthTokens(user, request.rememberMe());
     }
 
     @Transactional
@@ -195,7 +195,7 @@ public class AuthService {
             throw new UnauthorizedException("Account is not verified");
         }
 
-        return buildAuthTokens(user);
+        return buildAuthTokens(user, Boolean.TRUE.equals(claims.get("rememberMe", Boolean.class)));
     }
 
     @Transactional
@@ -301,19 +301,24 @@ public class AuthService {
     }
 
     AuthTokenResponse buildAuthTokens(User user) {
+        return buildAuthTokens(user, false);
+    }
+
+    AuthTokenResponse buildAuthTokens(User user, boolean rememberMe) {
         var roleCodes = roleService.getActiveRoleCodesForUser(user.getUserId());
         if (roleCodes.isEmpty()) {
             throw new UnauthorizedException("No roles assigned to this account. Contact support.");
         }
 
         String accessToken = jwtUtil.generateToken(user.getUserId(), user.getEmail(), roleCodes);
-        String refreshToken = jwtUtil.generateRefreshToken(user.getUserId());
+        String refreshToken = jwtUtil.generateRefreshToken(user.getUserId(), rememberMe);
+        long refreshLifetime = rememberMe ? jwtUtil.getRememberRefreshExpirationSeconds() : jwtUtil.getRefreshExpirationSeconds();
         return new AuthTokenResponse(
                 accessToken,
                 refreshToken,
                 "Bearer",
                 jwtUtil.getJwtExpirationSeconds(),
-                jwtUtil.getRefreshExpirationSeconds(),
+                refreshLifetime,
                 roleCodes);
     }
 

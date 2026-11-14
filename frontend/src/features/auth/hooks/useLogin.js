@@ -26,6 +26,7 @@ const useLogin = () => {
   const navigate = useNavigate();
   const [mode, setMode] = useState("login");
   const [loginForm, setLoginForm] = useState(initialLoginForm);
+  const [rememberMe, setRememberMe] = useState(false);
   const [registerForm, setRegisterForm] = useState(initialRegisterForm);
   const [verifyForm, setVerifyForm] = useState(initialVerifyForm);
   const [isLoading, setIsLoading] = useState(false);
@@ -85,9 +86,9 @@ const useLogin = () => {
     setIsLoading(true);
 
     try {
-      const response = await authApi.login(loginForm);
+      const response = await authApi.login({ ...loginForm, rememberMe });
       const loginData = response?.data?.data || {};
-      setAuthSession(loginData);
+      setAuthSession(loginData, rememberMe);
 
       setLoginForm(initialLoginForm);
       navigate(getHomePathByRole(), { replace: true });
@@ -103,8 +104,8 @@ const useLogin = () => {
     setSuccess("");
     setIsLoading(true);
     try {
-      const response = await authApi.googleLogin(credential);
-      setAuthSession(response.data.data);
+      const response = await authApi.googleLogin(credential, rememberMe);
+      setAuthSession(response.data.data, rememberMe);
       navigate(getHomePathByRole(), { replace: true });
     } catch (err) {
       setError(getApiErrorMessage(err, "Google sign-in failed. Please try again."));
@@ -201,6 +202,8 @@ const useLogin = () => {
   return {
     mode,
     loginForm,
+    rememberMe,
+    setRememberMe,
     registerForm,
     verifyForm,
     isLoading,

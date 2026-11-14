@@ -3,9 +3,15 @@ import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router-dom";
 import "./core/assets/css/App.css";
 import router from "./router";
+import { restoreAuthSession } from "./core/auth/session";
 
-createRoot(document.getElementById("root")).render(
-  <StrictMode>
-    <RouterProvider router={router} />
-  </StrictMode>,
-);
+async function start() {
+  await restoreAuthSession();
+  createRoot(document.getElementById("root")).render(
+    <StrictMode>
+      <RouterProvider router={router} />
+    </StrictMode>,
+  );
+}
+
+start();

@@ -27,6 +27,11 @@ public class GoogleLoginService {
 
     @Transactional
     public AuthTokenResponse login(String credential, String nonce) {
+        return login(credential, nonce, false);
+    }
+
+    @Transactional
+    public AuthTokenResponse login(String credential, String nonce, boolean rememberMe) {
         var identity = verifier.verify(credential, nonce);
         User user = users.findByGoogleSubject(identity.subject()).orElse(null);
         if (user == null) {
@@ -60,7 +65,7 @@ public class GoogleLoginService {
             }
         }
         requireActiveVerified(user);
-        return auth.buildAuthTokens(user);
+        return auth.buildAuthTokens(user, rememberMe);
     }
 
     private void requireActiveVerified(User user) {

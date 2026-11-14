@@ -1,8 +1,20 @@
 import { isJwtExpired, parseJwtPayload } from "./jwt";
+import axios from "axios";
+import ENV from "../config/env";
 
 const ACCESS_TOKEN_KEY = "accessToken";
 const REFRESH_TOKEN_KEY = "refreshToken";
 const AUTH_META_KEY = "authMeta";
+const REMEMBER_ME_KEY = "rememberMe";
+export const AUTH_SESSION_EXPIRED_EVENT = "auth-session-expired";
+let refreshPromise;
+
+export const isRememberedSession = () => {
+  const remembered = localStorage.getItem(REMEMBER_ME_KEY);
+  return remembered === "true" || (remembered === null && Boolean(localStorage.getItem(REFRESH_TOKEN_KEY)));
+};
+
+const tokenStorage = () => isRememberedSession() ? localStorage : sessionStorage;
 
 const normalizeRoles = (roles) => {
   if (!Array.isArray(roles)) {
@@ -27,14 +39,17 @@ const parseJsonSafely = (value, fallbackValue) => {
 };
 
 export const clearAuthSession = () => {
-  localStorage.removeItem(ACCESS_TOKEN_KEY);
-  localStorage.removeItem(REFRESH_TOKEN_KEY);
-  localStorage.removeItem(AUTH_META_KEY);
+  for (const storage of [localStorage, sessionStorage]) {
+    storage.removeItem(ACCESS_TOKEN_KEY);
+    storage.removeItem(REFRESH_TOKEN_KEY);
+    storage.removeItem(AUTH_META_KEY);
+  }
+  localStorage.removeItem(REMEMBER_ME_KEY);
 };
 
-export const getAccessToken = () => localStorage.getItem(ACCESS_TOKEN_KEY);
+export const getAccessToken = () => tokenStorage().getItem(ACCESS_TOKEN_KEY);
 
-export const getRefreshToken = () => localStorage.getItem(REFRESH_TOKEN_KEY);
+export const getRefreshToken = () => tokenStorage().getItem(REFRESH_TOKEN_KEY);
 
 export const getUserRoles = () => {
   const accessToken = getAccessToken();
@@ -43,7 +58,7 @@ export const getUserRoles = () => {
 };
 
 export const getAuthMeta = () => {
-  const parsed = parseJsonSafely(localStorage.getItem(AUTH_META_KEY), {});
+  const parsed = parseJsonSafely(tokenStorage().getItem(AUTH_META_KEY), {});
   const meta = parsed && typeof parsed === "object" ? parsed : {};
   return {
     ...meta,
@@ -77,11 +92,7 @@ export const getHomePathByRole = () => {
 
 export const isAuthenticated = () => {
   const accessToken = getAccessToken();
-  if (!accessToken || isJwtExpired(accessToken)) {
-    clearAuthSession();
-    return false;
-  }
-  return true;
+  return Boolean(accessToken && (!isJwtExpired(accessToken) || getRefreshToken()));
 };
 
 export const hasAnyRole = (allowedRoles) => {
@@ -95,7 +106,7 @@ export const hasAnyRole = (allowedRoles) => {
   );
 };
 
-export const setAuthSession = (authData) => {
+export const setAuthSession = (authData, rememberMe = isRememberedSession()) => {
   const accessToken = authData?.accessToken;
   if (!accessToken) {
     throw new Error("Access token is missing in login response");
@@ -117,13 +128,20 @@ export const setAuthSession = (authData) => {
     throw new Error("Role not found in login response");
   }
 
-  localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
+  const storage = rememberMe ? localStorage : sessionStorage;
+  for (const target of [localStorage, sessionStorage]) {
+    target.removeItem(ACCESS_TOKEN_KEY);
+    target.removeItem(REFRESH_TOKEN_KEY);
+    target.removeItem(AUTH_META_KEY);
+  }
+  localStorage.setItem(REMEMBER_ME_KEY, rememberMe ? "true" : "false");
+  storage.setItem(ACCESS_TOKEN_KEY, accessToken);
 
   if (authData?.refreshToken) {
-    localStorage.setItem(REFRESH_TOKEN_KEY, authData.refreshToken);
+    storage.setItem(REFRESH_TOKEN_KEY, authData.refreshToken);
   }
 
-  localStorage.setItem(
+  storage.setItem(
     AUTH_META_KEY,
     JSON.stringify({
       userId: payload?.sub || null,
@@ -132,4 +150,45 @@ export const setAuthSession = (authData) => {
       expiresInSeconds: authData?.expiresInSeconds || null,
     }),
   );
+};
+
+const needsRefresh = (token) => {
+  const exp = parseJwtPayload(token)?.exp;
+  return !Number.isFinite(exp) || exp <= Math.floor(Date.now() / 1000) + 30;
+};
+
+export const refreshAuthSession = async ({ redirectOnFailure = true } = {}) => {
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) {
+    clearAuthSession();
+    if (redirectOnFailure) window.dispatchEvent(new Event(AUTH_SESSION_EXPIRED_EVENT));
+    return false;
+  }
+  if (!refreshPromise) {
+    refreshPromise = axios.post(ENV.API_BASE_URL + "/auth/refresh-token", { refreshToken })
+      .then((response) => {
+        const refreshed = response?.data?.data;
+        setAuthSession(refreshed, isRememberedSession());
+        return true;
+      })
+      .catch(() => {
+        clearAuthSession();
+        if (redirectOnFailure) window.dispatchEvent(new Event(AUTH_SESSION_EXPIRED_EVENT));
+        return false;
+      })
+      .finally(() => { refreshPromise = undefined; });
+  }
+  return refreshPromise;
+};
+
+export const restoreAuthSession = async () => {
+  const accessToken = getAccessToken();
+  if (!accessToken || needsRefresh(accessToken)) return refreshAuthSession({ redirectOnFailure: false });
+  return true;
+};
+
+export const ensureFreshAuthSession = async () => {
+  const accessToken = getAccessToken();
+  if (accessToken && !needsRefresh(accessToken)) return true;
+  return refreshAuthSession();
 };

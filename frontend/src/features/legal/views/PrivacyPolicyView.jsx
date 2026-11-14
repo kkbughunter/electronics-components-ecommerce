@@ -98,9 +98,11 @@ const PrivacyPolicyView = () => (
 
     <Section title="6. Cookies">
       <p>
-        We use session tokens stored in your browser's local storage to keep you logged in. We do
-        not use third-party tracking cookies. You can clear your browser storage at any time to
-        remove session data.
+        By default, session tokens are stored for the current browser session. If you select “Keep
+        me logged in on this device,” a refresh token is stored in your browser's local storage and
+        can renew your session for up to 30 days after your last sign-in or refresh. We do not use
+        third-party tracking cookies. You can sign out or clear your browser storage to remove
+        session data.
       </p>
     </Section>
 

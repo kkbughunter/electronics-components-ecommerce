@@ -68,6 +68,8 @@ const LoginView = () => {
   const {
     mode,
     loginForm,
+    rememberMe,
+    setRememberMe,
     registerForm,
     verifyForm,
     isLoading,
@@ -148,6 +150,16 @@ const LoginView = () => {
                     }
                     required
                   />
+
+                  <label className="flex items-center gap-2 text-sm text-slate-600">
+                    <input
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={(event) => setRememberMe(event.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300 text-violet-600 focus:ring-violet-500"
+                    />
+                    Keep me logged in on this device
+                  </label>
 
                   {error && <p className="text-sm text-red-600">{error}</p>}
                   {success && (

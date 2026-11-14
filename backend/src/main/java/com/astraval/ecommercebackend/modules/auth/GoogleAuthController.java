@@ -55,7 +55,7 @@ public class GoogleAuthController {
             @Valid @RequestBody LoginRequest request, HttpServletResponse response) {
         checkOrigin(origin);
         if (nonce == null || nonce.length() != 43) throw new UnauthorizedException("Google sign-in session expired. Reload this page and try again.");
-        var tokens = login.login(request.credential(), nonce);
+        var tokens = login.login(request.credential(), nonce, request.rememberMe());
         response.addHeader(HttpHeaders.SET_COOKIE, cookie("", 0).toString());
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
         return ApiResponseFactory.ok(tokens, "Login successful");
@@ -71,5 +71,7 @@ public class GoogleAuthController {
     }
 
     public record Config(boolean enabled, String clientId, String nonce) {}
-    public record LoginRequest(@NotBlank @Size(max = 16384) String credential) {}
+    public record LoginRequest(@NotBlank @Size(max = 16384) String credential, boolean rememberMe) {
+        public LoginRequest(String credential) { this(credential, false); }
+    }
 }

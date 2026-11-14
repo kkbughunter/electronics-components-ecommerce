@@ -25,6 +25,8 @@ public class JwtUtil {
 
     @Value("${jwt.refresh.expiration:86400}")
     private int refreshExpiration;
+    @Value("${jwt.refresh.remember.expiration:2592000}")
+    private int rememberRefreshExpiration;
 
     public String generateToken(Long userId, String email, Collection<String> roleCodes) {
 
@@ -41,11 +43,17 @@ public class JwtUtil {
     }
 
     public String generateRefreshToken(Long userId) {
+        return generateRefreshToken(userId, false);
+    }
+
+    public String generateRefreshToken(Long userId, boolean rememberMe) {
+        int expirationSeconds = rememberMe ? rememberRefreshExpiration : refreshExpiration;
         return Jwts.builder()
                 .setSubject(userId.toString())
                 .claim("type", "refresh")
+                .claim("rememberMe", rememberMe)
                 .setIssuedAt(new Date())
-                .setExpiration(new Date(System.currentTimeMillis() + refreshExpiration * 1000L))
+                .setExpiration(new Date(System.currentTimeMillis() + expirationSeconds * 1000L))
                 .setId(UUID.randomUUID().toString())
                 .signWith(Keys.hmacShaKeyFor(getKeyBytes()))
                 .compact();
@@ -79,6 +87,10 @@ public class JwtUtil {
 
     public int getRefreshExpirationSeconds() {
         return refreshExpiration;
+    }
+
+    public int getRememberRefreshExpirationSeconds() {
+        return rememberRefreshExpiration;
     }
 
     @SuppressWarnings("unchecked")
