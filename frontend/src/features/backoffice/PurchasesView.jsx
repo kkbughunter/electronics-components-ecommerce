@@ -1,5 +1,6 @@
 import { useState } from "react";
 import AdminConsoleLayout from "../admin/components/AdminConsoleLayout";
+import AdminRightPanel from "../admin/components/AdminRightPanel";
 import { get, save } from "./api";
 import { Button, Check, Feedback, Field, Pager, Panel, Table } from "./ui";
 import { money, useAction, useData, useRequestKey } from "./hooks";
@@ -24,15 +25,15 @@ function PurchaseEditor({ initial, vendors, products, done, cancel }) {
     const result = await action.run(() => save(`/admin/purchase-orders${initial?.id ? `/${initial.id}` : ""}`, payload, initial?.id ? "put" : "post"));
     if (result) done(result);
   }
-  return <Panel title={initial?.id ? `Edit ${initial.number}` : "New purchase order"}><Feedback {...action} /><form onSubmit={submit}><fieldset disabled={action.busy} className="space-y-4">
+  return <AdminRightPanel isOpen title={initial?.id ? `Edit ${initial.number}` : "New purchase order"} subtitle="Create or edit a vendor purchase order draft." busy={action.busy} onClose={cancel}><Feedback {...action} /><form onSubmit={submit}><fieldset disabled={action.busy} className="space-y-4">
     <div className="grid gap-4 sm:grid-cols-3"><Field label="Vendor" required value={vendorId} onChange={loadVendor} options={vendors.filter(v => v.active).map(v => ({ value: v.id, label: v.name }))} /><Field label="Expected delivery" type="date" value={expectedDate} onChange={setDate} /><Field label="Notes" maxLength={1000} value={notes} onChange={setNotes} /></div>
     {vendorId && !mappings && <Button onClick={async () => { const result = await action.run(() => get(`/admin/vendors/${vendorId}/products`), "Vendor products loaded"); if (result) setMappings(result); }}>Load vendor products</Button>}
     {mappings && <div className="flex items-end gap-3"><div className="flex-1"><Field label="Vendor product" value={productId} onChange={setProduct} options={available.map(m => ({ value: m.productId, label: `${products.find(p => p.productId === m.productId)?.name || m.vendorProductName} · ${money(m.unitPrice)} / ${m.unit}` }))} /></div><Button disabled={!productId} onClick={() => { const m = mappings.find(m => m.productId === Number(productId)); setItems(rows => [...rows, { ...m, productName: products.find(p => p.productId === m.productId)?.name || m.vendorProductName, quantity: 1 }]); setProduct(""); }}>Add item</Button></div>}
     <Table headers={["Product", "Qty", "Unit", "Pieces / unit", "Price / unit", "Total", "Action"]}>{items.map((r, i) => <tr key={r.productId}><td>{r.productName}</td><td className="min-w-24"><Field label="Qty" type="number" min="1" step="1" required value={r.quantity} onChange={v => update(i, "quantity", v)} /></td><td className="min-w-24"><Field label="Unit" required maxLength={20} value={r.unit} onChange={v => update(i, "unit", v)} /></td><td className="min-w-24"><Field label="Pieces" type="number" min="1" step="1" required value={r.piecesPerUnit} onChange={v => update(i, "piecesPerUnit", v)} /></td><td className="min-w-32"><Field label="Price" type="number" min="0" step="0.01" required value={r.unitPrice} onChange={v => update(i, "unitPrice", v)} /></td><td>{money(Number(r.quantity) * Number(r.unitPrice))}</td><td><Button onClick={() => setItems(items.filter((_, n) => n !== i))}>Remove</Button></td></tr>)}</Table>
     <p className="text-right font-semibold">Total: {money(items.reduce((total, r) => total + Number(r.quantity) * Number(r.unitPrice), 0))}</p><div className="flex gap-2"><Button primary type="submit" disabled={!items.length}>Save draft</Button><Button onClick={cancel}>Cancel</Button></div>
-  </fieldset></form></Panel>;
+  </fieldset></form></AdminRightPanel>;
 }
-function Receiving({ order, products, refresh }) {
+function Receiving({ order, products, refresh, isOpen, cancel }) {
   const mappings = useData(`/admin/vendors/${order.vendorId}/products`);
   const [items, setItems] = useState(order.items.filter(i => i.fulfilledPieces < i.orderedPieces).map(i => ({ purchaseOrderItemId: i.id, productId: i.productId, originalName: i.productName, remaining: i.orderedPieces - i.fulfilledPieces, quantity: 0, unit: i.unit, piecesPerUnit: i.piecesPerUnit, fulfilledOrderedPieces: 0, unitPrice: i.unitPrice })));
   const [note, setNote] = useState("");
@@ -52,21 +53,22 @@ function Receiving({ order, products, refresh }) {
   async function receive(e) {
     e.preventDefault();
     const body = { version: order.version, note, supplierBillNumber, closeRemaining, items: items.filter(i => Number(i.quantity) > 0).map(i => ({ purchaseOrderItemId: i.purchaseOrderItemId, productId: Number(i.productId), quantity: Number(i.quantity), unit: i.unit, piecesPerUnit: Number(i.piecesPerUnit), fulfilledOrderedPieces: Number(i.fulfilledOrderedPieces), unitPrice: Number(i.unitPrice) })) };
-    if (await action.run(() => save(`/admin/purchase-orders/${order.id}/receipts`, { ...body, requestKey: keyFor(body) }), "Receipt posted and stock updated")) refresh();
+    if (await action.run(() => save(`/admin/purchase-orders/${order.id}/receipts`, { ...body, requestKey: keyFor(body) }), "Receipt posted and stock updated")) { refresh(); cancel(); }
   }
-  return <Panel title="Receive delivery"><p className="mb-4 text-sm text-slate-600">Enter only this delivery’s quantities; leave other rows at zero. Adjust the actual product, unit and price before posting. Stock increases by quantity × pieces per unit. Posted receipts are permanent.</p><Feedback {...action} error={action.error || mappings.error} />
+  return <AdminRightPanel isOpen title="Receive delivery" subtitle={order.number} busy={action.busy} onClose={cancel}><p className="mb-4 text-sm text-slate-600">Enter only this delivery’s quantities; leave other rows at zero. Adjust the actual product, unit and price before posting. Stock increases by quantity × pieces per unit. Posted receipts are permanent.</p><Feedback {...action} error={action.error || mappings.error} />
     <form onSubmit={receive}><fieldset disabled={action.busy} className="space-y-4">
       <Table headers={["Ordered product", "Actual product", "Received qty", "Unit", "Pieces / unit", "Ordered pieces fulfilled", "Actual price / unit"]}>{items.map((r, i) => <tr key={r.purchaseOrderItemId}><td className="min-w-40">{r.originalName}<p className="text-xs text-slate-500">{r.remaining} pieces outstanding</p></td><td className="min-w-48"><Field label="Received product" required value={r.productId} onChange={v => update(i, "productId", v)} options={(mappings.data || []).filter(m => m.active).map(m => ({ value: m.productId, label: products.find(p => p.productId === m.productId)?.name || m.vendorProductName || `#${m.productId}` }))} /></td><td className="min-w-24"><Field label="Qty" required type="number" min="0" step="1" value={r.quantity} onChange={v => update(i, "quantity", v)} /></td><td className="min-w-24"><Field label="Unit" required maxLength={20} value={r.unit} onChange={v => update(i, "unit", v)} /></td><td className="min-w-24"><Field label="Pieces" required type="number" min="1" step="1" value={r.piecesPerUnit} onChange={v => update(i, "piecesPerUnit", v)} /></td><td className="min-w-28"><Field label="Fulfilled pieces" required type="number" min="0" max={r.remaining} step="1" value={r.fulfilledOrderedPieces} onChange={v => update(i, "fulfilledOrderedPieces", v)} /></td><td className="min-w-32"><Field label="Price" required type="number" min="0" step="0.01" value={r.unitPrice} onChange={v => update(i, "unitPrice", v)} /></td></tr>)}</Table>
       <div className="grid gap-4 sm:grid-cols-2"><Field label="Supplier bill number" maxLength={100} value={supplierBillNumber} onChange={setBill} /><Field label="Reason for changes / closing balance" multiline maxLength={1000} value={note} onChange={setNote} /></div>
       <Check label="Close the remaining unreceived balance after this receipt" checked={closeRemaining} onChange={setClose} />
       <Button primary type="submit" disabled={!items.some(i => Number(i.quantity) > 0)}>Post receipt & update stock</Button>
     </fieldset></form>
-  </Panel>;
+  </AdminRightPanel>;
 }
 function PurchaseDetails({ id, products, edit, refreshList }) {
   const details = useData(`/admin/purchase-orders/${id}`);
   const receipts = useData(`/admin/purchase-orders/${id}/receipts`);
   const [closingReason, setClosingReason] = useState("");
+  const [receiveOpen, setReceiveOpen] = useState(false);
   const action = useAction();
   const order = details.data;
   const refresh = () => { details.reload(); receipts.reload(); refreshList(); };
@@ -77,7 +79,7 @@ function PurchaseDetails({ id, products, edit, refreshList }) {
     {order.status === "DRAFT" && <div className="mt-4 flex gap-2"><Button onClick={() => edit(order)}>Edit draft</Button><Button primary disabled={action.busy} onClick={async () => { if (await action.run(() => save(`/admin/purchase-orders/${id}/submit`, {}), "Purchase order submitted")) refresh(); }}>Submit purchase order</Button></div>}
     {["DRAFT", "ORDERED", "PARTIALLY_RECEIVED"].includes(order.status) && <div className="mt-5 flex items-end gap-3"><div className="flex-1"><Field label="Reason to close without further receipts" maxLength={500} value={closingReason} onChange={setClosingReason} /></div><Button disabled={action.busy || !closingReason.trim()} onClick={async () => { if (await action.run(() => save(`/admin/purchase-orders/${id}/close`, { reason: closingReason }), "Purchase order closed")) refresh(); }}>Close order</Button></div>}
   </Panel>
-    {["ORDERED", "PARTIALLY_RECEIVED"].includes(order.status) && <Receiving key={`${id}-${order.version}`} order={order} products={products} refresh={refresh} />}
+    {["ORDERED", "PARTIALLY_RECEIVED"].includes(order.status) && <><Button primary onClick={() => setReceiveOpen(true)}>Receive delivery</Button><Receiving key={`${id}-${order.version}`} order={order} products={products} refresh={refresh} isOpen={receiveOpen} cancel={() => setReceiveOpen(false)} /></>}
     <Panel title="Receipt history">{receipts.data?.length === 0 && <p className="text-sm text-slate-500">No deliveries received yet.</p>}{receipts.data?.map(r => <details key={r.id} className="mb-3 rounded-lg border border-slate-200 p-3"><summary className="cursor-pointer text-sm font-medium">Receipt #{r.id} · {new Date(r.createdAt).toLocaleString("en-IN")} · Supplier bill {r.supplierBillNumber || "—"}</summary><p className="my-3 text-sm">{r.note}</p><Table headers={["Actual product", "Qty", "Unit", "Stock added", "Unit price", "Total"]}>{r.items.map(i => <tr key={i.id}><td>{i.productName}</td><td>{i.quantity}</td><td>{i.unit}</td><td>{i.receivedPieces} pcs</td><td>{money(i.unitPrice)}</td><td>{money(i.total)}</td></tr>)}</Table></details>)}</Panel>
   </>;
 }

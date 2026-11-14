@@ -1,5 +1,6 @@
 import { useState } from "react";
 import AdminConsoleLayout from "../admin/components/AdminConsoleLayout";
+import AdminRightPanel from "../admin/components/AdminRightPanel";
 import { save } from "./api";
 import { Button, Check, Feedback, Field, Panel, StateField, Table } from "./ui";
 import { useAction, useData } from "./hooks";
@@ -18,7 +19,9 @@ export default function CustomersView() {
   }
   return <AdminConsoleLayout title="Business customers" subtitle="Manage resellers, schools, colleges and local customers." activeNav="businessCustomers" searchValue={search} onSearchChange={setSearch} topActions={<Button primary onClick={() => setForm({ ...empty })}>Create customer</Button>}>
     <Feedback {...action} error={action.error || customers.error} />
-    {form && <Panel title={form.id ? "Edit customer" : "New customer"}><form onSubmit={submit}><fieldset disabled={action.busy} className="space-y-4">
+    <AdminRightPanel isOpen={!!form} title={form?.id ? "Edit customer" : "New customer"} subtitle="Manage local, reseller, school, and college customer records." busy={action.busy} onClose={() => setForm(null)}>
+      <Feedback {...action} />
+      {form && <form onSubmit={submit}><fieldset disabled={action.busy} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Field label="First name" required maxLength={100} value={form.firstName} onChange={v => change("firstName", v)} />
         <Field label="Last name" maxLength={100} value={form.lastName} onChange={v => change("lastName", v)} />
@@ -31,7 +34,8 @@ export default function CustomersView() {
         <Field label="Billing address" multiline required maxLength={1000} value={form.address} onChange={v => change("address", v)} />
       </div><Check label="Active customer" checked={form.active} onChange={v => change("active", v)} />
       <div className="flex gap-2"><Button primary type="submit">Save customer</Button><Button onClick={() => setForm(null)}>Cancel</Button></div>
-    </fieldset></form></Panel>}
+    </fieldset></form>}
+    </AdminRightPanel>
     <Panel><Table headers={["Customer", "Type", "Contact", "State", "Status", "Action"]}>{customers.data?.map(c => <tr key={c.id}><td><strong>{c.businessName || `${c.firstName} ${c.lastName || ""}`}</strong><p className="text-xs text-slate-500">{c.address}</p></td><td>{c.customerType}</td><td>{c.phone}<br />{c.email}</td><td>{c.stateCode || "—"}</td><td>{c.active ? "Active" : "Inactive"}</td><td>{String(c.customerType).toUpperCase() === "ONLINE" ? <span className="text-xs text-slate-500">Managed by customer</span> : <Button onClick={() => setForm({ ...c })}>Edit</Button>}</td></tr>)}</Table>
       {!customers.data && !customers.error && <p>Loading customers…</p>}{customers.data?.length === 0 && <p className="p-4 text-slate-500">No customers found.</p>}
     </Panel>
