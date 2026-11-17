@@ -12,6 +12,7 @@ public record CustomerResponse(
         String lastName,
         String gender,
         LocalDate dateOfBirth,
+        String phoneNumber,
         AddressResponse billingAddress,
         AddressResponse shippingAddress,
         Boolean isActive,

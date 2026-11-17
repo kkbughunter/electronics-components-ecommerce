@@ -14,6 +14,7 @@ import AdminHomeView from "./views/AdminHomeView";
 import AdminInvoicesView from "./views/AdminInvoicesView";
 import AdminMainBannersView from "./views/AdminMainBannersView";
 import AdminOrdersView from "./views/AdminOrdersView";
+import AdminOrderDetailView from "./views/AdminOrderDetailView";
 import AdminPaymentsView from "./views/AdminPaymentsView";
 import AdminPaymentGatewaysView from "./views/AdminPaymentGatewaysView";
 import AdminProductsView from "./views/AdminProductsView";
@@ -51,7 +52,15 @@ const adminRoutes = [
     path,
     element: <ProtectedRoute allowedRoles={["ADMIN", "SUPER_ADMIN"]}><AdminOrdersView /></ProtectedRoute>,
   })),
-  ...superAdminPages.filter(([path]) => path).map(([path]) => ({
+  ...["/admin", "/superadmin"].map((prefix) => ({
+    path: `${prefix}/orders/:orderId`,
+    element: <ProtectedRoute allowedRoles={["ADMIN", "SUPER_ADMIN"]}><AdminOrderDetailView /></ProtectedRoute>,
+  })),
+  {
+    path: "/admin/invoices",
+    element: <ProtectedRoute allowedRoles={["ADMIN", "SUPER_ADMIN"]}><AdminInvoicesView /></ProtectedRoute>,
+  },
+  ...superAdminPages.filter(([path]) => path && path !== "invoices").map(([path]) => ({
     path: `/admin/${path}`,
     element: <ProtectedRoute allowedRoles={["SUPER_ADMIN"]}><Navigate to={`/superadmin/${path}`} replace /></ProtectedRoute>,
   })),

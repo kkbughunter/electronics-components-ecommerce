@@ -13,6 +13,7 @@ public record UpdateCustomerRequest(
         @Size(max = 100, message = "Last name must be at most 100 characters") String lastName,
         @Size(max = 20, message = "Gender must be at most 20 characters") String gender,
         LocalDate dateOfBirth,
+        @NotBlank(message = "WhatsApp or phone number is required") @Size(max = 20, message = "Phone number must be at most 20 characters") String phoneNumber,
         @Valid AddressUpsertRequest billingAddress,
         @Valid AddressUpsertRequest shippingAddress) {
 }

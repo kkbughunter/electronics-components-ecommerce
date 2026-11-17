@@ -37,11 +37,14 @@ const ClientCartView = () => {
     .includes(
       "please set default shipping and billing addresses in your profile",
     );
+  const showPhoneSetupError = (error || "")
+    .toLowerCase()
+    .includes("please set a phone number in your profile");
   const isInsufficientStockError = (error || "")
     .toLowerCase()
     .includes("insufficient stock for product");
   const showGlobalError =
-    !!error && !showAddressSetupError && !isInsufficientStockError;
+    !!error && !showAddressSetupError && !showPhoneSetupError && !isInsufficientStockError;
 
   const allProductIds = useMemo(
     () => (cart?.items || []).map((item) => item.productId).filter(Boolean),
@@ -94,6 +97,13 @@ const ClientCartView = () => {
             >
               Go To My Account
             </button>
+          </div>
+        ) : null}
+        {showPhoneSetupError ? (
+          <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4">
+            <p className="text-base font-semibold text-amber-800">Add a WhatsApp or phone number before checkout.</p>
+            <p className="mt-1 text-sm text-amber-700">We need a contact number for delivery updates. Save it in your account details, then return to your cart.</p>
+            <button type="button" onClick={() => navigate("/client/account")} className="mt-3 h-10 rounded-lg bg-amber-600 px-4 text-sm font-semibold text-white hover:bg-amber-700">Add phone number</button>
           </div>
         ) : null}
         {showGlobalError && (

@@ -24,6 +24,7 @@ const initialProfile = {
   lastName: "",
   gender: "",
   dateOfBirth: "",
+  phoneNumber: "",
   billingAddress: { ...emptyAddress },
   shippingAddress: { ...emptyAddress },
 };
@@ -201,11 +202,13 @@ const ClientAccountView = () => {
     try {
       const response = await customerApi.getMyProfile();
       const data = response?.data?.data || {};
+      const savedPhoneNumber = data?.phoneNumber || data?.shippingAddress?.phoneNumber || data?.billingAddress?.phoneNumber || "";
       setProfile({
         firstName: data?.firstName || "",
         lastName: data?.lastName || "",
         gender: (data?.gender || "").toUpperCase(),
         dateOfBirth: data?.dateOfBirth || "",
+        phoneNumber: savedPhoneNumber,
         billingAddress: {
           ...emptyAddress,
           ...data?.billingAddress,
@@ -215,6 +218,7 @@ const ClientAccountView = () => {
           ...data?.shippingAddress,
         },
       });
+      if (!savedPhoneNumber) setIsEditing(true);
     } catch (err) {
       setError(getApiErrorMessage(err, "Unable to load profile."));
       setProfile(initialProfile);
@@ -281,6 +285,7 @@ const ClientAccountView = () => {
         lastName: profile.lastName.trim() || null,
         gender: profile.gender || null,
         dateOfBirth: profile.dateOfBirth || null,
+        phoneNumber: profile.phoneNumber.trim(),
         billingAddress: {
           ...profile.billingAddress,
           addressId: profile.billingAddress.addressId || null,
@@ -315,15 +320,14 @@ const ClientAccountView = () => {
       >
         <div className="store-page-heading">
           <p className="store-eyebrow">YOUR VILLPO</p>
-          <h1>A space for your details.</h1>
-          <p>Manage your profile and delivery addresses.</p>
+          <h1>Your account</h1>
+          <p>Keep your contact details and delivery addresses ready for your next order.</p>
         </div>
-        <div className="space-y-4">
-          <article className="store-account-banner">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
+        <div className="grid items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
+          <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-24">
+            <div className="flex flex-col items-center gap-3 text-center">
                 <div className="store-avatar">{accountInitials || "U"}</div>
-                <div>
+                <div className="min-w-0">
                   <h2 className="text-lg font-semibold text-slate-900">
                     {profile.firstName
                       ? `${profile.firstName} ${profile.lastName}`.trim()
@@ -332,13 +336,13 @@ const ClientAccountView = () => {
                   <p className="text-sm text-slate-600">
                     {authMeta?.email || "-"}
                   </p>
+                  <p className="mt-1 text-xs font-medium text-slate-500">{profile.phoneNumber || "Phone number needed for delivery"}</p>
                 </div>
-              </div>
-              <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:justify-end">
+              <div className="flex w-full flex-col gap-2 border-t border-slate-100 pt-4">
                 <button
                   type="button"
                   onClick={loadProfile}
-                  className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700"
+                  className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   Refresh Profile
                 </button>
@@ -359,7 +363,7 @@ const ClientAccountView = () => {
             </div>
           </article>
 
-          <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <article className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
             {isLoading ? (
               <p className="text-sm text-slate-500">Loading profile...</p>
             ) : !isEditing ? (
@@ -401,6 +405,14 @@ const ClientAccountView = () => {
                         {profile.dateOfBirth || "-"}
                       </p>
                     </div>
+                    <div>
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-600">
+                        WhatsApp / Phone Number
+                      </p>
+                      <p className="mt-1 text-sm font-semibold text-slate-900">
+                        {profile.phoneNumber || "Add a number to continue checkout"}
+                      </p>
+                    </div>
                   </div>
                 </section>
 
@@ -440,6 +452,11 @@ const ClientAccountView = () => {
               </div>
             ) : (
               <form className="space-y-4" onSubmit={handleSubmit}>
+                {!profile.phoneNumber ? (
+                  <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
+                    Add a WhatsApp or phone number so we can contact you about delivery. This is required before checkout.
+                  </p>
+                ) : null}
                 <section className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                   <h3 className="mb-3 text-sm font-semibold uppercase tracking-[0.08em] text-slate-700">
                     Personal Info
@@ -486,6 +503,19 @@ const ClientAccountView = () => {
                         value={profile.dateOfBirth || ""}
                         onChange={handleFieldChange}
                         className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                      />
+                    </ProfileField>
+                    <ProfileField label="WhatsApp / Phone Number">
+                      <input
+                        type="tel"
+                        name="phoneNumber"
+                        value={profile.phoneNumber}
+                        onChange={handleFieldChange}
+                        placeholder="Enter your WhatsApp or phone number"
+                        autoComplete="tel"
+                        maxLength={20}
+                        className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                        required
                       />
                     </ProfileField>
                   </div>

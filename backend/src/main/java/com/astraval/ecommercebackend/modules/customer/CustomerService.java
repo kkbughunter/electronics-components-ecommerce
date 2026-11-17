@@ -84,6 +84,10 @@ public class CustomerService {
 
     private CustomerResponse updateCustomerInternal(Customer customer, UpdateCustomerRequest request) {
         mapCustomerFields(customer, request.firstName(), request.lastName(), request.gender(), request.dateOfBirth());
+        User user = customer.getUser();
+        if (user != null) {
+            user.setPhoneNumber(request.phoneNumber().trim());
+        }
 
         Long userId = (customer.getUser() == null ? null : customer.getUser().getUserId());
         customer.setBillingAddress(resolveAddressUpsert(
@@ -97,11 +101,11 @@ public class CustomerService {
                 request.shippingAddress(),
                 customer.getShippingAddress()));
 
-        syncUserCheckoutDefaults(customer);
+        syncUserCheckoutDefaults(customer, request.phoneNumber());
         return toResponse(customerRepository.save(customer));
     }
 
-    private void syncUserCheckoutDefaults(Customer customer) {
+    private void syncUserCheckoutDefaults(Customer customer, String profilePhoneNumber) {
         User user = customer.getUser();
         if (user == null) {
             return;
@@ -112,8 +116,8 @@ public class CustomerService {
         user.setDefaultShippingAddressId(
                 customer.getShippingAddress() != null ? customer.getShippingAddress().getAddressId() : null);
 
-        String preferredPhone = null;
-        if (customer.getShippingAddress() != null) {
+        String preferredPhone = trimToNull(profilePhoneNumber);
+        if (preferredPhone == null && customer.getShippingAddress() != null) {
             preferredPhone = trimToNull(customer.getShippingAddress().getPhoneNumber());
         }
         if (preferredPhone == null && customer.getBillingAddress() != null) {
@@ -203,6 +207,7 @@ public class CustomerService {
                 customer.getLastName(),
                 customer.getGender() != null ? customer.getGender().toUpperCase(Locale.ROOT) : null,
                 customer.getDateOfBirth(),
+                customer.getUser() != null ? customer.getUser().getPhoneNumber() : null,
                 customer.getBillingAddress() != null ? toAddressResponse(customer.getBillingAddress()) : null,
                 customer.getShippingAddress() != null ? toAddressResponse(customer.getShippingAddress()) : null,
                 customer.getIsActive(),

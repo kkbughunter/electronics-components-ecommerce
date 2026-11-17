@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import orderApi from "../../../core/api/orderApi";
 import paymentApi from "../../../core/api/paymentApi";
+import { getUserRoles } from "../../../core/auth/session";
 import getApiErrorMessage from "../../../core/utils/apiError";
 import AdminConsoleLayout from "../components/AdminConsoleLayout";
 import AdminRightPanel from "../components/AdminRightPanel";
@@ -84,6 +85,7 @@ const isWithinDays = (value, dayRange) => {
 
 const AdminInvoicesView = () => {
   const navigate = useNavigate();
+  const isSuperAdmin = getUserRoles().includes("SUPER_ADMIN");
   const [searchParams] = useSearchParams();
   const [ordersPage, setOrdersPage] = useState({
     content: [],
@@ -175,7 +177,7 @@ const AdminInvoicesView = () => {
     try {
       const [orderResponse, paymentResponse] = await Promise.all([
         orderApi.getOrderDetails(orderId),
-        paymentApi.getOrderPaymentDetails(orderId),
+        isSuperAdmin ? paymentApi.getOrderPaymentDetails(orderId) : Promise.resolve(null),
       ]);
       setSelectedOrder(orderResponse?.data?.data || null);
       setPaymentDetails(paymentResponse?.data?.data || null);
