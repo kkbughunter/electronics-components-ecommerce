@@ -1,3 +1,5 @@
+import OrderProgress from "../../../core/components/OrderProgress";
+import { orderStatusLabel } from "../../../core/utils/orderProgress";
 import TaxBreakdown from "../../backoffice/TaxBreakdown";
 import BillDownloadButton from "../../backoffice/BillDownloadButton";
 import { useEffect, useMemo, useState } from "react";
@@ -10,34 +12,6 @@ import getApiErrorMessage from "../../../core/utils/apiError";
 import StoreFooter from "../components/StoreFooter";
 import ClientTopNav from "../components/ClientTopNav";
 import OrderPaymentActions from "../components/OrderPaymentActions";
-
-const FLOW_STEPS = ["Paid", "Confirmed", "Packed", "Shipped", "Shipped by Villpo"];
-
-const getProgressIndex = (order) => {
-  if (order?.status === "DELIVERED") return 4;
-  if (["SHIPPED", "OUT_FOR_DELIVERY"].includes(order?.status)) return 3;
-  if (order?.status === "PACKED") return 2;
-  if (["CONFIRMED", "PLACED"].includes(order?.status)) return 1;
-  return order?.paymentStatus === "PAID" ? 0 : -1;
-};
-
-const OrderProgress = ({ order, compact = false }) => {
-  const activeIndex = getProgressIndex(order);
-  const cancelled = ["CANCELLED", "FAILED", "RETURNED", "REFUNDED"].includes(order?.status);
-  return (
-    <div className={`store-order-progress ${compact ? "is-compact" : ""} ${cancelled ? "is-cancelled" : ""}`} aria-label={`Order progress: ${order?.status || "Pending"}`}>
-      <div className="store-order-progress-track" aria-hidden="true">
-        <span className="store-order-progress-fill" style={{ "--progress": `${Math.max(0, activeIndex) * 25}%` }} />
-        {activeIndex >= 0 && !cancelled ? <span className="store-order-parcel" style={{ "--parcel-position": `${activeIndex * 25}%` }} aria-hidden="true">📦</span> : null}
-      </div>
-      <div className="store-order-progress-labels">
-        {FLOW_STEPS.map((label, index) => (
-          <span key={label} className={index <= activeIndex && !cancelled ? "is-reached" : ""}>{label}</span>
-        ))}
-      </div>
-    </div>
-  );
-};
 
 const formatMoney = (value, currency = "INR") =>
   new Intl.NumberFormat("en-IN", {
@@ -120,8 +94,6 @@ const ClientOrdersView = () => {
     [orders, selectedOrderId],
   );
 
-  const orderStatus =
-    selectedOrder?.status || selectedOrderSummary?.status || "";
 
   const loadOrders = async () => {
     setIsLoadingList(true);
@@ -235,7 +207,7 @@ const ClientOrdersView = () => {
             ) : (
               <div className="space-y-4">
                 <section className="flex flex-wrap items-end justify-between gap-3"><div><h3 className="text-xl font-bold text-[#111827] sm:text-2xl">{selectedOrder?.orderNumber || selectedOrderSummary?.orderNumber}</h3><p className="text-xs text-[#64748b]">Placed {formatDate(selectedOrder?.createdDt)}</p></div></section>
-                <section className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-4"><div className="mb-3 flex items-center justify-between gap-3"><div><h4 className="text-sm font-semibold text-[#111827]">Order progress</h4><p className="text-xs text-[#64748b]">{String(orderStatus || "Pending").replaceAll("_", " ")}</p></div></div><OrderProgress order={selectedOrder || selectedOrderSummary} /></section>
+                <section className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-4"><div className="mb-3 flex items-center justify-between gap-3"><div><h4 className="text-sm font-semibold text-[#111827]">Order progress</h4><p className="text-xs text-[#64748b]">{orderStatusLabel(selectedOrder || selectedOrderSummary)}</p></div></div><OrderProgress order={selectedOrder || selectedOrderSummary} /></section>
                 <section className="grid gap-4 xl:grid-cols-[2fr_1fr]">
                   <BillDownloadButton orderId={selectedOrder?.orderId} /><TaxBreakdown quote={selectedOrder?.taxBreakdown} />
                   <article className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3"><h4 className="mb-2 text-sm font-semibold text-[#111827]">Payment</h4><div className="space-y-1 text-sm text-[#334155]"><p className="flex justify-between"><span>Subtotal</span><span>{formatMoney(selectedOrder?.subtotalAmount, selectedOrder?.currency || "INR")}</span></p><p className="flex justify-between"><span>Discount</span><span>-{formatMoney(selectedOrder?.discountAmount, selectedOrder?.currency || "INR")}</span></p><p className="flex justify-between"><span>Shipping Cost</span><span>{formatMoney(selectedOrder?.shippingFee, selectedOrder?.currency || "INR")}</span></p><p className="flex justify-between"><span>Tax (GST)</span><span>{formatMoney(selectedOrder?.taxAmount, selectedOrder?.currency || "INR")}</span></p><p className="mt-2 flex justify-between border-t border-[#dbe2ea] pt-2 font-semibold text-[#111827]"><span>Total</span><span>{formatMoney(selectedOrder?.totalAmount, selectedOrder?.currency || "INR")}</span></p></div></article>
@@ -250,7 +222,7 @@ const ClientOrdersView = () => {
         <div className="rounded-2xl border border-[#e2e8f0] bg-white p-3 sm:p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-semibold text-[#111827]">Order history</h2><button type="button" onClick={loadOrders} className="h-8 rounded-md border border-[#d5dde7] px-3 text-xs font-semibold text-[#334155]">Refresh</button></div>
           {isLoadingList ? <p className="text-sm text-slate-500">Loading orders...</p> : orders.length ? (
-            <div className="overflow-x-auto"><table className="store-orders-table"><thead><tr><th>Order</th><th>Date</th><th>Status</th><th>Total</th><th>Progress</th><th>Actions</th></tr></thead><tbody>{orders.map((order) => <tr key={order.orderId}><td className="font-semibold">{order.orderNumber}</td><td>{formatDate(order.createdDt)}</td><td><span className={`store-order-status ${order.status === "DELIVERED" ? "is-delivered" : ""}`}>{String(order.status || "Pending").replaceAll("_", " ")}</span></td><td className="font-semibold">{formatMoney(order.totalAmount, order.currency)}</td><td className="store-orders-progress-cell"><OrderProgress order={order} compact /></td><td><button type="button" onClick={() => setSelectedOrderId(order.orderId)} className="store-button store-button-secondary">View</button></td></tr>)}</tbody></table></div>
+            <div className="overflow-x-auto"><table className="store-orders-table"><thead><tr><th>Order</th><th>Date</th><th>Status</th><th>Total</th><th>Progress</th><th>Actions</th></tr></thead><tbody>{orders.map((order) => <tr key={order.orderId}><td className="font-semibold">{order.orderNumber}</td><td>{formatDate(order.createdDt)}</td><td><span className={`store-order-status ${order.status === "DELIVERED" ? "is-delivered" : ""}`}>{orderStatusLabel(order)}</span></td><td className="font-semibold">{formatMoney(order.totalAmount, order.currency)}</td><td className="store-orders-progress-cell"><OrderProgress order={order} compact /></td><td><button type="button" onClick={() => setSelectedOrderId(order.orderId)} className="store-button store-button-secondary">View</button></td></tr>)}</tbody></table></div>
           ) : <div className="store-empty"><StoreIcon name="box"/><h3>Your first build awaits</h3><p>Your orders will appear here.</p><Link to="/client#products" className="store-button">Shop components</Link></div>}
         </div>
         )}

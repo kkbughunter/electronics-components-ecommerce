@@ -42,11 +42,13 @@ export default function CompanyView() {
   const company = useData("/admin/company-detail");
   const products = useData("/backoffice/products");
   const [editingProduct, setEditingProduct] = useState(null);
-  return <AdminConsoleLayout title="Company details" activeNav="company" subtitle="Seller details, billing and purchase-cost policy.">
+  const [search, setSearch] = useState("");
+  return <AdminConsoleLayout title="Company details" activeNav="company" subtitle="Seller details, billing and purchase-cost policy." searchValue={search} onSearchChange={setSearch} searchPlaceholder="Search product billing details">
     <Feedback error={company.error || products.error} />
+    {company.data && <div className="mb-5 grid gap-4 lg:grid-cols-3"><Panel title="Business identity"><p className="text-lg font-semibold">{company.data.businessName || "Business name not set"}</p><p className="mt-3 whitespace-pre-line text-sm text-slate-500">{company.data.address || "Add your business address"}</p><p className="mt-3 text-sm">{company.data.email || "No email"}<br />{company.data.phone || "No phone"}</p></Panel><Panel title="Tax & invoicing"><span className={`rounded-full px-3 py-1 text-xs font-semibold ${company.data.billingEnabled ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{company.data.billingEnabled ? "Live billing enabled" : "Development billing"}</span><p className="mt-4 text-sm">GST: {company.data.gstRegistered ? "Registered" : "Unregistered"}</p><p className="mt-2 text-sm text-slate-500">GSTIN: {company.data.gstin || "Not provided"}<br />Invoice prefix: {company.data.invoicePrefix || "Not set"}</p></Panel><Panel title="Purchase-cost policy"><p className="font-semibold">{{ HIGHEST: "Highest known purchase cost", LATEST: "Latest received purchase cost", AVERAGE: "Weighted average stock cost" }[company.data.costPolicy] || company.data.costPolicy}</p><p className="mt-3 text-sm leading-6 text-slate-500">Sales prices must exceed this cost after discounts.</p><p className="mt-3 text-sm">{products.data?.filter(p => !p.hsnCode).length || 0} products need an HSN code.</p></Panel></div>}
     <Panel title="Billing settings">{company.data ? <Settings initial={company.data} refresh={company.reload} /> : <p>Loading settings…</p>}</Panel>
     <Panel title="Product billing details"><p className="mb-4 text-sm text-slate-600">Set each product’s combined GST rate in Products. Bills split it into CGST + SGST/UTGST or IGST using the place of supply. Product prices exclude GST.</p>
-      <Table headers={["Product", "GST rate", "HSN", "Unit", "Action"]}>{products.data?.map(p => <Metadata key={p.productId} product={p} onEdit={setEditingProduct} />)}</Table>
+      <Table headers={["Product", "GST rate", "HSN", "Unit", "Action"]}>{products.data?.filter(p => `${p.name} ${p.hsnCode || ""}`.toLowerCase().includes(search.toLowerCase())).map(p => <Metadata key={p.productId} product={p} onEdit={setEditingProduct} />)}</Table>
     </Panel>
     <ProductBillingEditor key={editingProduct?.productId || "closed"} product={editingProduct} close={() => setEditingProduct(null)} refresh={products.reload} />
   </AdminConsoleLayout>;

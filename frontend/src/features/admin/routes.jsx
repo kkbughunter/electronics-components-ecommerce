@@ -1,5 +1,6 @@
 import CompanyView from "../backoffice/CompanyView";
-import VendorsView from "../backoffice/VendorsView";
+import VendorsView, { VendorDetailView } from "../backoffice/VendorsView";
+import VendorItemsView, { VendorItemDetailView } from "../backoffice/VendorItemsView";
 import PurchasesView from "../backoffice/PurchasesView";
 import CustomersView from "../backoffice/CustomersView";
 import SalesView from "../backoffice/SalesView";
@@ -25,6 +26,9 @@ const superAdminPages = [
   ["", AdminHomeView],
   ["company", CompanyView],
   ["vendors", VendorsView],
+  ["vendors/:vendorId", VendorDetailView],
+  ["vendor-items", VendorItemsView],
+  ["vendor-items/:productId", VendorItemDetailView],
   ["purchases", PurchasesView],
   ["price-changes", PriceChangesView],
   ["products", AdminProductsView],
@@ -60,7 +64,7 @@ const adminRoutes = [
     path: "/admin/invoices",
     element: <ProtectedRoute allowedRoles={["ADMIN", "SUPER_ADMIN"]}><AdminInvoicesView /></ProtectedRoute>,
   },
-  ...superAdminPages.filter(([path]) => path && path !== "invoices").map(([path]) => ({
+  ...superAdminPages.filter(([path]) => path && path !== "invoices" && !path.includes(":")).map(([path]) => ({
     path: `/admin/${path}`,
     element: <ProtectedRoute allowedRoles={["SUPER_ADMIN"]}><Navigate to={`/superadmin/${path}`} replace /></ProtectedRoute>,
   })),

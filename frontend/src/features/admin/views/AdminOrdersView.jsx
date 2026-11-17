@@ -1,3 +1,5 @@
+import OrderProgress from "../../../core/components/OrderProgress";
+import { orderStatusLabel } from "../../../core/utils/orderProgress";
 import CheckoutReviews from "../components/CheckoutReviews";
 import { getUserRoles } from "../../../core/auth/session";
 import { useEffect, useMemo, useState } from "react";
@@ -22,7 +24,6 @@ const ORDER_STATUSES = [
 ];
 
 const PAYMENT_STATUSES = ["ALL", "PENDING", "PAID", "FAILED", "REFUNDED"];
-const ORDER_PROGRESS_STEPS = ["Paid", "Confirmed", "Packed", "Shipped", "Shipped by Villpo"];
 const DATE_RANGE_OPTIONS = [
   { value: "ALL", label: "All Time" },
   { value: "7", label: "Last 7 Days" },
@@ -98,15 +99,6 @@ const getPaymentStatusBadgeClass = (status) => {
     default:
       return "bg-amber-100 text-amber-700";
   }
-};
-
-const OrderProgress = ({ order }) => {
-  const progress = order?.status === "DELIVERED" ? 4 : ["SHIPPED", "OUT_FOR_DELIVERY"].includes(order?.status) ? 3 : order?.status === "PACKED" ? 2 : ["CONFIRMED", "PLACED"].includes(order?.status) ? 1 : order?.paymentStatus === "PAID" ? 0 : -1;
-  const stopped = ["CANCELLED", "RETURNED", "REFUNDED"].includes(order?.status);
-  return <div className="min-w-[220px] space-y-2" aria-label={`Order progress: ${order?.status || "Pending"}`}>
-    <div className="relative mx-2 h-1 rounded-full bg-slate-200"><span className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-blue-600 via-cyan-500 to-emerald-500" style={{ width: `${Math.max(0, progress) * 25}%` }} />{progress >= 0 && !stopped ? <span className="absolute top-1/2 grid h-6 w-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white bg-blue-600 text-xs shadow" style={{ left: `${progress * 25}%` }} aria-hidden="true">{String.fromCodePoint(0x1F4E6)}</span> : null}</div>
-    <div className="flex justify-between gap-1 text-[8px] font-semibold text-slate-500">{ORDER_PROGRESS_STEPS.map((label, index) => <span key={label} className={`${index <= progress && !stopped ? "text-blue-700" : ""} ${index === 4 && order?.status === "DELIVERED" ? "!text-emerald-700" : ""}`}>{label}</span>)}</div>
-  </div>;
 };
 
 const isWithinDays = (value, dayRange) => {
@@ -244,7 +236,7 @@ const AdminOrdersView = () => {
             >
               {ORDER_STATUSES.map((status) => (
                 <option key={status} value={status}>
-                  {status === "ALL" ? "All Order Statuses" : status}
+                  {status === "ALL" ? "All Order Statuses" : status === "PLACED" ? "Placed / Paid" : orderStatusLabel({ status })}
                 </option>
               ))}
             </select>
@@ -319,7 +311,7 @@ const AdminOrdersView = () => {
                       <td className="px-4 py-3">{formatMoney(order.totalAmount, order.currency)}</td>
                       <td className="px-4 py-3">
                         <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${getOrderStatusBadgeClass(order.status)}`}>
-                          {order.status || "-"}
+                          {orderStatusLabel(order)}
                         </span>
                       </td>
                       <td className="px-4 py-3">
@@ -329,7 +321,7 @@ const AdminOrdersView = () => {
                       </td>
                       <td className="px-4 py-3">{formatCustomerName(order)}</td>
                       <td className="px-4 py-3">{formatDateTime(order.createdDt)}</td>
-                      <td className="px-4 py-3"><OrderProgress order={order} /></td>
+                      <td className="px-4 py-3"><OrderProgress order={order} compact /></td>
                       <td className="px-4 py-3"><button type="button" onClick={() => openOrderDetails(order.orderId)} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">View</button></td>
                     </tr>
                   ))

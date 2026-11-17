@@ -36,6 +36,40 @@ class BackofficeFlowTests {
     @Autowired com.astraval.ecommercebackend.modules.address.AddressRepository addresses;
     @Autowired com.astraval.ecommercebackend.modules.product.ProductService productService;
     @MockitoBean EmailUtil mail;
+    @Autowired com.astraval.ecommercebackend.modules.order.OrderRepository analyticsOrders;
+    @Test void vendorAnalyticsNormalizesBoxesAndExcludesUnpaidAndCancelledSales() throws Exception {
+        var product=stockProduct("Analytics component",20,"1");
+        var vendor=purchasing.saveVendor(null,new VendorInput("Analytics supplier",null,null,null,null,"33",null,true));
+        purchasing.savePrice(vendor.getId(),new VendorPriceInput(product.getProductId(),product.getName(),"BOX",10,new BigDecimal("80"),true));
+        var po=purchasing.save(null,new PoInput(vendor.getId(),null,null,List.of(new PoLine(product.getProductId(),2,"BOX",10,new BigDecimal("80")))));
+        purchasing.submit(po.getId());
+        for(int n=0;n<3;n++) {
+            var order=new com.astraval.ecommercebackend.modules.order.Order();
+            order.setOrderNumber("AN-"+UUID.randomUUID());
+            order.setPaymentStatus(n==2?com.astraval.ecommercebackend.modules.order.PaymentStatus.PENDING:com.astraval.ecommercebackend.modules.order.PaymentStatus.PAID);
+            if(n==1)order.setStatus(com.astraval.ecommercebackend.modules.order.OrderStatus.CANCELLED);
+            var line=new com.astraval.ecommercebackend.modules.order.OrderItem();
+            line.setProduct(product);line.setProductName(product.getName());line.setOrder(order);
+            line.setQuantity(3);line.setUnitPrice(new BigDecimal("25"));line.setLineTotal(new BigDecimal("75"));order.getItems().add(line);
+            analyticsOrders.saveAndFlush(order);
+        }
+        var mvc=MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        mvc.perform(get("/api/admin/vendors/"+vendor.getId()+"/details"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].vendorPrice").value(8))
+            .andExpect(jsonPath("$.data.items[0].sellingPrice").value(100))
+            .andExpect(jsonPath("$.data.items[0].difference").value(92))
+            .andExpect(jsonPath("$.data.items[0].unitsSold").value(3))
+            .andExpect(jsonPath("$.data.purchaseOrders[0].items[0].orderedPieces").value(20));
+        mvc.perform(get("/api/admin/vendor-items/"+product.getProductId()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.months.length()").value(12))
+            .andExpect(jsonPath("$.data.months[11].unitsSold").value(3))
+            .andExpect(jsonPath("$.data.months[11].sellingPrice").value(25))
+            .andExpect(jsonPath("$.data.months[11].vendorPrice").value(8))
+            .andExpect(jsonPath("$.data.months[0].unitsSold").value(0));
+        mvc.perform(get("/api/admin/vendor-items").with(user("2").roles("ADMIN"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/vendor-items/"+product.getProductId()).with(user("3").roles("USER"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/vendors/"+vendor.getId()+"/details").with(user("2").roles("ADMIN"))).andExpect(status().isForbidden());
+    }
     @Test void receivesPartialShipmentsThenSellsImmediatelyAboveCostAndGeneratesImmutablePdf() throws Exception {
         var product=new Product();product.setName("ESP32 38 Pin Type-C");product.setPrice(new BigDecimal("450"));product.setGstPercentage(new BigDecimal("18"));product.setHsnCode("8542");product=products.saveAndFlush(product);
         var vendor=purchasing.saveVendor(null,new VendorInput("Electronics supplier",null,null,"9999999999","Chennai","33",null,true));

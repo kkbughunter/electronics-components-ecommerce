@@ -10,6 +10,7 @@ const NAV_GROUPS = [
       ["manualSale", "Create sale", "sales/new"],
       ["businessCustomers", "Business customers", "business-customers"],
       ["vendors", "Vendors", "vendors"],
+      ["vendorItems", "Vendor items", "vendor-items"],
       ["purchases", "Purchase orders", "purchases"],
       ["company", "Company details", "company"],
       ["priceChanges", "Price changes", "price-changes"],
