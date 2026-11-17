@@ -28,6 +28,25 @@
   cursor: not-allowed;
   opacity: 0.48;
 }
+.store-orders-table { width: 100%; min-width: 880px; border-collapse: collapse; }
+.store-orders-table th { padding: 11px 12px; text-align: left; color: #52647d; background: #f7f9fc; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.store-orders-table td { padding: 14px 12px; border-top: 1px solid #e8edf4; color: #26364d; font-size: 13px; vertical-align: middle; }
+.store-orders-table tbody tr:hover { background: #fbfcfe; }
+.store-order-status { display: inline-flex; border-radius: 999px; padding: 4px 9px; background: #eff6ff; color: #2563eb; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.store-order-status.is-delivered { background: #e8f7ef; color: #13834b; }
+.store-orders-progress-cell { width: 230px; }
+.store-order-progress { --progress: 0%; --parcel-position: 0%; min-width: 250px; padding: 8px 4px 0; }
+.store-order-progress-track { position: relative; height: 5px; margin: 0 8px; overflow: visible; border-radius: 999px; background: #e4eaf2; }
+.store-order-progress-fill { position: absolute; inset: 0 auto 0 0; width: var(--progress); border-radius: inherit; background: linear-gradient(90deg, #2878ed 0%, #44a9ca 64%, #20a767 100%); transition: width .35s ease; }
+.store-order-parcel { position: absolute; top: 50%; left: var(--parcel-position); z-index: 1; display: grid; width: 25px; height: 25px; place-items: center; border: 2px solid white; border-radius: 50%; background: #2578e8; font-size: 14px; line-height: 1; box-shadow: 0 1px 5px #17243b40; transform: translate(-50%, -50%); transition: left .35s ease; }
+.store-order-progress-labels { display: flex; justify-content: space-between; gap: 2px; margin-top: 11px; color: #8591a3; font-size: 9px; font-weight: 600; }
+.store-order-progress-labels span { white-space: nowrap; }
+.store-order-progress-labels .is-reached { color: #2374d7; }
+.store-order-progress-labels span:last-child.is-reached { color: #16834b; }
+.store-order-progress.is-compact { min-width: 205px; padding-top: 4px; }
+.store-order-progress.is-compact .store-order-progress-labels { margin-top: 9px; font-size: 8px; }
+.store-order-progress.is-cancelled .store-order-progress-fill { background: #cf4d56; }
+@media (prefers-reduced-motion: reduce) { .store-order-progress-fill, .store-order-parcel { transition: none; } }
 .storefront :is(h1, h2, h3, p) {
   overflow-wrap: anywhere;
 }

@@ -70,13 +70,14 @@ const AddressForm = ({ title, value, onChange }) => (
           required
         />
       </ProfileField>
-      <ProfileField label="Phone Number">
+      <ProfileField label="WhatsApp Mobile Number">
         <input
-          type="text"
+          type="tel"
           name="phoneNumber"
           value={value.phoneNumber}
           onChange={onChange}
-          placeholder="Phone Number"
+          placeholder="WhatsApp mobile number"
+          autoComplete="tel"
           className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
           required
         />
@@ -180,7 +181,7 @@ const AddressSummaryCard = ({ title, value }) => (
     <p className="mt-2 text-sm font-semibold text-slate-900">
       {value?.fullName || "-"}
     </p>
-    <p className="text-xs text-slate-600">Phone: {value?.phoneNumber || "-"}</p>
+    <p className="text-xs text-slate-600">WhatsApp: {value?.phoneNumber || "-"}</p>
     <p className="mt-1 text-xs text-slate-600">{formatAddressLine(value)}</p>
   </article>
 );
