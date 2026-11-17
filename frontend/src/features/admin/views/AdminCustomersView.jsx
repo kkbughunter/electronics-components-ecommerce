@@ -44,6 +44,40 @@ const formatDateTime = (value) => {
   });
 };
 
+const formatMoney = (value) => new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  maximumFractionDigits: 2,
+}).format(Number(value || 0));
+
+const EMPTY_FILTERS = {
+  query: "",
+  state: "ALL",
+  minOrderValue: "",
+  maxOrderValue: "",
+  minOrderCount: "",
+  maxOrderCount: "",
+  emailType: "ALL",
+  customerType: "ALL",
+  lastLogin: "ALL",
+};
+
+const getEmailType = (email) => {
+  const domain = String(email || "").split("@").at(-1)?.toLowerCase() || "";
+  if (domain.endsWith(".edu")) return "STUDENT";
+  if (domain === "gmail.com") return "PERSONAL";
+  return domain ? "ORGANIZATION" : "UNKNOWN";
+};
+
+const lastLoginMatches = (value, filter) => {
+  if (filter === "ALL") return true;
+  if (filter === "NEVER") return !value;
+  if (!value) return false;
+  const days = Number(filter);
+  const parsed = new Date(value);
+  return !Number.isNaN(parsed.getTime()) && parsed >= new Date(Date.now() - days * 86400000);
+};
+
 const formatAddressLine = (address) => {
   if (!address) {
     return "-";
@@ -72,7 +106,9 @@ const AdminCustomersView = () => {
   const [customers, setCustomers] = useState([]);
   const [selectedCustomerId, setSelectedCustomerId] = useState(null);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
-  const [search, setSearch] = useState("");
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [draftFilters, setDraftFilters] = useState(EMPTY_FILTERS);
   const [isLoadingCustomers, setIsLoadingCustomers] = useState(false);
   const [isLoadingDetails, setIsLoadingDetails] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
@@ -131,21 +167,38 @@ const AdminCustomersView = () => {
   }, [selectedCustomerId]);
 
   const filteredCustomers = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    if (!query) {
-      return customers;
-    }
     return customers.filter((customer) => {
+      const query = filters.query.trim().toLowerCase();
       const idPart = String(customer?.customerId || "");
       const namePart = formatName(customer).toLowerCase();
       const emailPart = String(customer?.email || "").toLowerCase();
-      return (
-        idPart.includes(query) ||
-        namePart.includes(query) ||
-        emailPart.includes(query)
-      );
+      const queryMatch = !query || idPart.includes(query) || namePart.includes(query) || emailPart.includes(query);
+      const stateMatch = filters.state === "ALL" || String(customer?.state || "").toLowerCase() === filters.state.toLowerCase();
+      const value = Number(customer?.totalOrderValue || 0);
+      const count = Number(customer?.orderCount || 0);
+      const minValueMatch = filters.minOrderValue === "" || value >= Number(filters.minOrderValue);
+      const maxValueMatch = filters.maxOrderValue === "" || value <= Number(filters.maxOrderValue);
+      const minCountMatch = filters.minOrderCount === "" || count >= Number(filters.minOrderCount);
+      const maxCountMatch = filters.maxOrderCount === "" || count <= Number(filters.maxOrderCount);
+      const emailTypeMatch = filters.emailType === "ALL" || getEmailType(emailPart) === filters.emailType;
+      const customerTypeMatch = filters.customerType === "ALL" || String(customer?.customerType || "ONLINE").toUpperCase() === filters.customerType;
+      const lastLoginMatch = lastLoginMatches(customer?.lastLoginAt, filters.lastLogin);
+      return queryMatch && stateMatch && minValueMatch && maxValueMatch && minCountMatch && maxCountMatch && emailTypeMatch && customerTypeMatch && lastLoginMatch;
     });
-  }, [customers, search]);
+  }, [customers, filters]);
+
+  const customerStates = useMemo(() => [...new Set(customers.map(customer => String(customer?.state || "").trim()).filter(Boolean))].sort(), [customers]);
+  const customerTypes = useMemo(() => [...new Set(customers.map(customer => String(customer?.customerType || "ONLINE").toUpperCase()))].sort(), [customers]);
+
+  const applyFilters = () => {
+    setFilters({ ...draftFilters });
+    setIsFilterOpen(false);
+  };
+
+  const clearFilters = () => {
+    setDraftFilters({ ...EMPTY_FILTERS });
+    setFilters({ ...EMPTY_FILTERS });
+  };
 
   const selectedCustomerSummary = useMemo(
     () =>
@@ -184,18 +237,28 @@ const AdminCustomersView = () => {
     <AdminConsoleLayout
       activeNav="customers"
       title="Customers"
-      subtitle="Review customer profiles and control active/inactive account status."
-      searchValue={search}
-      onSearchChange={setSearch}
-      searchPlaceholder="Search by name, email or customer ID..."
+      subtitle="Review customer value, activity, and account details."
       topActions={
-        <button
-          type="button"
-          onClick={loadCustomers}
-          className="h-10 rounded-xl border border-[#d8dde6] bg-white px-3 text-xs font-semibold text-[#334155]"
-        >
-          Refresh
-        </button>
+        <div className="relative flex gap-2">
+          <button type="button" onClick={loadCustomers} className="h-10 rounded-xl border border-[#d8dde6] bg-white px-3 text-xs font-semibold text-[#334155]">Refresh</button>
+          <button type="button" onClick={() => { setDraftFilters({ ...filters }); setIsFilterOpen(open => !open); }} aria-expanded={isFilterOpen} aria-label="Open customer filters" className="flex h-10 items-center gap-2 rounded-xl border border-[#d8dde6] bg-white px-3 text-xs font-semibold text-[#334155] hover:bg-slate-50">
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 fill-current"><path d="M3 5h18v2l-7 7v5l-4 2v-7L3 7V5z" /></svg>
+            Filter
+          </button>
+          {isFilterOpen ? <div className="absolute right-0 top-12 z-50 w-[min(92vw,520px)] rounded-2xl border border-slate-200 bg-white p-4 shadow-xl">
+            <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-bold text-slate-900">Filter customers</h3><button type="button" aria-label="Close filters" onClick={() => setIsFilterOpen(false)} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100">Close</button></div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="space-y-1 text-xs font-semibold text-slate-600 sm:col-span-2">Search<input value={draftFilters.query} onChange={event => setDraftFilters(value => ({ ...value, query: event.target.value }))} placeholder="Name, email, or customer ID" className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm font-normal text-slate-800" /></label>
+              <label className="space-y-1 text-xs font-semibold text-slate-600">State<select value={draftFilters.state} onChange={event => setDraftFilters(value => ({ ...value, state: event.target.value }))} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-800"><option value="ALL">All states</option>{customerStates.map(state => <option key={state} value={state}>{state}</option>)}</select></label>
+              <label className="space-y-1 text-xs font-semibold text-slate-600">Email group<select value={draftFilters.emailType} onChange={event => setDraftFilters(value => ({ ...value, emailType: event.target.value }))} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-800"><option value="ALL">All email groups</option><option value="ORGANIZATION">Organization (own domain)</option><option value="STUDENT">Student (.edu)</option><option value="PERSONAL">Personal (Gmail)</option><option value="UNKNOWN">No email</option></select></label>
+              <label className="space-y-1 text-xs font-semibold text-slate-600">Customer type<select value={draftFilters.customerType} onChange={event => setDraftFilters(value => ({ ...value, customerType: event.target.value }))} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-800"><option value="ALL">All customer types</option>{customerTypes.map(type => <option key={type} value={type}>{type.replaceAll("_", " ")}</option>)}</select></label>
+              <label className="space-y-1 text-xs font-semibold text-slate-600">Last login<select value={draftFilters.lastLogin} onChange={event => setDraftFilters(value => ({ ...value, lastLogin: event.target.value }))} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-800"><option value="ALL">Any time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="NEVER">Never logged in</option></select></label>
+              <div className="space-y-1 text-xs font-semibold text-slate-600"><span>Order value (INR)</span><div className="flex gap-2"><input type="number" min="0" value={draftFilters.minOrderValue} onChange={event => setDraftFilters(value => ({ ...value, minOrderValue: event.target.value }))} placeholder="Min" className="h-10 min-w-0 w-full rounded-lg border border-slate-300 px-3 text-sm font-normal" /><input type="number" min="0" value={draftFilters.maxOrderValue} onChange={event => setDraftFilters(value => ({ ...value, maxOrderValue: event.target.value }))} placeholder="Max" className="h-10 min-w-0 w-full rounded-lg border border-slate-300 px-3 text-sm font-normal" /></div></div>
+              <div className="space-y-1 text-xs font-semibold text-slate-600 sm:col-span-2"><span>Order count</span><div className="grid grid-cols-2 gap-2"><input type="number" min="0" value={draftFilters.minOrderCount} onChange={event => setDraftFilters(value => ({ ...value, minOrderCount: event.target.value }))} placeholder="Minimum" className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm font-normal" /><input type="number" min="0" value={draftFilters.maxOrderCount} onChange={event => setDraftFilters(value => ({ ...value, maxOrderCount: event.target.value }))} placeholder="Maximum" className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm font-normal" /></div></div>
+            </div>
+            <div className="mt-4 flex justify-between border-t border-slate-100 pt-3"><button type="button" onClick={clearFilters} className="rounded-lg px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">Clear filters</button><button type="button" onClick={applyFilters} className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-700">Apply filters</button></div>
+          </div> : null}
+        </div>
       }
     >
       <div className="space-y-4">
@@ -216,46 +279,28 @@ const AdminCustomersView = () => {
               <h2 className="text-base font-semibold text-[#111827]">
                 Customer List
               </h2>
-              <p className="text-xs text-[#94a3b8]">{customers.length} total</p>
+              <p className="text-xs text-[#94a3b8]">Showing {filteredCustomers.length} of {customers.length}</p>
             </div>
 
             {isLoadingCustomers ? (
               <p className="text-sm text-[#64748b]">Loading customers...</p>
             ) : filteredCustomers.length ? (
-              <div className="admin-customer-list">
-                {filteredCustomers.map((customer) => (
-                  <button
-                    key={customer.customerId}
-                    type="button"
-                    onClick={() => {
-                      setSelectedCustomerId(customer.customerId);
-                      setIsDetailsOpen(true);
-                    }}
-                    className={`w-full rounded-xl border p-3 text-left ${
-                      selectedCustomerId === customer.customerId
-                        ? "border-[#111827] bg-[#f8fafc]"
-                        : "border-[#e5e7eb] bg-[#fbfcfd]"
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="text-sm font-semibold text-[#111827]">
-                        {formatName(customer)}
-                      </p>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${getStatusBadgeClass(customer?.isActive)}`}
-                      >
-                        {customer?.isActive ? "ACTIVE" : "INACTIVE"}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs text-[#64748b]">
-                      {customer?.email || "-"}
-                    </p>
-                    <p className="mt-1 text-xs text-[#64748b]">
-                      ID #{customer.customerId} | Joined{" "}
-                      {formatDate(customer?.createdAt)}
-                    </p>
-                  </button>
-                ))}
+              <div className="overflow-x-auto">
+                <table className="min-w-[1000px] w-full border-collapse text-left">
+                  <thead><tr className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500"><th className="px-3 py-3">Customer</th><th className="px-3 py-3">State</th><th className="px-3 py-3">Type</th><th className="px-3 py-3">Orders</th><th className="px-3 py-3">Total order value</th><th className="px-3 py-3">Last login</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Action</th></tr></thead>
+                  <tbody>{filteredCustomers.map((customer) => (
+                    <tr key={customer.customerId} className="border-t border-slate-100 text-sm text-slate-700 hover:bg-slate-50">
+                      <td className="px-3 py-3"><p className="font-semibold text-slate-900">{formatName(customer)}</p><p className="mt-0.5 text-xs text-slate-500">{customer?.email || "-"}</p><p className="text-[11px] text-slate-400">ID #{customer.customerId} · Joined {formatDate(customer?.createdAt)}</p></td>
+                      <td className="px-3 py-3">{customer?.state || "-"}</td>
+                      <td className="px-3 py-3">{String(customer?.customerType || "ONLINE").replaceAll("_", " ")}</td>
+                      <td className="px-3 py-3 font-semibold">{Number(customer?.orderCount || 0)}</td>
+                      <td className="px-3 py-3 font-semibold">{formatMoney(customer?.totalOrderValue)}</td>
+                      <td className="px-3 py-3 text-xs">{customer?.lastLoginAt ? formatDateTime(customer.lastLoginAt) : "Never"}</td>
+                      <td className="px-3 py-3"><span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${getStatusBadgeClass(customer?.isActive)}`}>{customer?.isActive ? "ACTIVE" : "INACTIVE"}</span></td>
+                      <td className="px-3 py-3"><button type="button" onClick={() => { setSelectedCustomerId(customer.customerId); setIsDetailsOpen(true); }} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700">View</button></td>
+                    </tr>
+                  ))}</tbody>
+                </table>
               </div>
             ) : (
               <p className="text-sm text-[#64748b]">No customers found.</p>
@@ -325,6 +370,13 @@ const AdminCustomersView = () => {
                     </button>
                   </div>
                 </div>
+              </section>
+
+              <section className="grid grid-cols-2 gap-2">
+                <article className="rounded-xl border border-slate-200 bg-white p-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Total order value</p><p className="mt-1 text-base font-bold text-slate-900">{formatMoney(selectedCustomerSummary?.totalOrderValue)}</p></article>
+                <article className="rounded-xl border border-slate-200 bg-white p-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Order count</p><p className="mt-1 text-base font-bold text-slate-900">{selectedCustomerSummary?.orderCount || 0}</p></article>
+                <article className="rounded-xl border border-slate-200 bg-white p-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Last login</p><p className="mt-1 text-sm font-semibold text-slate-900">{selectedCustomerSummary?.lastLoginAt ? formatDateTime(selectedCustomerSummary.lastLoginAt) : "Never"}</p></article>
+                <article className="rounded-xl border border-slate-200 bg-white p-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Customer type · State</p><p className="mt-1 text-sm font-semibold text-slate-900">{String(selectedCustomerSummary?.customerType || "ONLINE").replaceAll("_", " ")} · {selectedCustomerSummary?.state || "-"}</p></article>
               </section>
 
               <section className="grid gap-3 md:grid-cols-2">

@@ -128,7 +128,7 @@ public class AuthService {
         userRepository.save(user);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public AuthTokenResponse login(LoginRequest request) {
         User user = getActiveUserByEmail(normalizeEmail(request.email()), "Invalid email or password");
 
@@ -139,6 +139,9 @@ public class AuthService {
         if (!user.isVerified()) {
             throw new UnauthorizedException("Account is not verified. Verify OTP first.");
         }
+
+        user.setLastLoginAt(LocalDateTime.now());
+        userRepository.save(user);
 
         return buildAuthTokens(user, request.rememberMe());
     }

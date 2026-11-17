@@ -44,6 +44,9 @@ public class User {
     @Column(name = "phone_number", length = 20)
     private String phoneNumber;
 
+    @Column(name = "last_login_at")
+    private LocalDateTime lastLoginAt;
+
     @Column(name = "default_shipping_address_id")
     private Long defaultShippingAddressId;
 

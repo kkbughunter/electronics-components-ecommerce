@@ -2,6 +2,9 @@ package com.astraval.ecommercebackend.modules.customer;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.HashMap;
+import java.math.BigDecimal;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
@@ -17,10 +20,12 @@ import com.astraval.ecommercebackend.modules.address.AddressType;
 import com.astraval.ecommercebackend.modules.address.dto.AddressResponse;
 import com.astraval.ecommercebackend.modules.address.dto.AddressUpsertRequest;
 import com.astraval.ecommercebackend.modules.customer.dto.CustomerListResponse;
+import com.astraval.ecommercebackend.modules.customer.dto.CustomerOrderMetrics;
 import com.astraval.ecommercebackend.modules.customer.dto.CustomerResponse;
 import com.astraval.ecommercebackend.modules.customer.dto.UpdateCustomerRequest;
 import com.astraval.ecommercebackend.modules.user.User;
 import com.astraval.ecommercebackend.modules.user.UserRepository;
+import com.astraval.ecommercebackend.modules.order.OrderRepository;
 
 @Service
 public class CustomerService {
@@ -29,16 +34,19 @@ public class CustomerService {
     private final AddressService addressService;
     private final SecurityUtil securityUtil;
     private final UserRepository userRepository;
+    private final OrderRepository orderRepository;
 
     public CustomerService(
             CustomerRepository customerRepository,
             AddressService addressService,
             SecurityUtil securityUtil,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            OrderRepository orderRepository) {
         this.customerRepository = customerRepository;
         this.addressService = addressService;
         this.securityUtil = securityUtil;
         this.userRepository = userRepository;
+        this.orderRepository = orderRepository;
     }
 
     @Transactional
@@ -51,8 +59,13 @@ public class CustomerService {
 
     @Transactional(readOnly = true)
     public List<CustomerListResponse> listAllCustomers() {
+        Map<CustomerOrderKey, CustomerOrderMetrics> metricsByCustomer = new HashMap<>();
+        for (CustomerOrderMetrics metrics : orderRepository.aggregateCustomerOrderMetrics()) {
+            metricsByCustomer.put(new CustomerOrderKey(metrics.customerId(), metrics.userId()), metrics);
+        }
         return customerRepository.findAll().stream()
-                .map(this::toListResponse)
+                .map(customer -> toListResponse(customer, metricsByCustomer.get(new CustomerOrderKey(
+                        customer.getCustomerId(), customer.getUser() == null ? null : customer.getUser().getUserId()))))
                 .collect(Collectors.toList());
     }
 
@@ -235,7 +248,14 @@ public class CustomerService {
                 address.getUpdatedAt());
     }
 
-    private CustomerListResponse toListResponse(Customer customer) {
+    private CustomerListResponse toListResponse(Customer customer, CustomerOrderMetrics metrics) {
+        String state = trimToNull(customer.getStateCode());
+        if (state == null && customer.getShippingAddress() != null) {
+            state = trimToNull(customer.getShippingAddress().getState());
+        }
+        if (state == null && customer.getBillingAddress() != null) {
+            state = trimToNull(customer.getBillingAddress().getState());
+        }
         return new CustomerListResponse(
                 customer.getCustomerId(),
                 (customer.getUser() == null ? null : customer.getUser().getUserId()),
@@ -243,7 +263,15 @@ public class CustomerService {
                 customer.getLastName(),
                 (customer.getUser() == null ? customer.getContactEmail() : customer.getUser().getEmail()),
                 customer.getIsActive(),
-                customer.getCreatedAt());
+                customer.getCreatedAt(),
+                customer.getUser() == null ? null : customer.getUser().getLastLoginAt(),
+                state,
+                customer.getCustomerType(),
+                metrics == null ? 0L : metrics.orderCount(),
+                metrics == null ? BigDecimal.ZERO : metrics.totalOrderValue());
+    }
+
+    private record CustomerOrderKey(Long customerId, Long userId) {
     }
 }
 

@@ -3,8 +3,10 @@ package com.astraval.ecommercebackend.modules.order;
 import java.util.List;
 import java.util.Optional;
 
+import com.astraval.ecommercebackend.modules.customer.dto.CustomerOrderMetrics;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -23,4 +25,18 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     @Override
     @EntityGraph(attributePaths = { "user" })
     List<Order> findAll();
+
+    @Query("""
+            select new com.astraval.ecommercebackend.modules.customer.dto.CustomerOrderMetrics(
+                o.customerId, u.userId, count(o),
+                coalesce(sum(case when o.paymentStatus = com.astraval.ecommercebackend.modules.order.PaymentStatus.PAID
+                    and o.status not in (
+                        com.astraval.ecommercebackend.modules.order.OrderStatus.CANCELLED,
+                        com.astraval.ecommercebackend.modules.order.OrderStatus.REFUNDED,
+                        com.astraval.ecommercebackend.modules.order.OrderStatus.RETURNED)
+                    then o.totalAmount else 0 end), 0))
+            from Order o left join o.user u
+            group by o.customerId, u.userId
+            """)
+    List<CustomerOrderMetrics> aggregateCustomerOrderMetrics();
 }

@@ -1,6 +1,7 @@
 package com.astraval.ecommercebackend.modules.auth;
 
 import java.util.UUID;
+import java.time.LocalDateTime;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -65,6 +66,8 @@ public class GoogleLoginService {
             }
         }
         requireActiveVerified(user);
+        user.setLastLoginAt(LocalDateTime.now());
+        users.save(user);
         return auth.buildAuthTokens(user, rememberMe);
     }
 

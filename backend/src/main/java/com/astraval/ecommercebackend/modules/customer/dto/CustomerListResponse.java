@@ -1,6 +1,7 @@
 package com.astraval.ecommercebackend.modules.customer.dto;
 
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
 
 public record CustomerListResponse(
         Long customerId,
@@ -9,5 +10,10 @@ public record CustomerListResponse(
         String lastName,
         String email,
         Boolean isActive,
-        LocalDateTime createdAt) {
+        LocalDateTime createdAt,
+        LocalDateTime lastLoginAt,
+        String state,
+        String customerType,
+        Long orderCount,
+        BigDecimal totalOrderValue) {
 }
