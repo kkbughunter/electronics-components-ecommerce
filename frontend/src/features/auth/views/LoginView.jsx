@@ -323,7 +323,7 @@ const LoginView = () => {
                   <button
                     type="submit"
                     disabled={isLoading}
-                    className="h-11 w-full cursor-pointer rounded-lg bg-violet-600 text-sm font-semibold text-white transition hover:brightness-105"
+                    className="h-11  w-full cursor-pointer rounded-lg bg-violet-600 text-sm font-semibold text-white transition hover:brightness-105"
                   >
                     {isLoading ? "Verifying..." : "Verify OTP"}
                   </button>

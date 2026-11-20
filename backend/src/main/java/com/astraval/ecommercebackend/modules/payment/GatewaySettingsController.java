@@ -14,8 +14,8 @@ public class GatewaySettingsController {
     public GatewaySettingsController(GatewaySettingsService service) { this.service = service; }
 
     @GetMapping("/api/payments/gateways")
-    public ApiResponse<List<PaymentGateway>> available() {
-        return ApiResponseFactory.ok(service.available(), "Available payment gateways");
+    public ApiResponse<List<GatewaySettingsService.GatewayOption>> available() {
+        return ApiResponseFactory.ok(service.availableOptions(), "Available payment gateways");
     }
 
     @GetMapping("/api/admin/payment-gateways")

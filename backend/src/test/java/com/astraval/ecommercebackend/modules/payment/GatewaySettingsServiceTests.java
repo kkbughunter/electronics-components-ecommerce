@@ -3,6 +3,7 @@ package com.astraval.ecommercebackend.modules.payment;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import java.util.Optional;
+import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 import com.astraval.ecommercebackend.common.exception.BadRequestException;
 
@@ -30,5 +31,14 @@ class GatewaySettingsServiceTests {
         setting.setEnabled(false);
         assertThrows(BadRequestException.class, () -> service.requireAvailable(PaymentGateway.CASHFREE));
         assertEquals(1, service.available().size());
+    }
+
+    @Test void customerFeeUsesGatewayRateAndFinancialRounding() {
+        var service = new GatewaySettingsService(repository, razorpay, cashfree);
+
+        assertEquals(new BigDecimal("1.95"), service.feePercentage(PaymentGateway.CASHFREE));
+        assertEquals(new BigDecimal("2.00"), service.feePercentage(PaymentGateway.RAZORPAY));
+        assertEquals(new BigDecimal("19.50"), service.customerFee(PaymentGateway.CASHFREE, new BigDecimal("1000.00")));
+        assertEquals(new BigDecimal("2.47"), service.customerFee(PaymentGateway.RAZORPAY, new BigDecimal("123.45")));
     }
 }

@@ -17,6 +17,7 @@ import com.astraval.ecommercebackend.modules.cart.dto.CartCheckoutResponse;
 import com.astraval.ecommercebackend.modules.cart.dto.CartResponse;
 import com.astraval.ecommercebackend.modules.cart.dto.CheckoutCartRequest;
 import com.astraval.ecommercebackend.modules.cart.dto.UpdateCartItemRequest;
+import com.astraval.ecommercebackend.modules.checkout.CheckoutQuoteResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -76,6 +77,12 @@ public class CartController {
         CartCheckoutResponse response = cartService.checkout(request);
         return ResponseEntity.status(201)
                 .body(ApiResponseFactory.created(response, "Order placed from selected cart items and payment initiated"));
+    }
+
+    @PostMapping("/checkout/quote")
+    @Operation(summary = "Preview selected cart totals and payment gateway fee")
+    public ResponseEntity<ApiResponse<CheckoutQuoteResponse>> quote(@Valid @RequestBody CheckoutCartRequest request) {
+        return ResponseEntity.ok(ApiResponseFactory.ok(cartService.quote(request), "Checkout quote calculated"));
     }
 
 }

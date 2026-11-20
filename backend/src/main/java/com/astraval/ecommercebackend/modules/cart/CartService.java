@@ -23,6 +23,8 @@ import com.astraval.ecommercebackend.modules.cart.dto.CartItemResponse;
 import com.astraval.ecommercebackend.modules.cart.dto.CartResponse;
 import com.astraval.ecommercebackend.modules.cart.dto.CheckoutCartRequest;
 import com.astraval.ecommercebackend.modules.cart.dto.UpdateCartItemRequest;
+import com.astraval.ecommercebackend.modules.checkout.CheckoutQuoteResponse;
+import com.astraval.ecommercebackend.modules.order.dto.PlaceOrderItemRequest;
 import com.astraval.ecommercebackend.modules.payment.PaymentGateway;
 import com.astraval.ecommercebackend.modules.product.Product;
 import com.astraval.ecommercebackend.modules.product.ProductRepository;
@@ -181,6 +183,25 @@ public class CartService {
         }
         PaymentGateway gateway = request.gateway() == null ? PaymentGateway.RAZORPAY : request.gateway();
         return checkoutService.start(cart, selectedCartItems, gateway);
+    }
+
+    // Pricing acquires database locks so the quote matches the authoritative checkout calculation.
+    // PostgreSQL rejects those locks inside a read-only transaction.
+    @Transactional
+    public CheckoutQuoteResponse quote(CheckoutCartRequest request) {
+        Long actorUserId = getCurrentUserId();
+        Cart cart = cartRepository.findByUserUserId(actorUserId)
+                .orElseThrow(() -> new BadRequestException("Cart is empty"));
+        if (request == null || request.productIds() == null || request.productIds().isEmpty())
+            throw new BadRequestException("Please select at least one cart item for checkout");
+        Set<Long> selectedProductIds = new HashSet<>(request.productIds());
+        List<CartItem> selected = cart.getItems().stream().filter(item -> item.getProduct() != null
+                && selectedProductIds.contains(item.getProduct().getProductId())).toList();
+        if (selected.size() != selectedProductIds.size())
+            throw new BadRequestException("Some selected cart items are no longer available. Refresh your cart.");
+        PaymentGateway provider = request.gateway() == null ? PaymentGateway.RAZORPAY : request.gateway();
+        return checkoutService.quote(selected.stream().map(item -> new PlaceOrderItemRequest(
+                item.getProduct().getProductId(), item.getQuantity())).toList(), provider);
     }
 
     private Cart getOrCreateCart(Long userId) {

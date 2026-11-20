@@ -9,6 +9,7 @@ const cartApi = {
   removeItem: (productId) => apiClient.delete(`${ENDPOINTS.CART.ITEMS}/${productId}`),
   clearCart: () => apiClient.delete(ENDPOINTS.CART.ROOT),
   checkout: (data) => apiClient.post(ENDPOINTS.CART.CHECKOUT, data),
+  getCheckoutQuote: (data) => apiClient.post(`${ENDPOINTS.CART.CHECKOUT}/quote`, data),
   getPendingCheckouts: () => apiClient.get("/checkout/pending"),
   verifyCheckout: (id) => apiClient.post(`/checkout/${encodeURIComponent(id)}/verify`, {}),
   closeCheckout: (id) => apiClient.post(`/checkout/${encodeURIComponent(id)}/close`, {}),

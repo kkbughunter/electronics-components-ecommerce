@@ -22,6 +22,9 @@ public class CheckoutSession {
     @Column(name = "payment_session_id", columnDefinition = "TEXT") private String paymentSessionId;
     @Column(nullable = false, length = 30) private String status = "PENDING";
     @Column(nullable = false, precision = 12, scale = 2) private BigDecimal amount;
+    @Column(name = "base_amount", precision = 12, scale = 2) private BigDecimal baseAmount;
+    @Column(name = "payment_fee_percentage", precision = 5, scale = 2) private BigDecimal paymentFeePercentage;
+    @Column(name = "payment_fee_amount", precision = 12, scale = 2) private BigDecimal paymentFeeAmount;
     @Column(nullable = false, length = 3) private String currency;
     @Column(name = "gateway_fee", precision = 12, scale = 2) private BigDecimal gatewayFee = BigDecimal.ZERO;
     @Column(name = "gateway_fee_gst", precision = 12, scale = 2) private BigDecimal gatewayFeeGst = BigDecimal.ZERO;

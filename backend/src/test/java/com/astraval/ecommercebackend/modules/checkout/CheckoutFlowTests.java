@@ -65,6 +65,9 @@ class CheckoutFlowTests {
         when(gateway.create(any(), anyString())).thenAnswer(inv -> new CheckoutGatewayClient.Session("order_"+UUID.randomUUID().toString().replace("-",""), "session_test"));
         when(gateway.capturedPayment(any())).thenReturn(Optional.empty());
         when(gateway.keyId()).thenReturn("rzp_test"); when(gateway.cashfreeMode()).thenReturn("sandbox");
+        when(settings.feePercentage(PaymentGateway.RAZORPAY)).thenReturn(new BigDecimal("2.00"));
+        when(settings.feePercentage(PaymentGateway.CASHFREE)).thenReturn(new BigDecimal("1.95"));
+        when(settings.customerFee(any(), any())).thenCallRealMethod();
     }
     @AfterEach void clearAuth() { SecurityContextHolder.clearContext(); }
 
@@ -94,7 +97,7 @@ class CheckoutFlowTests {
         assertThat(orders.count()).isEqualTo(count+1); assertThat(stock()).isEqualTo(8);
         var order=orderService.getOrderDetails(completed.order().orderId());
         assertThat(order.paymentStatus()).isEqualTo(PaymentStatus.PAID);
-        assertThat(order.totalAmount()).isEqualByComparingTo(session.totalAmount());
+        assertThat(order.totalAmount()).isEqualByComparingTo(session.baseTotalAmount());
         assertThat(order.items().getFirst().unitPrice()).isEqualByComparingTo("100");
         assertThat(order.taxBreakdown().igst()).isEqualByComparingTo("36");
         var invoice=invoiceService.snapshot(order.orderId());
@@ -114,6 +117,26 @@ class CheckoutFlowTests {
         assertThat(stock()).isEqualTo(8); assertThat(carts.getMyCart().totalItems()).isEqualTo(1);
     }
 
+    @Test void quoteAndCheckoutChargeTheSelectedGatewayFee() {
+        var quote = checkouts.quote(carts.getMyCart().items().stream()
+                .filter(item -> item.productId().equals(product.getProductId()))
+                .map(item -> new com.astraval.ecommercebackend.modules.order.dto.PlaceOrderItemRequest(item.productId(), item.quantity()))
+                .toList(), PaymentGateway.RAZORPAY);
+
+        assertThat(quote.totalItems()).isEqualTo(2);
+        assertThat(quote.subtotalAmount()).isEqualByComparingTo("200.00");
+        assertThat(quote.taxAmount()).isEqualByComparingTo("36.00");
+        assertThat(quote.paymentFeePercentage()).isEqualByComparingTo("2.00");
+        assertThat(quote.paymentFeeAmount()).isEqualByComparingTo("5.72");
+        assertThat(quote.totalAmount()).isEqualByComparingTo("291.72");
+
+        var checkout = start(PaymentGateway.RAZORPAY);
+        assertThat(checkout.baseTotalAmount()).isEqualByComparingTo("286.00");
+        assertThat(checkout.paymentFeeAmount()).isEqualByComparingTo("5.72");
+        assertThat(checkout.totalAmount()).isEqualByComparingTo("291.72");
+        verify(gateway).create(argThat(session -> session.getAmount().compareTo(new BigDecimal("291.72")) == 0), anyString());
+    }
+
     @Test void paidStockConflictIsDurableAndCanBeFulfilledAfterRestockWithoutPayingAgain() {
         var session=start(PaymentGateway.RAZORPAY); long count=orders.count();
         product.setStockQuantity(1); products.saveAndFlush(product); paid();
@@ -123,6 +146,7 @@ class CheckoutFlowTests {
         assertThat(carts.getMyCart().totalItems()).isEqualTo(3);
         assertThat(sessions.findById(session.checkoutId()).orElseThrow().getPaidAt()).isNotNull();
         auth(user.getUserId(), "ADMIN"); assertThat(checkouts.reviews()).anyMatch(r -> r.checkoutId().equals(session.checkoutId()));
+        product = products.findById(product.getProductId()).orElseThrow();
         product.setStockQuantity(3); products.saveAndFlush(product);
         assertThat(checkouts.retry(session.checkoutId()).status()).isEqualTo("COMPLETED");
         verify(gateway,times(1)).capturedPayment(any());

@@ -84,7 +84,12 @@ public class CheckoutService {
                 line.productName(), line.quantity(), line.unitPrice(), line.lineTotal(), line.purchaseCostAtSale())).toList());
         var session = new CheckoutSession();
         session.setId(UUID.randomUUID().toString()); session.setUserId(userId); session.setCartId(cart.getCartId());
-        session.setGateway(provider); session.setAmount(quote.getTotalAmount()); session.setCurrency(quote.getCurrency());
+        BigDecimal feePercentage = settings.feePercentage(provider);
+        BigDecimal paymentFee = settings.customerFee(provider, quote.getTotalAmount());
+        session.setGateway(provider); session.setBaseAmount(quote.getTotalAmount());
+        session.setPaymentFeePercentage(feePercentage); session.setPaymentFeeAmount(paymentFee);
+        session.setAmount(quote.getTotalAmount().add(paymentFee).setScale(2, java.math.RoundingMode.HALF_UP));
+        session.setCurrency(quote.getCurrency());
         try { session.setSnapshot(json.writeValueAsString(quote)); }
         catch (Exception ex) { throw new IllegalStateException("Unable to save checkout quote", ex); }
         var payment = gateway.create(session, quote.getContactPhone());
@@ -92,6 +97,21 @@ public class CheckoutService {
         sessions.save(session);
         reserveStock(session, quote);
         return view(session);
+    }
+
+    // OrderService.prepareCheckout acquires pricing/configuration locks. Keep this transaction
+    // read-write even though the quote itself does not persist a checkout session.
+    @Transactional
+    public CheckoutQuoteResponse quote(List<PlaceOrderItemRequest> items, PaymentGateway provider) {
+        settings.requireAvailable(provider);
+        CheckoutSnapshot quote = orders.prepareCheckout(actor(), items);
+        BigDecimal percentage = settings.feePercentage(provider);
+        BigDecimal fee = settings.customerFee(provider, quote.getTotalAmount());
+        BigDecimal payable = quote.getTotalAmount().add(fee).setScale(2, java.math.RoundingMode.HALF_UP);
+        int totalItems = quote.getItems().stream().mapToInt(CheckoutSnapshot.Item::quantity).sum();
+        return new CheckoutQuoteResponse(provider, totalItems, quote.getSubtotalAmount(), quote.getShippingFee(),
+                quote.getTaxAmount(), quote.getDiscountAmount(), quote.getTotalAmount(), percentage, fee, payable,
+                quote.getCurrency());
     }
 
     private void reserveStock(CheckoutSession session, CheckoutSnapshot quote) {
@@ -273,8 +293,11 @@ public class CheckoutService {
                 : "PAID_REVIEW".equals(session.getStatus()) ? "Payment received. Your order needs fulfillment review. Please do not pay again; contact support with checkout " + session.getId() + "."
                 : "CLOSED".equals(session.getStatus()) ? "Checkout closed. Your cart has been kept. Any payment still processing will be reconciled."
                 : "Payment is not complete. Your cart has been kept.";
+        BigDecimal baseAmount = session.getBaseAmount() != null ? session.getBaseAmount() : session.getAmount();
+        BigDecimal feePercentage = session.getPaymentFeePercentage() != null ? session.getPaymentFeePercentage() : BigDecimal.ZERO;
+        BigDecimal feeAmount = session.getPaymentFeeAmount() != null ? session.getPaymentFeeAmount() : BigDecimal.ZERO;
         return new CartCheckoutResponse(session.getId(), session.getStatus(), order, payment, session.getAmount(),
-                session.getCurrency(), message, session.getId(), reservationExpiry);
+                baseAmount, feePercentage, feeAmount, session.getCurrency(), message, session.getId(), reservationExpiry);
     }
     private CheckoutSnapshot snapshot(CheckoutSession session) {
         try { return json.readValue(session.getSnapshot(), CheckoutSnapshot.class); }

@@ -213,6 +213,27 @@ await context.route("**/*", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 400));
     cart = { ...cart, totalItems: cart.totalItems + 1 };
     data = cart;
+  } else if (path.endsWith("/payments/gateways")) {
+    data = [
+      { gateway: "RAZORPAY", feePercentage: 2 },
+      { gateway: "CASHFREE", feePercentage: 1.95 },
+    ];
+  } else if (path.endsWith("/cart/checkout/quote")) {
+    const payload = request.postDataJSON();
+    const percentage = payload.gateway === "CASHFREE" ? 1.95 : 2;
+    const paymentFeeAmount = Number((cart.totalAmount * percentage / 100).toFixed(2));
+    data = {
+      gateway: payload.gateway,
+      totalItems: cart.totalItems,
+      subtotalAmount: cart.subtotalAmount,
+      shippingFee: cart.shippingFee,
+      taxAmount: cart.taxAmount,
+      baseTotalAmount: cart.totalAmount,
+      paymentFeePercentage: percentage,
+      paymentFeeAmount,
+      totalAmount: Number((cart.totalAmount + paymentFeeAmount).toFixed(2)),
+      currency: "INR",
+    };
   } else if (path.startsWith("/cart")) data = cart;
   else if (path.endsWith("/orders/1/tracking"))
     data = [
@@ -415,7 +436,10 @@ try {
   );
   await searchbox.fill("slow");
   await searchbox.press("Enter");
-  await slowStarted;
+  await Promise.race([
+    slowStarted,
+    new Promise((_, reject) => setTimeout(() => reject(new Error("Slow search request did not start")), 5000)),
+  ]);
   await searchbox.fill("Arduino");
   await searchbox.press("Enter");
   await page.waitForFunction(() =>
@@ -513,6 +537,12 @@ try {
   }
   await page.goto(baseURL + "/client/cart");
   await page.getByRole("checkbox").first().waitFor();
+  await page.getByText("Razorpay (2%)", { exact: true }).waitFor();
+  assert.equal(await page.getByText("₹17.47", { exact: true }).count(), 1);
+  await page.getByLabel("Cashfree").check();
+  await page.getByText("Cashfree (1.95%)", { exact: true }).waitFor();
+  assert.equal(await page.getByText("₹17.04", { exact: true }).count(), 1);
+  assert.equal(await page.getByText("₹890.68", { exact: true }).count(), 1);
   await page.getByRole("button", { name: "Unselect All" }).click();
   assert.equal(
     await page.getByRole("button", { name: /Checkout Selected/ }).isDisabled(),

@@ -1,5 +1,7 @@
 package com.astraval.ecommercebackend.modules.payment;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Arrays;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -16,7 +18,9 @@ public class GatewaySettingsService {
         this.repository = repository; this.razorpay = razorpay; this.cashfree = cashfree;
     }
 
-    public record GatewayStatus(PaymentGateway gateway, boolean enabled, boolean configured, boolean available) {}
+    public record GatewayStatus(PaymentGateway gateway, boolean enabled, boolean configured, boolean available,
+            BigDecimal feePercentage) {}
+    public record GatewayOption(PaymentGateway gateway, BigDecimal feePercentage) {}
 
     public List<GatewayStatus> list() {
         return Arrays.stream(PaymentGateway.values()).map(this::status).toList();
@@ -24,6 +28,24 @@ public class GatewaySettingsService {
 
     public List<PaymentGateway> available() {
         return list().stream().filter(GatewayStatus::available).map(GatewayStatus::gateway).toList();
+    }
+
+    public List<GatewayOption> availableOptions() {
+        return list().stream().filter(GatewayStatus::available)
+                .map(status -> new GatewayOption(status.gateway(), status.feePercentage())).toList();
+    }
+
+    public BigDecimal feePercentage(PaymentGateway gateway) {
+        if (gateway == null) throw new BadRequestException("Payment gateway is required");
+        return switch (gateway) {
+            case CASHFREE -> new BigDecimal("1.95");
+            case RAZORPAY -> new BigDecimal("2.00");
+        };
+    }
+
+    public BigDecimal customerFee(PaymentGateway gateway, BigDecimal baseAmount) {
+        if (baseAmount == null || baseAmount.signum() < 0) throw new BadRequestException("Payment amount is invalid");
+        return baseAmount.multiply(feePercentage(gateway)).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
     }
 
     public void requireAvailable(PaymentGateway gateway) {
@@ -41,13 +63,13 @@ public class GatewaySettingsService {
         setting.setGateway(gateway);
         setting.setEnabled(enabled);
         repository.save(setting);
-        return new GatewayStatus(gateway, enabled, configured(gateway), enabled && configured(gateway));
+        return new GatewayStatus(gateway, enabled, configured(gateway), enabled && configured(gateway), feePercentage(gateway));
     }
 
     private GatewayStatus status(PaymentGateway gateway) {
         boolean enabled = repository.findById(gateway).map(GatewaySetting::isEnabled).orElse(gateway == PaymentGateway.RAZORPAY);
         boolean configured = configured(gateway);
-        return new GatewayStatus(gateway, enabled, configured, enabled && configured);
+        return new GatewayStatus(gateway, enabled, configured, enabled && configured, feePercentage(gateway));
     }
 
     private boolean configured(PaymentGateway gateway) {

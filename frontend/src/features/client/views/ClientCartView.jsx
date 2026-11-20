@@ -7,6 +7,7 @@ import usePaymentGateways from "../hooks/usePaymentGateways";
 import PaymentGatewaySelector from "../components/PaymentGatewaySelector";
 import ProductImage from "../components/ProductImage";
 import StoreIcon from "../components/StoreIcon";
+import useCheckoutQuote from "../hooks/useCheckoutQuote";
 
 const formatMoney = (value) =>
   new Intl.NumberFormat("en-IN", {
@@ -56,6 +57,27 @@ const ClientCartView = () => {
   const isAllSelected =
     allProductIds.length > 0 &&
     selectedProductIds.length === allProductIds.length;
+  const checkoutQuote = useCheckoutQuote(
+    selectedProductIds,
+    paymentOptions.selectedGateway,
+  );
+  const summary = checkoutQuote.quote || {
+    totalItems: 0,
+    subtotalAmount: 0,
+    shippingFee: 0,
+    taxAmount: 0,
+    paymentFeeAmount: 0,
+    totalAmount: 0,
+  };
+  const feePercentage = Number(
+    checkoutQuote.quote?.paymentFeePercentage ??
+      paymentOptions.selectedFeePercentage ??
+      0,
+  );
+  const feeLabel = paymentOptions.selectedGateway === "CASHFREE" ? "Cashfree" : "Razorpay";
+  const formattedFeePercentage = Number.isInteger(feePercentage)
+    ? String(feePercentage)
+    : feePercentage.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
 
   const changeQuantity = async (productId, quantity) => {
     await updateQuantity(productId, quantity);
@@ -280,35 +302,37 @@ const ClientCartView = () => {
               <div className="space-y-2 text-sm text-slate-700">
                 <p className="store-summary-row">
                   <span>Items</span>
-                  <span>{cart?.totalItems || 0}</span>
+                  <span>{summary.totalItems}</span>
                 </p>
                 <p className="store-summary-row">
                   <span>Subtotal</span>
-                  <span>{formatMoney(cart?.subtotalAmount)}</span>
+                  <span>{formatMoney(summary.subtotalAmount)}</span>
                 </p>
                 <p className="store-summary-row">
                   <span>Shipping</span>
-                  <span>{formatMoney(cart?.shippingFee)}</span>
+                  <span>{formatMoney(summary.shippingFee)}</span>
+                </p>
+                <p className="store-summary-row">
+                  <span>{feeLabel} ({formattedFeePercentage}%)</span>
+                  <span>{formatMoney(summary.paymentFeeAmount)}</span>
                 </p>
                 <p className="store-summary-row">
                   <span>Tax</span>
-                  <span>{formatMoney(cart?.taxAmount)}</span>
+                  <span>{formatMoney(summary.taxAmount)}</span>
                 </p>
                 <p className="store-summary-row border-t border-slate-200 pt-2 text-base font-semibold text-slate-900">
                   <span>Cart total</span>
-                  <span>{formatMoney(cart?.totalAmount)}</span>
+                  <span>{formatMoney(summary.totalAmount)}</span>
                 </p>
               </div>
-              <p className="mt-3 text-xs text-slate-500">
-                Summary shows the full cart. The final amount for selected items
-                is confirmed at checkout.
-              </p>
+              {checkoutQuote.isLoading && <p className="mt-3 text-xs text-slate-500">Confirming checkout amount...</p>}
+              {checkoutQuote.error && <p role="alert" className="mt-3 text-xs text-red-600">{checkoutQuote.error}</p>}
               <PaymentGatewaySelector {...paymentOptions} disabled={isMutatingCart} />
               <div className="mt-4 grid gap-2">
                 <button
                   type="button"
                   onClick={() => checkout(selectedProductIds, paymentOptions.selectedGateway)}
-                  disabled={isMutatingCart || !selectedProductIds.length || !paymentOptions.selectedGateway}
+                  disabled={isMutatingCart || !selectedProductIds.length || !paymentOptions.selectedGateway || checkoutQuote.isLoading || !checkoutQuote.quote}
                   className="h-10 rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white disabled:opacity-50"
                 >
                   Checkout Selected ({selectedProductIds.length})

@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -89,6 +90,16 @@ public class ProductService {
                 normalizedQuery,
                 PageRequest.of(page, size, PRODUCT_SORT));
         return toProductPageResponse(productPage);
+    }
+
+    @Transactional(readOnly = true)
+    public ProductPageResponse getRandomActiveProducts(int page, int size) {
+        validatePageRequest(page, size);
+        List<Product> active = new ArrayList<>(productRepository.findByIsActiveTrue());
+        java.util.Collections.shuffle(active);
+        int start = Math.min(page * size, active.size());
+        int end = Math.min(start + size, active.size());
+        return toProductPageResponse(new PageImpl<>(active.subList(start, end), PageRequest.of(page, size), active.size()));
     }
 
     @Transactional
@@ -180,6 +191,9 @@ public class ProductService {
     public ProductDetailResponse getProductDetails(Long productId) {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+        if (!Boolean.TRUE.equals(product.getIsActive()) && !securityUtil.hasRole("SUPER_ADMIN")) {
+            throw new ResourceNotFoundException("We are working hard to provide this product at the best possible price. Please check back soon.");
+        }
         return toProductDetailResponse(product);
     }
 

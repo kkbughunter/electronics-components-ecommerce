@@ -13,6 +13,7 @@ import ProductCard from "../../client/components/ProductCard";
 import ProductImage from "../../client/components/ProductImage";
 import ClientTopNav from "../../client/components/ClientTopNav";
 import StoreFooter from "../../client/components/StoreFooter";
+import StoreIcon from "../../client/components/StoreIcon";
 import useCart from "../../client/hooks/useCart";
 import { getProductListingDestination } from "../productListingNavigation";
 
@@ -76,6 +77,7 @@ const ProductDetailView = () => {
   const [isUpdating, setIsUpdating] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState("");
+  const [isUnavailable, setIsUnavailable] = useState(false);
   const [success, setSuccess] = useState("");
   const [selectedFiles, setSelectedFiles] = useState([]);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
@@ -203,10 +205,12 @@ const ProductDetailView = () => {
   const loadProduct = useCallback(
     async ({ withLoader = false } = {}) => {
       if (withLoader) setIsLoading(true);
+      setIsUnavailable(false);
       try {
         const response = await productApi.getProductDetails(productId);
         syncProductState(response?.data?.data || null);
       } catch (err) {
+        if (err?.response?.status === 404) setIsUnavailable(true);
         setError(getApiErrorMessage(err, "Unable to load product details."));
       } finally {
         if (withLoader) setIsLoading(false);
@@ -954,6 +958,17 @@ const ProductDetailView = () => {
                 <div className="h-12 w-full rounded-2xl bg-slate-200" />
               </div>
             </div>
+          </div>
+        ) : isUnavailable && !product ? (
+          <div className="store-empty rounded-2xl border border-blue-100 bg-blue-50 p-8 text-center">
+            <StoreIcon name="chip" />
+            <h1 className="text-xl font-semibold text-slate-900">We’re working on it</h1>
+            <p className="mx-auto max-w-xl text-slate-600">
+              We are working hard to provide this product at the best possible price. Please check back soon.
+            </p>
+            <button type="button" onClick={() => navigate(isCustomer ? "/client" : "/")} className="store-button">
+              Explore available products <StoreIcon name="arrow" />
+            </button>
           </div>
         ) : error && !product ? (
           <div className="rounded-2xl bg-red-50 p-6 text-center">

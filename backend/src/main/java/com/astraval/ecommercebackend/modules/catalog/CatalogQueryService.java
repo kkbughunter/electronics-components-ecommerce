@@ -18,11 +18,14 @@ public class CatalogQueryService {
         this.products = products; this.categories = categories; this.cache = cache;
     }
     public ProductPageResponse activeProducts(int page, int size, String query) {
+        if (page == 0 && (query == null || query.isBlank())) {
+            return products.getRandomActiveProducts(page, size);
+        }
         return cache.read("active:" + page + ":" + size + ":" + normalized(query), new TypeReference<>() {},
                 () -> products.getAllActiveProducts(page, size, query));
     }
     public ProductDetailResponse details(Long id) {
-        return cache.read("detail:" + id, new TypeReference<>() {}, () -> products.getProductDetails(id));
+        return products.getProductDetails(id);
     }
     public ProductPageResponse activeCategoryProducts(Integer id, int page, int size, String query) {
         return cache.read("category:" + id + ":" + page + ":" + size + ":" + normalized(query), new TypeReference<>() {},

@@ -10,7 +10,7 @@ const css = readFileSync(
 test("collection artwork uses a smaller circular frame and circular image", () => {
   assert.match(
     css,
-    /\.store-collection-art\s*\{[^}]*max-width:\s*144px;[^}]*border-radius:\s*50%;/s,
+    /\.store-collection-art\s*\{[^}]*max-width:\s*88px;[^}]*border-radius:\s*50%;/s,
   );
   assert.match(
     css,
