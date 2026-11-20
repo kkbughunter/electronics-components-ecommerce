@@ -302,13 +302,6 @@ const AdminHomeView = () => {
               <p>Pending: {paymentMix.pending}%</p>
               <p>Failed/Other: {paymentMix.failed}%</p>
             </div>
-            <button
-              type="button"
-              onClick={() => navigate("/superadmin/payments")}
-              className="mt-4 h-9 w-full rounded-lg border border-[#d8dde6] text-xs font-semibold text-[#334155]"
-            >
-              Open Payments
-            </button>
           </article>
         </section>
 

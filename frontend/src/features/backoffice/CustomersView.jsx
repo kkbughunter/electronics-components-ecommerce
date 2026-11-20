@@ -17,7 +17,7 @@ export default function CustomersView() {
     const result = await action.run(() => save(`/backoffice/customers${form.id ? `/${form.id}` : ""}`, form, form.id ? "put" : "post"));
     if (result) { setForm(null); customers.reload(); }
   }
-  return <AdminConsoleLayout title="Business customers" subtitle="Manage resellers, schools, colleges and local customers." activeNav="businessCustomers" searchValue={search} onSearchChange={setSearch} topActions={<Button primary onClick={() => setForm({ ...empty })}>Create customer</Button>}>
+  return <AdminConsoleLayout title="Customers" subtitle="Manage online and business customer records." activeNav="customers" searchValue={search} onSearchChange={setSearch} topActions={<Button primary onClick={() => setForm({ ...empty })}>Create customer</Button>}>
     <Feedback {...action} error={action.error || customers.error} />
     <AdminRightPanel isOpen={!!form} title={form?.id ? "Edit customer" : "New customer"} subtitle="Manage local, reseller, school, and college customer records." busy={action.busy} onClose={() => setForm(null)}>
       <Feedback {...action} />

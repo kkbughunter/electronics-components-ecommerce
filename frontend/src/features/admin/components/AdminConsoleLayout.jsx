@@ -5,28 +5,19 @@ import AppFooter from "../../../layouts/AppFooter";
 
 const NAV_GROUPS = [
   {
+    key: "dashboard",
+    items: [{ key: "dashboard", label: "Dashboard", path: "/superadmin", icon: "M3 13h8V3H3v10zm10 8h8V3h-8v18zm-10 0h8v-6H3v6z" }],
+  },
+  {
     key: "backoffice", label: "Backoffice",
     items: [
       ["manualSale", "Create sale", "sales/new"],
-      ["businessCustomers", "Business customers", "business-customers"],
       ["vendors", "Vendors", "vendors"],
       ["vendorItems", "Vendor items", "vendor-items"],
       ["purchases", "Purchase orders", "purchases"],
       ["company", "Company details", "company"],
       ["priceChanges", "Price changes", "price-changes"],
     ].map(([key, label, path]) => ({ key, label, path: `/superadmin/${path}`, icon: "M4 4h16v3H4V4zm0 6h16v10H4V10zm3 3v2h10v-2H7z" })),
-  },
-  {
-    key: "overview",
-    label: "Overview",
-    items: [
-      {
-        key: "dashboard",
-        label: "Dashboard",
-        path: "/superadmin",
-        icon: "M3 13h8V3H3v10zm10 8h8V3h-8v18zm-10 0h8v-6H3v6z",
-      },
-    ],
   },
   {
     key: "catalog",
@@ -69,32 +60,14 @@ const NAV_GROUPS = [
     label: "Operations",
     items: [
       {
-        key: "paymentGateways",
-        label: "Payment Gateways",
-        path: "/superadmin/payment-gateways",
-        icon: "M3 6h18v12H3V6zm2 3v6h14V9H5zm2 1h5v1H7v-1z",
-      },
-      {
         key: "orders",
         label: "Orders",
         path: "/superadmin/orders",
         icon: "M4 4h16v3H4V4zm0 6h16v10H4V10zm3 3v2h10v-2H7z",
       },
       {
-        key: "payments",
-        label: "Payments",
-        path: "/superadmin/payments",
-        icon: "M3 6h18v12H3V6zm2 3v6h14V9H5zm2 1h5v1H7v-1z",
-      },
-      {
-        key: "invoices",
-        label: "Invoices",
-        path: "/superadmin/invoices",
-        icon: "M6 2h12v20l-3-2-3 2-3-2-3 2V2zm2 4v2h8V6H8zm0 4v2h8v-2H8z",
-      },
-      {
         key: "reports",
-        label: "Reports",
+        label: "Report",
         path: "/superadmin/reports",
         icon: "M5 3h14v18H5V3zm3 12h2v3H8v-3zm3-5h2v8h-2v-8zm3-4h2v12h-2V6z",
       },
@@ -109,8 +82,8 @@ const NAV_GROUPS = [
 ];
 const FLAT_NAV_ITEMS = NAV_GROUPS.flatMap((group) => group.items);
 const DEFAULT_EXPANDED_GROUPS = {
-  overview: true,
-  backoffice: true,
+  dashboard: true,
+  backoffice: false,
   catalog: true,
   marketing: true,
   operations: true,
@@ -121,7 +94,7 @@ const filterNavGroupsByRole = (roles) => {
   if (!roles?.includes("ADMIN")) return [];
   return NAV_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter((item) => ["orders", "manualSale", "businessCustomers"].includes(item.key)).map((item) => ({ ...item, path: item.path.replace("/superadmin", "/admin") })),
+    items: group.items.filter((item) => ["orders", "manualSale"].includes(item.key)).map((item) => ({ ...item, path: item.path.replace("/superadmin", "/admin") })),
   })).filter((group) => group.items.length);
 };
 
@@ -272,7 +245,7 @@ const AdminConsoleLayout = ({
                     const isExpanded = Boolean(expandedGroups[group.key]);
                     return (
                       <section key={group.key} className="space-y-1.5">
-                        <button
+                        {group.label ? <button
                           type="button"
                           aria-expanded={isExpanded}
                           onClick={() => toggleGroup(group.key)}
@@ -282,7 +255,7 @@ const AdminConsoleLayout = ({
                           <span className="text-[11px] text-[#94a3b8]">
                             {isExpanded ? "-" : "+"}
                           </span>
-                        </button>
+                        </button> : null}
                         {isExpanded ? (
                           <div className="space-y-1.5">
                             {group.items.map((item) => (
@@ -296,7 +269,7 @@ const AdminConsoleLayout = ({
                                 }
                                 aria-label={item.label}
                                 onClick={() => handleNavigate(item.path)}
-                                title={`${group.label}: ${item.label}`}
+                                title={group.label ? `${group.label}: ${item.label}` : item.label}
                                 className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition ${
                                   activeItem.key === item.key
                                     ? "bg-white text-[#111827] shadow-[0_8px_22px_rgba(15,23,42,0.09)]"

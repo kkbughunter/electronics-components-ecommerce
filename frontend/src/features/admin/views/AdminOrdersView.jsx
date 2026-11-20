@@ -202,15 +202,6 @@ const AdminOrdersView = () => {
       searchPlaceholder="Search order id, customer, email..."
       topActions={
         <div className="flex flex-wrap justify-end gap-2">
-          {isSuperAdmin && (<button
-            type="button"
-            onClick={() => navigate("/superadmin/invoices")}
-            title="Open Invoices"
-            aria-label="Open Invoices"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#d8dde6] bg-white text-[#334155]"
-          >
-            <TopBarIcon path="M6 2h12v20l-3-2-3 2-3-2-3 2V2zm2 4v2h8V6H8zm0 4v2h8v-2H8z" />
-          </button>)}
           <button
             type="button"
             onClick={() => loadAdminOrders(ordersPage.page, ordersPage.size)}
