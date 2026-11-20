@@ -1,8 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { clearAuthSession, getAuthMeta } from "../../../core/auth/session";
 import AppFooter from "../../../layouts/AppFooter";
 
+const SETUP_ITEMS = [
+  { key: "purchaseCostPolicy", label: "Purchase-cost policy", path: "/superadmin/company#purchase-cost-policy" },
+  { key: "businessIdentity", label: "Business identity", path: "/superadmin/company#business-identity" },
+  { key: "taxInvoicing", label: "Tax & invoicing", path: "/superadmin/company#tax-invoicing" },
+];
 const NAV_GROUPS = [
   {
     key: "dashboard",
@@ -11,13 +16,12 @@ const NAV_GROUPS = [
   {
     key: "backoffice", label: "Backoffice",
     items: [
-      ["manualSale", "Create sale", "sales/new"],
+      ["customers", "Customers", "customers"],
       ["vendors", "Vendors", "vendors"],
       ["vendorItems", "Vendor items", "vendor-items"],
-      ["purchases", "Purchase orders", "purchases"],
-      ["company", "Company details", "company"],
       ["priceChanges", "Price changes", "price-changes"],
-    ].map(([key, label, path]) => ({ key, label, path: `/superadmin/${path}`, icon: "M4 4h16v3H4V4zm0 6h16v10H4V10zm3 3v2h10v-2H7z" })),
+      ["setup", "Setup", "company"],
+    ].map(([key, label, path]) => ({ key, label, path: `/superadmin/${path}`, icon: "M4 4h16v3H4V4zm0 6h16v10H4V10zm3 3v2h10v-2H7z", ...(key === "setup" ? { children: SETUP_ITEMS } : {}) })),
   },
   {
     key: "catalog",
@@ -25,33 +29,15 @@ const NAV_GROUPS = [
     items: [
       {
         key: "products",
-        label: "Products",
+        label: "Product",
         path: "/superadmin/products",
         icon: "M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z",
       },
       {
         key: "categories",
-        label: "Categories",
+        label: "Category",
         path: "/superadmin/categories",
         icon: "M4 4h7v7H4V4zm9 0h7v7h-7V4zM4 13h7v7H4v-7zm9 0h7v7h-7v-7z",
-      },
-    ],
-  },
-  {
-    key: "marketing",
-    label: "Marketing",
-    items: [
-      {
-        key: "sliders",
-        label: "Sliders",
-        path: "/superadmin/sliders",
-        icon: "M3 5h18v4H3V5zm0 5h18v4H3v-4zm0 5h18v4H3v-4z",
-      },
-      {
-        key: "mainBanners",
-        label: "Main Banners",
-        path: "/superadmin/main-banners",
-        icon: "M3 5h18v14H3V5zm2 2v10h14V7H5zm2 2h5v2H7V9zm0 3h8v2H7v-2z",
       },
     ],
   },
@@ -71,22 +57,16 @@ const NAV_GROUPS = [
         path: "/superadmin/reports",
         icon: "M5 3h14v18H5V3zm3 12h2v3H8v-3zm3-5h2v8h-2v-8zm3-4h2v12h-2V6z",
       },
-      {
-        key: "customers",
-        label: "Customers",
-        path: "/superadmin/customers",
-        icon: "M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zM8 11c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.96 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z",
-      },
     ],
   },
 ];
-const FLAT_NAV_ITEMS = NAV_GROUPS.flatMap((group) => group.items);
+const FLAT_NAV_ITEMS = NAV_GROUPS.flatMap((group) => group.items.flatMap((item) => item.key === "setup" ? [item, ...SETUP_ITEMS] : [item]));
 const DEFAULT_EXPANDED_GROUPS = {
   dashboard: true,
   backoffice: false,
   catalog: true,
-  marketing: true,
   operations: true,
+  setup: false,
 };
 
 const filterNavGroupsByRole = (roles) => {
@@ -259,8 +239,8 @@ const AdminConsoleLayout = ({
                         {isExpanded ? (
                           <div className="space-y-1.5">
                             {group.items.map((item) => (
+                              <Fragment key={item.key}>
                               <button
-                                key={item.key}
                                 type="button"
                                 aria-current={
                                   activeItem.key === item.key
@@ -268,7 +248,8 @@ const AdminConsoleLayout = ({
                                     : undefined
                                 }
                                 aria-label={item.label}
-                                onClick={() => handleNavigate(item.path)}
+                                onClick={() => item.children ? toggleGroup(item.key) : handleNavigate(item.path)}
+                                aria-expanded={item.children ? Boolean(expandedGroups[item.key]) : undefined}
                                 title={group.label ? `${group.label}: ${item.label}` : item.label}
                                 className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition ${
                                   activeItem.key === item.key
@@ -280,10 +261,10 @@ const AdminConsoleLayout = ({
                                   <Icon path={item.icon} />
                                   {item.label}
                                 </span>
-                                <span className="text-xs text-[#9ca3af]">
-                                  +
-                                </span>
+                                <span className="text-xs text-[#9ca3af]">{item.children ? (expandedGroups[item.key] ? "−" : "+") : null}</span>
                               </button>
+                              {item.children && expandedGroups[item.key] ? <div className="ml-7 space-y-1 border-l border-slate-200 pl-2">{item.children.map(child => <button key={child.key} type="button" onClick={() => handleNavigate(child.path)} className="block w-full rounded-lg px-2 py-1.5 text-left text-xs text-slate-600 hover:bg-white hover:text-slate-900">{child.label}</button>)}</div> : null}
+                              </Fragment>
                             ))}
                           </div>
                         ) : null}

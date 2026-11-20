@@ -12,8 +12,6 @@ const cartApi = {
   getPendingCheckouts: () => apiClient.get("/checkout/pending"),
   verifyCheckout: (id) => apiClient.post(`/checkout/${encodeURIComponent(id)}/verify`, {}),
   closeCheckout: (id) => apiClient.post(`/checkout/${encodeURIComponent(id)}/close`, {}),
-  getCheckoutReviews: () => apiClient.get("/backoffice/checkout-reviews"),
-  retryCheckoutReview: (id) => apiClient.post(`/backoffice/checkout-reviews/${encodeURIComponent(id)}/retry`, {}),
 };
 
 export default cartApi;

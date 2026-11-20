@@ -107,6 +107,8 @@ const ProductTable = ({
               <th className="py-2 pr-3">Name</th>
               <th className="py-2 pr-3">Category</th>
               <th className="py-2 pr-3">Price</th>
+              <th className="py-2 pr-3">GST</th>
+              <th className="py-2 pr-3">HSN</th>
               <th className="py-2 pr-3">Stock</th>
               <th className="py-2 pr-3">Tag</th>
               <th className="py-2 pr-3">Status</th>
@@ -117,7 +119,7 @@ const ProductTable = ({
           <tbody>
             {isLoading ? (
               <tr>
-                <td colSpan={readOnly ? 7 : 9} className="py-6 text-center text-sm text-slate-500">
+                <td colSpan={readOnly ? 9 : 11} className="py-6 text-center text-sm text-slate-500">
                   Loading products...
                 </td>
               </tr>
@@ -169,6 +171,8 @@ const ProductTable = ({
                       </p>
                     )}
                   </td>
+                  <td className="py-3 pr-3">{product.gstPercentage ?? 0}%</td>
+                  <td className="py-3 pr-3">{product.hsnCode || "-"}</td>
                   <td className="py-3 pr-3">
                     <span className={`rounded-full px-2 py-1 text-xs font-semibold ${getStockBadgeClass(product.stockQuantity)}`}>
                       {product.stockQuantity}

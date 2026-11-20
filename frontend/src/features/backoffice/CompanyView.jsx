@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import AdminConsoleLayout from "../admin/components/AdminConsoleLayout";
 import AdminRightPanel from "../admin/components/AdminRightPanel";
 import { save } from "./api";
 import { Button, Check, Feedback, Field, Panel, StateField, Table } from "./ui";
 import { useAction, useData } from "./hooks";
+import productApi from "../../core/api/productApi";
 
 function Settings({ initial, refresh }) {
   const [form, setForm] = useState(initial);
@@ -35,17 +37,23 @@ function Metadata({ product, onEdit }) {
 function ProductBillingEditor({ product, close, refresh }) {
   const [hsnCode, setHsn] = useState(product?.hsnCode || "");
   const [baseUnit, setUnit] = useState(product?.baseUnit || "PCS");
+  const [gstPercentage, setGstPercentage] = useState(String(product?.gstPercentage ?? 0));
   const action = useAction();
-  return <AdminRightPanel isOpen={!!product} title="Edit product billing details" subtitle={product?.name || ""} busy={action.busy} onClose={close}>{product && <form onSubmit={async e => { e.preventDefault(); if (await action.run(() => save(`/admin/products/${product.productId}/billing`, { hsnCode, baseUnit }, "put"))) { refresh(); close(); } }}><fieldset disabled={action.busy} className="space-y-4"><Field label="HSN code" value={hsnCode} maxLength={8} onChange={setHsn} /><Field label="Sale unit" value={baseUnit} maxLength={20} onChange={setUnit} /><Feedback {...action} /><div className="flex gap-2"><Button primary type="submit" disabled={!baseUnit}>Save billing details</Button><Button onClick={close}>Cancel</Button></div></fieldset></form>}</AdminRightPanel>;
+  return <AdminRightPanel isOpen={!!product} title="Edit product billing details" subtitle={product?.name || ""} busy={action.busy} onClose={close}>{product && <form onSubmit={async e => { e.preventDefault(); const result = await action.run(async () => { await productApi.updateProduct(product.productId, { name: product.name, description: product.description || null, price: Number(product.price), maxPrice: Number(product.maxPrice ?? product.price), gstPercentage: Number(gstPercentage), stockQuantity: Number(product.stockQuantity), expectedStockQuantity: Number(product.stockQuantity), widthCm: Number(product.widthCm ?? 0), heightCm: Number(product.heightCm ?? 0), weightKg: Number(product.weightKg ?? 0), mainImageUploadId: product.mainImageUploadId || null, productTag: product.productTag || null, categoryId: product.categoryId ? Number(product.categoryId) : null }); await save(`/admin/products/${product.productId}/billing`, { hsnCode, baseUnit }, "put"); return true; }); if (result) { refresh(); close(); } }}><fieldset disabled={action.busy} className="space-y-4"><Field label="HSN code" value={hsnCode} maxLength={8} onChange={setHsn} /><Field label="GST %" type="number" min="0" max="100" step="0.01" value={gstPercentage} onChange={setGstPercentage} /><Field label="Sale unit" value={baseUnit} maxLength={20} onChange={setUnit} /><Feedback {...action} /><div className="flex gap-2"><Button primary type="submit" disabled={!baseUnit}>Save billing details</Button><Button onClick={close}>Cancel</Button></div></fieldset></form>}</AdminRightPanel>;
 }
 export default function CompanyView() {
+  const location = useLocation();
   const company = useData("/admin/company-detail");
   const products = useData("/backoffice/products");
   const [editingProduct, setEditingProduct] = useState(null);
   const [search, setSearch] = useState("");
-  return <AdminConsoleLayout title="Company details" activeNav="company" subtitle="Seller details, billing and purchase-cost policy." searchValue={search} onSearchChange={setSearch} searchPlaceholder="Search product billing details">
+  useEffect(() => {
+    if (!company.data || !location.hash) return;
+    document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [company.data, location.hash]);
+  return <AdminConsoleLayout title="Setup" activeNav="setup" subtitle="Business identity, taxes and purchase-cost policy." searchValue={search} onSearchChange={setSearch} searchPlaceholder="Search product billing details">
     <Feedback error={company.error || products.error} />
-    {company.data && <div className="mb-5 grid gap-4 lg:grid-cols-3"><Panel title="Business identity"><p className="text-lg font-semibold">{company.data.businessName || "Business name not set"}</p><p className="mt-3 whitespace-pre-line text-sm text-slate-500">{company.data.address || "Add your business address"}</p><p className="mt-3 text-sm">{company.data.email || "No email"}<br />{company.data.phone || "No phone"}</p></Panel><Panel title="Tax & invoicing"><span className={`rounded-full px-3 py-1 text-xs font-semibold ${company.data.billingEnabled ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{company.data.billingEnabled ? "Live billing enabled" : "Development billing"}</span><p className="mt-4 text-sm">GST: {company.data.gstRegistered ? "Registered" : "Unregistered"}</p><p className="mt-2 text-sm text-slate-500">GSTIN: {company.data.gstin || "Not provided"}<br />Invoice prefix: {company.data.invoicePrefix || "Not set"}</p></Panel><Panel title="Purchase-cost policy"><p className="font-semibold">{{ HIGHEST: "Highest known purchase cost", LATEST: "Latest received purchase cost", AVERAGE: "Weighted average stock cost" }[company.data.costPolicy] || company.data.costPolicy}</p><p className="mt-3 text-sm leading-6 text-slate-500">Sales prices must exceed this cost after discounts.</p><p className="mt-3 text-sm">{products.data?.filter(p => !p.hsnCode).length || 0} products need an HSN code.</p></Panel></div>}
+    {company.data && <div className="mb-5 grid gap-4 lg:grid-cols-3"><Panel id="business-identity" title="Business identity"><p className="text-lg font-semibold">{company.data.businessName || "Business name not set"}</p><p className="mt-3 whitespace-pre-line text-sm text-slate-500">{company.data.address || "Add your business address"}</p><p className="mt-3 text-sm">{company.data.email || "No email"}<br />{company.data.phone || "No phone"}</p></Panel><Panel id="tax-invoicing" title="Tax & invoicing"><span className={`rounded-full px-3 py-1 text-xs font-semibold ${company.data.billingEnabled ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{company.data.billingEnabled ? "Live billing enabled" : "Development billing"}</span><p className="mt-4 text-sm">GST: {company.data.gstRegistered ? "Registered" : "Unregistered"}</p><p className="mt-2 text-sm text-slate-500">GSTIN: {company.data.gstin || "Not provided"}<br />Invoice prefix: {company.data.invoicePrefix || "Not set"}</p></Panel><Panel id="purchase-cost-policy" title="Purchase-cost policy"><p className="font-semibold">{{ HIGHEST: "Highest known purchase cost", LATEST: "Latest received purchase cost", AVERAGE: "Weighted average stock cost" }[company.data.costPolicy] || company.data.costPolicy}</p><p className="mt-3 text-sm leading-6 text-slate-500">Sales prices must exceed this cost after discounts.</p><p className="mt-3 text-sm">{products.data?.filter(p => !p.hsnCode).length || 0} products need an HSN code.</p></Panel></div>}
     <Panel title="Billing settings">{company.data ? <Settings initial={company.data} refresh={company.reload} /> : <p>Loading settings…</p>}</Panel>
     <Panel title="Product billing details"><p className="mb-4 text-sm text-slate-600">Set each product’s combined GST rate in Products. Bills split it into CGST + SGST/UTGST or IGST using the place of supply. Product prices exclude GST.</p>
       <Table headers={["Product", "GST rate", "HSN", "Unit", "Action"]}>{products.data?.filter(p => `${p.name} ${p.hsnCode || ""}`.toLowerCase().includes(search.toLowerCase())).map(p => <Metadata key={p.productId} product={p} onEdit={setEditingProduct} />)}</Table>

@@ -1,6 +1,5 @@
 import OrderProgress from "../../../core/components/OrderProgress";
 import { orderStatusLabel } from "../../../core/utils/orderProgress";
-import CheckoutReviews from "../components/CheckoutReviews";
 import { getUserRoles } from "../../../core/auth/session";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -215,7 +214,6 @@ const AdminOrdersView = () => {
       }
     >
       <div className="space-y-4">
-        {getUserRoles().some((role) => ["ADMIN", "SUPER_ADMIN"].includes(role)) && <CheckoutReviews onCompleted={() => loadAdminOrders(ordersPage.page, ordersPage.size)} />}
         {error ? <p className="text-sm text-red-600">{error}</p> : null}
 
         <section className="rounded-2xl border border-[#e2e6ee] bg-white p-3">
