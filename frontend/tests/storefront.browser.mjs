@@ -270,6 +270,24 @@ async function noOverflow(label) {
 try {
   await page.goto(baseURL);
   await waitProducts();
+  const firstCollection = page.locator(".store-collections > *").first();
+  assert.equal(
+    await firstCollection.getByText("All Products", { exact: true }).count(),
+    1,
+    "All Products is the first collection",
+  );
+  assert.equal(
+    await firstCollection.getAttribute("aria-pressed"),
+    "true",
+    "All Products is selected by default",
+  );
+  const collectionArt = await firstCollection
+    .locator(".store-collection-art")
+    .boundingBox();
+  assert.ok(
+    collectionArt && collectionArt.width <= 96,
+    "Category artwork uses the compact size",
+  );
   for (const width of [360, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     await noOverflow("home " + width);
@@ -379,20 +397,27 @@ try {
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByText("Page 2 of 2").waitFor();
   assert.ok(new URL(page.url()).searchParams.get("page") === "1");
-  await page
-    .getByRole("searchbox", { name: "Search components" })
-    .fill("zzzzzz");
+  const searchbox = page.getByRole("searchbox", { name: "Search components" });
+  await searchbox.fill("zzzzzz");
+  assert.equal(await searchbox.inputValue(), "zzzzzz", "Search text remains editable");
+  assert.equal(
+    new URL(page.url()).searchParams.has("q"),
+    false,
+    "Typing does not run a search",
+  );
+  await searchbox.press("Enter");
+  await page.waitForURL("**/search?q=zzzzzz");
   await page.getByRole("heading", { name: "No components found" }).waitFor();
   assert.equal(
     new URL(page.url()).searchParams.has("page"),
     false,
     "Search resets page",
   );
-  await page.getByRole("searchbox", { name: "Search components" }).fill("slow");
+  await searchbox.fill("slow");
+  await searchbox.press("Enter");
   await slowStarted;
-  await page
-    .getByRole("searchbox", { name: "Search components" })
-    .fill("Arduino");
+  await searchbox.fill("Arduino");
+  await searchbox.press("Enter");
   await page.waitForFunction(() =>
     document
       .querySelector(".store-card-title")
@@ -406,9 +431,8 @@ try {
     "Old result cannot overwrite newer search",
   );
   failCatalog = true;
-  await page
-    .getByRole("searchbox", { name: "Search components" })
-    .fill("failure");
+  await searchbox.fill("failure");
+  await searchbox.press("Enter");
   await page
     .getByRole("heading", { name: "We couldn’t load the catalog" })
     .waitFor();

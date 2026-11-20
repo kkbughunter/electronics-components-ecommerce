@@ -10,6 +10,7 @@ import { AUTH_SESSION_EXPIRED_EVENT } from "./core/auth/session";
 import adminRoutes from "./features/admin/routes";
 import authRoutes from "./features/auth/routes";
 import clientRoutes from "./features/client/routes";
+import ClientHomeView from "./features/client/views/ClientHomeView";
 import legalRoutes from "./features/legal/routes";
 import LandingPageView from "./features/landing/views/LandingPageView";
 import productRoutes from "./features/product/routes";
@@ -35,6 +36,7 @@ const router = createBrowserRouter([
       ...authRoutes,
       ...adminRoutes,
       ...clientRoutes,
+      { path: "/search", element: <ClientHomeView /> },
       ...productRoutes,
       ...legalRoutes,
       {

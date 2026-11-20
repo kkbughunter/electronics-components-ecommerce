@@ -46,7 +46,6 @@ export default function ClientHomeView() {
     pageMeta,
     isLoading,
     error,
-    updateSearch,
     updateCategory,
     clearFilters,
     goToPage,
@@ -64,6 +63,7 @@ export default function ClientHomeView() {
   const [campaigns, setCampaigns] = useState([]);
   const [showAllCollections, setShowAllCollections] = useState(false);
   const filtered = Boolean(filters.q || filters.categoryId);
+  const isSearchPage = location.pathname === "/search";
   const category = categories.find(
     (item) => String(item.categoryId) === filters.categoryId,
   );
@@ -143,12 +143,11 @@ export default function ClientHomeView() {
       <ClientTopNav
         showSearch
         searchValue={filters.q}
-        onSearchChange={updateSearch}
-        onSearchSubmit={scrollToProducts}
+        onSearchSubmit={(query) => navigate(query ? `/search?q=${encodeURIComponent(query)}` : "/search")}
         cartCount={customer ? cartCount : null}
       />
       <main id="main-content" className="store-container" tabIndex="-1">
-        {!filtered && (banners.length > 0 ? (
+        {!filtered && !isSearchPage && (banners.length > 0 ? (
           <PromotionCarousel hero onOpen={openCampaign} slides={banners.map((item) => ({
             id: item.mainBannerId,
             imageUrl: item.imageUrl,
@@ -189,7 +188,7 @@ export default function ClientHomeView() {
           </section>
         ))}
 
-        {!filtered && (
+        {!filtered && !isSearchPage && (
           <div className="store-benefits">
             <div>
               <StoreIcon name="chip" />
@@ -210,7 +209,7 @@ export default function ClientHomeView() {
           </div>
         )}
 
-        <section id="categories" className="store-section store-categories">
+        {!isSearchPage && <section id="categories" className="store-section store-categories">
           <div className="store-section-heading">
             <div>
               <p className="store-eyebrow">FIND YOUR BUILDING BLOCKS</p>
@@ -221,18 +220,22 @@ export default function ClientHomeView() {
             </button>
           </div>
           <div className="store-collections" aria-busy={loadingCategories}>
-            {loadingCategories ? Array.from({ length: 6 }, (_, index) => <div key={index} className="store-collection-skeleton" />) :
-              (showAllCollections ? categories : categories.slice(0, 6)).map((item, index) => (
+            <button type="button" className="store-collection store-all-products" aria-pressed={!filters.categoryId} onClick={() => selectCategory(null)}>
+              <span className="store-collection-art"><StoreIcon name="grid" /></span>
+              <span>All Products</span>
+            </button>
+            {loadingCategories ? Array.from({ length: 5 }, (_, index) => <div key={index} className="store-collection-skeleton" />) :
+              (showAllCollections ? categories : categories.slice(0, 5)).map((item, index) => (
                 <button type="button" key={item.categoryId ?? item.categoryName} className="store-collection" aria-pressed={String(item.categoryId) === filters.categoryId} onClick={() => selectCategory(item.categoryId)}>
                   <span className={`store-collection-art collection-color-${index % 6}`}>
-                    {item.categoryImageUrl ? <ProductImage src={item.categoryImageUrl} alt={item.categoryName} /> : <StoreIcon name={/sensor|wireless/i.test(item.categoryName) ? "bolt" : /tool|hardware/i.test(item.categoryName) ? "box" : /craft/i.test(item.categoryName) ? "grid" : "chip"} />}
+                    {item.categoryImageUrl ? <ProductImage src={item.categoryImageUrl} alt="" /> : <StoreIcon name={/sensor|wireless/i.test(item.categoryName) ? "bolt" : /tool|hardware/i.test(item.categoryName) ? "box" : /craft/i.test(item.categoryName) ? "grid" : "chip"} />}
                   </span>
                   <span>{item.categoryName}</span>
                 </button>
               ))}
           </div>
           {!loadingCategories && !categories.length && <p className="store-collection-empty">Our collections are being updated. Explore all components below.</p>}
-        </section>
+        </section>}
 
         <section id="products" className="store-section store-catalog">
           <div className="store-section-heading">

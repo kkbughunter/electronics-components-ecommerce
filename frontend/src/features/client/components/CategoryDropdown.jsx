@@ -46,6 +46,7 @@ export default function CategoryDropdown({ home }) {
       </button>
       {open && <div id="store-category-menu" className="store-category-menu">
         <p className="store-menu-heading">Explore our components</p>
+        <Link className="store-menu-all" to={`${home}#products`} aria-current={!new URLSearchParams(location.search).has("category") ? "page" : undefined} onClick={() => setOpen(false)}>All Products <StoreIcon name="arrow" /></Link>
         {status === "loading" && <p role="status">Loading categories…</p>}
         {status === "error" && <p role="status">Categories are unavailable. Browse all products below.</p>}
         {status === "ready" && !categories.length && <p>New collections are on their way.</p>}
@@ -54,7 +55,6 @@ export default function CategoryDropdown({ home }) {
             {item.categoryName}<StoreIcon name="chevron" />
           </Link>
         ))}
-        <Link className="store-menu-all" to={`${home}#products`} onClick={() => setOpen(false)}>All products <StoreIcon name="arrow" /></Link>
       </div>}
     </div>
   );

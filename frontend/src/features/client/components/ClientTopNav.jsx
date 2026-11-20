@@ -19,7 +19,10 @@ export default function ClientTopNav({
   showLogout = false,
 }) {
   const navigate = useNavigate();
-  const [query, setQuery] = useState("");
+  const [searchDraft, setSearchDraft] = useState({
+    source: searchValue,
+    value: searchValue,
+  });
   const [isHeaderHidden, setIsHeaderHidden] = useState(false);
   const headerRef = useRef(null);
   const previousScrollY = useRef(0);
@@ -32,9 +35,11 @@ export default function ClientTopNav({
       : getHomePathByRole()
     : "/login";
   const count = Number(cartCount) || 0;
+  const query =
+    searchDraft.source === searchValue ? searchDraft.value : searchValue;
   const submit = (event) => {
     event.preventDefault();
-    if (showSearch) onSearchSubmit?.();
+    if (showSearch) onSearchSubmit?.(query.trim());
     else navigate(`${home}?q=${encodeURIComponent(query)}#products`);
   };
   const links = [
@@ -124,12 +129,12 @@ export default function ClientTopNav({
               type="search"
               aria-label="Search components"
               placeholder="Search components, boards, sensors…"
-              value={showSearch ? searchValue : query}
-              onChange={(event) =>
-                showSearch
-                  ? onSearchChange?.(event.target.value)
-                  : setQuery(event.target.value)
-              }
+              value={query}
+              onChange={(event) => {
+                const value = event.target.value;
+                setSearchDraft({ source: searchValue, value });
+                if (!showSearch) onSearchChange?.(value);
+              }}
             />
             <button type="submit" aria-label="Submit search">
               <StoreIcon name="arrow" />
