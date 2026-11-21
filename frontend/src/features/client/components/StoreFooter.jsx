@@ -28,8 +28,15 @@ export default function StoreFooter() {
         </div>
         <div>
           <h2>Here to help</h2>
-          <a href="mailto:admin@astraval.com">admin@astraval.com</a>
+          <a href="mailto:admin@villpo.com">admin@villpo.com</a>
           <a href="tel:+919043368684">+91 90433 68684</a>
+          <a
+            href="https://www.instagram.com/villpo_store/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Instagram (@villpo_store)
+          </a>
           <Link to="/legal/returns">Returns & refunds</Link>
         </div>
       </div>
