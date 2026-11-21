@@ -6,11 +6,20 @@ import java.util.Optional;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 import com.astraval.ecommercebackend.common.exception.BadRequestException;
+import com.astraval.ecommercebackend.modules.backoffice.CompanyDetail;
+import com.astraval.ecommercebackend.modules.backoffice.CompanyService;
 
 class GatewaySettingsServiceTests {
     private final GatewaySettingRepository repository = mock(GatewaySettingRepository.class);
     private final RazorpayProperties razorpay = new RazorpayProperties();
     private final CashfreeProperties cashfree = new CashfreeProperties();
+    private final CompanyService company = mock(CompanyService.class);
+
+    private GatewaySettingsService service(boolean collect, String rate) {
+        var detail=new CompanyDetail();detail.setCollectPaymentFee(collect);detail.setPaymentFeePercentage(new BigDecimal(rate));
+        when(company.get()).thenReturn(detail);
+        return new GatewaySettingsService(repository,razorpay,cashfree,company);
+    }
 
     @Test void missingCredentialsAreNotAvailableAndCannotBeEnabled() {
         var service = new GatewaySettingsService(repository, razorpay, cashfree);
@@ -34,11 +43,18 @@ class GatewaySettingsServiceTests {
     }
 
     @Test void customerFeeUsesGatewayRateAndFinancialRounding() {
-        var service = new GatewaySettingsService(repository, razorpay, cashfree);
+        var service = service(true,"2.00");
 
-        assertEquals(new BigDecimal("1.95"), service.feePercentage(PaymentGateway.CASHFREE));
+        assertEquals(new BigDecimal("2.00"), service.feePercentage(PaymentGateway.CASHFREE));
         assertEquals(new BigDecimal("2.00"), service.feePercentage(PaymentGateway.RAZORPAY));
-        assertEquals(new BigDecimal("19.50"), service.customerFee(PaymentGateway.CASHFREE, new BigDecimal("1000.00")));
+        assertEquals(new BigDecimal("20.00"), service.customerFee(PaymentGateway.CASHFREE, new BigDecimal("1000.00")));
         assertEquals(new BigDecimal("2.47"), service.customerFee(PaymentGateway.RAZORPAY, new BigDecimal("123.45")));
+    }
+
+    @Test void disabledCollectionReturnsZeroButProfitRateRemainsConfigured() {
+        var service=service(false,"2.00");
+        assertEquals(new BigDecimal("2.00"),service.configuredFeePercentage());
+        assertEquals(new BigDecimal("0.00"),service.feePercentage(PaymentGateway.RAZORPAY));
+        assertEquals(new BigDecimal("0.00"),service.customerFee(PaymentGateway.RAZORPAY,new BigDecimal("1000")));
     }
 }

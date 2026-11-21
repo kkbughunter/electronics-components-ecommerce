@@ -25,6 +25,8 @@ public class BackofficeSalesService {
     }
     public record CatalogItem(Long productId,String name,BigDecimal price,BigDecimal gstPercentage,int stockQuantity,
         BigDecimal minimumCost,String hsnCode,String baseUnit,Long version) {}
+    public record ProfitPolicy(BigDecimal purchaseCost,BigDecimal sellingPrice,BigDecimal feePercentage,String costPolicy) {}
+    public ProfitPolicy profitPolicy(Long id) {var product=products.findById(id).orElseThrow(()->new ResourceNotFoundException("Product not found"));var settings=company.get();return new ProfitPolicy(company.cost(product),product.getPrice(),settings.getPaymentFeePercentage(),settings.getCostPolicy());}
     public List<CatalogItem> catalog(String query) {
         String q=query==null?"":query.toLowerCase(Locale.ROOT).trim();
         return products.findByIsActiveTrue().stream().filter(p->p.getName().toLowerCase(Locale.ROOT).contains(q)).map(p->new CatalogItem(p.getProductId(),p.getName(),p.getPrice(),p.getGstPercentage(),

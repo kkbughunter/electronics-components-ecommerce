@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { calculateProfit } from "../utils/profitCalculator";
 
 const CreateProductForm = ({
   form,
@@ -12,12 +13,15 @@ const CreateProductForm = ({
   onFilesChange,
   onChange,
   onSubmit,
+  feePercentage = 2,
 }) => {
   const descriptionRef = useRef(null);
   const price = Number(form.price || 0);
   const maxPrice = Number(form.maxPrice || form.price || 0);
   const savePercentage =
     maxPrice > price && maxPrice > 0 ? Math.round(((maxPrice - price) / maxPrice) * 100) : 0;
+  const purchaseCost=Number(form.purchaseUnitPrice||0)/Math.max(1,Number(form.piecesPerUnit||1));
+  const profit=calculateProfit({purchaseCost,sellingPrice:price,feePercentage});
 
   const updateDescription = (nextValue) => {
     onChange({
@@ -162,6 +166,7 @@ const CreateProductForm = ({
             </label>
           </div>
           <p className="mt-2 text-xs text-slate-600">Stock and selling price are per piece. Purchase cost per piece: {form.purchaseUnitPrice !== "" && Number(form.piecesPerUnit) > 0 ? (Number(form.purchaseUnitPrice) / Number(form.piecesPerUnit)).toFixed(4) : "?"}. Selling price must be higher.</p>
+          <div className="mt-3 grid gap-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm sm:grid-cols-4" aria-label="Profit calculator"><span>Policy cost: ₹{profit.purchaseCost.toFixed(2)}</span><span>Collection fee ({Number(feePercentage)}%): ₹{profit.collectionFee.toFixed(2)}</span><span>Selling: ₹{price.toFixed(2)}</span><strong className={profit.profit>=0?"text-emerald-700":"text-rose-700"}>Estimated profit: ₹{profit.profit.toFixed(2)}</strong></div>
         </section>
 
         <section className="rounded-xl border border-slate-200 bg-slate-50 p-3">

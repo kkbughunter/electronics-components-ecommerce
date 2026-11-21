@@ -64,7 +64,7 @@ const RatingStars = ({ rating, size = "text-base" }) => (
   </span>
 );
 
-const ProductDetailView = () => {
+const ProductDetailView = ({ initialEditMode = false }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { productId } = useParams();
@@ -84,7 +84,7 @@ const ProductDetailView = () => {
   const [relatedProducts, setRelatedProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [isLoadingCategories, setIsLoadingCategories] = useState(false);
-  const [isEditMode, setIsEditMode] = useState(false);
+  const [isEditMode, setIsEditMode] = useState(initialEditMode);
   const [reviewData, setReviewData] = useState(null);
   const [reviewFilter, setReviewFilter] = useState(0);
   const [reviewSort, setReviewSort] = useState("recent");

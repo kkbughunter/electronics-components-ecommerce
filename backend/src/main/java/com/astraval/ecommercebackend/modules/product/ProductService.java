@@ -13,6 +13,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.astraval.ecommercebackend.common.exception.BadRequestException;
@@ -50,8 +51,10 @@ public class ProductService {
     private final UploadService uploadService;
     private final UploadRepository uploadRepository;
     private final ProductReviewService productReviewService;
+    private final com.astraval.ecommercebackend.modules.backoffice.CustomerPriceHistoryRepository customerPriceHistory;
+    private final com.astraval.ecommercebackend.modules.backoffice.VendorPriceHistoryRepository vendorPriceHistory;
 
-    public ProductService(
+    @Autowired public ProductService(
             ProductRepository productRepository,
             CategoryRepository categoryRepository,
             SecurityUtil securityUtil,
@@ -61,7 +64,9 @@ public class ProductService {
             com.astraval.ecommercebackend.modules.backoffice.InventoryService inventory,
             com.astraval.ecommercebackend.modules.backoffice.CompanyService company,
             com.astraval.ecommercebackend.modules.backoffice.VendorRepository vendors,
-            com.astraval.ecommercebackend.modules.backoffice.VendorProductPriceRepository vendorPrices) {
+            com.astraval.ecommercebackend.modules.backoffice.VendorProductPriceRepository vendorPrices,
+            com.astraval.ecommercebackend.modules.backoffice.CustomerPriceHistoryRepository customerPriceHistory,
+            com.astraval.ecommercebackend.modules.backoffice.VendorPriceHistoryRepository vendorPriceHistory) {
         this.vendors = vendors; this.vendorPrices = vendorPrices;
         this.inventory=inventory;this.company=company;
         this.productRepository = productRepository;
@@ -70,6 +75,14 @@ public class ProductService {
         this.uploadService = uploadService;
         this.uploadRepository = uploadRepository;
         this.productReviewService = productReviewService;
+        this.customerPriceHistory=customerPriceHistory;
+        this.vendorPriceHistory=vendorPriceHistory;
+    }
+    ProductService(ProductRepository products,CategoryRepository categories,SecurityUtil security,UploadService uploads,UploadRepository uploadRepository,
+            ProductReviewService reviews,com.astraval.ecommercebackend.modules.backoffice.InventoryService inventory,
+            com.astraval.ecommercebackend.modules.backoffice.CompanyService company,com.astraval.ecommercebackend.modules.backoffice.VendorRepository vendors,
+            com.astraval.ecommercebackend.modules.backoffice.VendorProductPriceRepository vendorPrices) {
+        this(products,categories,security,uploads,uploadRepository,reviews,inventory,company,vendors,vendorPrices,null,null);
     }
 
     @Transactional(readOnly = true)
@@ -142,6 +155,11 @@ public class ProductService {
         supplierProduct.setPiecesPerUnit(request.piecesPerUnit());
         supplierProduct.setUnitPrice(request.purchaseUnitPrice());
         vendorPrices.save(supplierProduct);
+        if(vendorPriceHistory!=null) { // The production repository is always present; direct legacy unit tests may omit it.
+            var history=new com.astraval.ecommercebackend.modules.backoffice.VendorPriceHistory();
+            history.setVendorId(vendor.getId());history.setProductId(savedProduct.getProductId());history.setNewUnitPrice(request.purchaseUnitPrice());history.setChangedBy(actorUserId);
+            vendorPriceHistory.save(history);
+        }
         inventory.apply(savedProduct,request.stockQuantity(),"OPENING_STOCK",savedProduct.getProductId().toString(),actorUserId);
         validateMainImageUploadId(savedProduct.getMainImageUploadId(), savedProduct.getProductId());
         return toProductResponse(savedProduct);
@@ -153,6 +171,7 @@ public class ProductService {
         Product product = productRepository.findForStockUpdate(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
 
+        BigDecimal oldSellingPrice=product.getPrice();
         product.setName(request.name().trim());
         product.setDescription(request.description());
         product.setPrice(request.price());
@@ -174,7 +193,11 @@ public class ProductService {
         product.setModifiedBy(actorUserId);
         validateMainImageUploadId(product.getMainImageUploadId(), product.getProductId());
 
-        return toProductResponse(productRepository.save(product));
+        Product saved=productRepository.save(product);
+        if(oldSellingPrice==null||oldSellingPrice.compareTo(request.price())!=0){
+            if(customerPriceHistory!=null){var history=new com.astraval.ecommercebackend.modules.backoffice.CustomerPriceHistory();history.setProductId(productId);history.setOldPrice(oldSellingPrice);history.setNewPrice(request.price());history.setChangedBy(actorUserId);customerPriceHistory.save(history);}
+        }
+        return toProductResponse(saved);
     }
 
     @Transactional

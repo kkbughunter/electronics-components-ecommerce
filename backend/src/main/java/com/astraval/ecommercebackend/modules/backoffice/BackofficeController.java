@@ -12,10 +12,10 @@ import jakarta.validation.Valid;
 public class BackofficeController {
     private final PurchasingService purchasing;private final BusinessCustomerService customers;private final BackofficeSalesService sales;
     private final CompanyService company;private final OrderService orders;private final InvoiceService invoices;private final InvoicePdfRenderer pdf;
-    private final PriceChangeNoticeRepository notices;private final StockMovementRepository movements;
+    private final PriceChangeNoticeRepository notices;private final StockMovementRepository movements;private final DeliveryPricingService delivery;private final CustomerPriceHistoryRepository customerPrices;private final VendorPriceHistoryRepository vendorPrices;
     public BackofficeController(PurchasingService purchasing,BusinessCustomerService customers,BackofficeSalesService sales,CompanyService company,
-        OrderService orders,InvoiceService invoices,InvoicePdfRenderer pdf,PriceChangeNoticeRepository notices,StockMovementRepository movements) {
-        this.purchasing=purchasing;this.customers=customers;this.sales=sales;this.company=company;this.orders=orders;this.invoices=invoices;this.pdf=pdf;this.notices=notices;this.movements=movements;
+        OrderService orders,InvoiceService invoices,InvoicePdfRenderer pdf,PriceChangeNoticeRepository notices,StockMovementRepository movements,DeliveryPricingService delivery,CustomerPriceHistoryRepository customerPrices,VendorPriceHistoryRepository vendorPrices) {
+        this.purchasing=purchasing;this.customers=customers;this.sales=sales;this.company=company;this.orders=orders;this.invoices=invoices;this.pdf=pdf;this.notices=notices;this.movements=movements;this.delivery=delivery;this.customerPrices=customerPrices;this.vendorPrices=vendorPrices;
     }
     private <T> ApiResponse<T> ok(T data){return ApiResponseFactory.ok(data,"Success");}
     @GetMapping("/api/admin/vendors") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object vendors(){return ok(purchasing.vendors());}
@@ -33,6 +33,9 @@ public class BackofficeController {
     @PostMapping("/api/admin/purchase-orders/{id}/close") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object close(@PathVariable Long id,@RequestBody Map<String,String> input){return ok(purchasing.close(id,input.get("reason")));}
     @GetMapping("/api/admin/company-detail") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object company(){return ok(company.get());}
     @PutMapping("/api/admin/company-detail") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object company(@RequestBody CompanyService.Settings input){return ok(company.update(input));}
+    @PutMapping("/api/admin/payment-fee-policy") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object feePolicy(@RequestBody CompanyService.FeePolicy input){return ok(company.updateFeePolicy(input));}
+    @GetMapping("/api/admin/delivery-rates") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object deliveryRates(){return ok(delivery.list());}
+    @PutMapping("/api/admin/delivery-rates") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object deliveryRates(@RequestBody List<DeliveryPricingService.RateInput> input){return ok(delivery.replace(input));}
     @GetMapping("/api/backoffice/states") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')") public Object states(){return ok(States.ALL);}
     @GetMapping("/api/backoffice/customers") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')") public Object customers(@RequestParam(required=false) String q){return ok(customers.list(q));}
     @PostMapping("/api/backoffice/customers") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')") public Object customer(@Valid @RequestBody CustomerInput input){return ok(customers.save(null,input));}
@@ -43,6 +46,9 @@ public class BackofficeController {
     @PostMapping("/api/backoffice/orders") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')") public Object sale(@Valid @RequestBody SaleInput input){return ok(orders.getOrderDetails(sales.create(input).getOrderId()));}
     @GetMapping("/api/admin/price-changes") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object changes(@RequestParam(defaultValue="0") int page){return ok(notices.findAll(org.springframework.data.domain.PageRequest.of(Math.max(page,0),30,org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC,"id"))));}
     @GetMapping("/api/admin/products/{id}/stock-movements") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object movements(@PathVariable Long id){return ok(movements.findTop100ByProductIdOrderByIdDesc(id));}
+    @GetMapping("/api/admin/products/{id}/customer-price-history") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object customerPrices(@PathVariable Long id){return ok(customerPrices.findTop100ByProductIdOrderByIdDesc(id));}
+    @GetMapping("/api/admin/products/{id}/vendor-price-history") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object vendorPrices(@PathVariable Long id){return ok(vendorPrices.findTop100ByProductIdOrderByIdDesc(id));}
+    @GetMapping("/api/admin/products/{id}/profit-policy") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object profitPolicy(@PathVariable Long id){return ok(sales.profitPolicy(id));}
     @GetMapping("/api/orders/{id}/invoice.pdf") public ResponseEntity<byte[]> bill(@PathVariable Long id) {
         orders.getOrderDetails(id);var snapshot=invoices.snapshot(id);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).header(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=\"invoice-"+id+".pdf\"")

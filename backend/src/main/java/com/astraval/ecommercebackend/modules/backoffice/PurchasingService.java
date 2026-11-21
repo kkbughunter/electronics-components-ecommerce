@@ -15,9 +15,10 @@ public class PurchasingService {
     private final VendorRepository vendors; private final VendorProductPriceRepository prices;
     private final PurchaseOrderRepository orders;private final PurchaseReceiptRepository receipts;
     private final InventoryService stock;private final CompanyService company;private final SecurityUtil security;private final ObjectMapper json;
+    private final VendorPriceHistoryRepository priceHistory;
     public PurchasingService(VendorRepository vendors,VendorProductPriceRepository prices,PurchaseOrderRepository orders,
-        PurchaseReceiptRepository receipts,InventoryService stock,CompanyService company,SecurityUtil security,ObjectMapper json) {
-        this.vendors=vendors;this.prices=prices;this.orders=orders;this.receipts=receipts;this.stock=stock;this.company=company;this.security=security;this.json=json;
+        PurchaseReceiptRepository receipts,InventoryService stock,CompanyService company,SecurityUtil security,ObjectMapper json,VendorPriceHistoryRepository priceHistory) {
+        this.vendors=vendors;this.prices=prices;this.orders=orders;this.receipts=receipts;this.stock=stock;this.company=company;this.security=security;this.json=json;this.priceHistory=priceHistory;
     }
     public Long actor() {return Long.valueOf(security.getCurrentSub());}
     public List<Vendor> vendors() {return vendors.findAll(Sort.by("name"));}
@@ -30,9 +31,11 @@ public class PurchasingService {
     public VendorProductPrice savePrice(Long vendorId,VendorPriceInput data) {
         vendor(vendorId); var product=stock.lock(List.of(data.productId())).get(data.productId());
         var value=prices.findByVendorIdAndProductId(vendorId,data.productId()).orElseGet(VendorProductPrice::new);
+        BigDecimal oldUnitPrice=value.getUnitPrice();
         value.setVendorId(vendorId);value.setProductId(data.productId());value.setVendorProductName(data.vendorProductName());value.setUnit(data.unit());
         value.setPiecesPerUnit(data.piecesPerUnit());value.setUnitPrice(data.unitPrice());value.setActive(data.active());value.setUpdatedAt(LocalDateTime.now());
         company.recordQuote(product,data.unitPrice().divide(BigDecimal.valueOf(data.piecesPerUnit()),4,RoundingMode.HALF_UP));
+        if(oldUnitPrice==null||oldUnitPrice.compareTo(data.unitPrice())!=0){var h=new VendorPriceHistory();h.setVendorId(vendorId);h.setProductId(data.productId());h.setOldUnitPrice(oldUnitPrice);h.setNewUnitPrice(data.unitPrice());h.setChangedBy(actor());priceHistory.save(h);}
         return prices.save(value);
     }
     public Page<PurchaseOrder> list(int page) {

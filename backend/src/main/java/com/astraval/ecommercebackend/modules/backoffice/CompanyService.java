@@ -13,9 +13,19 @@ public class CompanyService {
     private final CompanyDetailRepository repository;
     public CompanyService(CompanyDetailRepository repository) { this.repository=repository; }
     @EventListener(ContextRefreshedEvent.class)
-    public void initialize() { if(!repository.existsById(1L)) repository.saveAndFlush(new CompanyDetail()); }
+    @Transactional public void initialize() {
+        if(!repository.existsById(1L)){repository.saveAndFlush(new CompanyDetail());return;}
+        var value=get();
+        if(value.getPaymentFeePercentage()==null){value.setPaymentFeePercentage(new BigDecimal("2.00"));value.setCollectPaymentFee(true);repository.saveAndFlush(value);}
+    }
     public CompanyDetail get() { return repository.findById(1L).orElseThrow(); }
     public CompanyDetail lock() { return repository.lock().orElseThrow(); }
+    public record FeePolicy(boolean collectPaymentFee,BigDecimal paymentFeePercentage) {}
+    @Transactional public CompanyDetail updateFeePolicy(FeePolicy input) {
+        if(input==null||input.paymentFeePercentage()==null||input.paymentFeePercentage().signum()<0||input.paymentFeePercentage().compareTo(new BigDecimal("100"))>0)
+            throw new BadRequestException("Payment fee percentage must be between 0 and 100");
+        var value=lock();value.setCollectPaymentFee(input.collectPaymentFee());value.setPaymentFeePercentage(input.paymentFeePercentage().setScale(2,RoundingMode.HALF_UP));return repository.save(value);
+    }
     public record Settings(String businessName,String address,String stateCode,String gstin,String phone,String email,
             boolean billingEnabled,boolean gstRegistered,String costPolicy,String invoicePrefix,String declaration) {}
     @Transactional

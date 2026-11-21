@@ -54,7 +54,7 @@ const AdminProductsView = ({ createInitiallyOpen = false }) => {
           </button>
           <button
             type="button"
-            onClick={() => setIsCreateOpen(true)}
+            onClick={() => navigate("/superadmin/products/new")}
             className="h-10 rounded-xl bg-[#0f172a] px-3 text-xs font-semibold text-white"
           >
             + New Product

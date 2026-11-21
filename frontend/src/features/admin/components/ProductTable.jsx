@@ -72,7 +72,7 @@ const ProductTable = ({
     if (!productId || !isRowNavigationEnabled) {
       return;
     }
-    navigate(`/products/${productId}`);
+    navigate(readOnly ? `/superadmin/products/${productId}/edit` : `/products/${productId}`);
   };
 
   const buildImageUrl = (product) => {

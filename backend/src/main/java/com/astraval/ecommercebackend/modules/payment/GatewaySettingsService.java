@@ -7,15 +7,22 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.astraval.ecommercebackend.common.exception.BadRequestException;
+import com.astraval.ecommercebackend.modules.backoffice.CompanyService;
+import org.springframework.beans.factory.annotation.Autowired;
 
 @Service
 public class GatewaySettingsService {
     private final GatewaySettingRepository repository;
     private final RazorpayProperties razorpay;
     private final CashfreeProperties cashfree;
+    private final CompanyService company;
 
     public GatewaySettingsService(GatewaySettingRepository repository, RazorpayProperties razorpay, CashfreeProperties cashfree) {
-        this.repository = repository; this.razorpay = razorpay; this.cashfree = cashfree;
+        this(repository,razorpay,cashfree,null);
+    }
+    @Autowired
+    public GatewaySettingsService(GatewaySettingRepository repository, RazorpayProperties razorpay, CashfreeProperties cashfree,CompanyService company) {
+        this.repository = repository; this.razorpay = razorpay; this.cashfree = cashfree;this.company=company;
     }
 
     public record GatewayStatus(PaymentGateway gateway, boolean enabled, boolean configured, boolean available,
@@ -37,11 +44,11 @@ public class GatewaySettingsService {
 
     public BigDecimal feePercentage(PaymentGateway gateway) {
         if (gateway == null) throw new BadRequestException("Payment gateway is required");
-        return switch (gateway) {
-            case CASHFREE -> new BigDecimal("1.95");
-            case RAZORPAY -> new BigDecimal("2.00");
-        };
+        return company==null?legacyRate(gateway):company.get().isCollectPaymentFee()?configuredFeePercentage():BigDecimal.ZERO.setScale(2);
     }
+
+    public BigDecimal configuredFeePercentage(){return company==null?new BigDecimal("2.00"):company.get().getPaymentFeePercentage().setScale(2,RoundingMode.HALF_UP);}
+    private BigDecimal legacyRate(PaymentGateway gateway){return gateway==PaymentGateway.CASHFREE?new BigDecimal("1.95"):new BigDecimal("2.00");}
 
     public BigDecimal customerFee(PaymentGateway gateway, BigDecimal baseAmount) {
         if (baseAmount == null || baseAmount.signum() < 0) throw new BadRequestException("Payment amount is invalid");

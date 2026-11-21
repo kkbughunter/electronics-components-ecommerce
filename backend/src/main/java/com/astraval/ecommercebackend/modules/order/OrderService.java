@@ -15,13 +15,13 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.astraval.ecommercebackend.common.exception.BadRequestException;
 import com.astraval.ecommercebackend.common.exception.ResourceNotFoundException;
 import com.astraval.ecommercebackend.common.exception.UnauthorizedException;
-import com.astraval.ecommercebackend.common.util.DeliveryFeeCalculator;
 import com.astraval.ecommercebackend.common.util.SecurityUtil;
 import com.astraval.ecommercebackend.modules.address.Address;
 import com.astraval.ecommercebackend.modules.address.AddressRepository;
@@ -70,8 +70,9 @@ public class OrderService {
     private final TaxService taxes;
     private final InvoiceService invoices;
     private final ObjectMapper json;
+    private final DeliveryPricingService deliveryPricing;
 
-    public OrderService(
+    @Autowired public OrderService(
             OrderRepository orderRepository,
             OrderTrackingEventRepository orderTrackingEventRepository,
             ProductRepository productRepository,
@@ -80,7 +81,7 @@ public class OrderService {
             AddressRepository addressRepository,
             SecurityUtil securityUtil,
             ApplicationEventPublisher events, InventoryService inventory, CompanyService company,
-            TaxService taxes, InvoiceService invoices, ObjectMapper json) {
+            TaxService taxes, InvoiceService invoices, ObjectMapper json, DeliveryPricingService deliveryPricing) {
         this.orderRepository = orderRepository;
         this.orderTrackingEventRepository = orderTrackingEventRepository;
         this.productRepository = productRepository;
@@ -89,7 +90,14 @@ public class OrderService {
         this.addressRepository = addressRepository;
         this.securityUtil = securityUtil;
         this.events = events;
-        this.inventory=inventory; this.company=company; this.taxes=taxes; this.invoices=invoices; this.json=json;
+        this.inventory=inventory; this.company=company; this.taxes=taxes; this.invoices=invoices; this.json=json;this.deliveryPricing=deliveryPricing;
+    }
+
+    /** Kept for focused unit tests that construct the service directly. */
+    OrderService(OrderRepository orderRepository,OrderTrackingEventRepository tracking,ProductRepository products,UserRepository users,
+            CustomerRepository customers,AddressRepository addresses,SecurityUtil security,ApplicationEventPublisher events,
+            InventoryService inventory,CompanyService company,TaxService taxes,InvoiceService invoices,ObjectMapper json) {
+        this(orderRepository,tracking,products,users,customers,addresses,security,events,inventory,company,taxes,invoices,json,null);
     }
 
     @Transactional
@@ -124,7 +132,7 @@ public class OrderService {
             throw new BadRequestException("Please set a phone number in your profile before placing an order");
         }
 
-        addressRepository.findByAddressIdAndUserUserIdAndIsActiveTrue(shippingAddressId, actorUserId)
+        var shipping = addressRepository.findByAddressIdAndUserUserIdAndIsActiveTrue(shippingAddressId, actorUserId)
                 .orElseThrow(() -> new BadRequestException("Default shipping address not found or inactive"));
         addressRepository.findByAddressIdAndUserUserIdAndIsActiveTrue(billingAddressId, actorUserId)
                 .orElseThrow(() -> new BadRequestException("Default billing address not found or inactive"));
@@ -193,11 +201,12 @@ public class OrderService {
             orderItems.add(orderItem);
         }
 
-        BigDecimal shippingFee = DeliveryFeeCalculator.calculateShippingFee(totalWeightKg, totalItems);
+        if(shipping.getCountry()==null||!(shipping.getCountry().trim().equalsIgnoreCase("India")||shipping.getCountry().trim().equalsIgnoreCase("IN")))
+            throw new BadRequestException("Delivery is available only within India");
+        BigDecimal shippingFee = deliveryPricing.calculate(shipping.getState(),totalWeightKg,totalItems);
         BigDecimal totalAmount = subtotal.add(shippingFee).add(totalTax).subtract(DISCOUNT_AMOUNT)
                 .setScale(2, RoundingMode.HALF_UP);
 
-        var shipping = addressRepository.findByAddressIdAndUserUserIdAndIsActiveTrue(shippingAddressId,actorUserId).orElseThrow();
         var buyer = customerRepository.findByUserUserId(actorUserId).orElse(null);
         var quote = taxes.calculate(orderItems.stream().map(item -> new TaxService.Input(item.getProduct().getProductId(),item.getProductName(),
             item.getProduct().getHsnCode(),item.getProduct().getBaseUnit(),item.getQuantity(),item.getUnitPrice(),item.getUnitPrice(),

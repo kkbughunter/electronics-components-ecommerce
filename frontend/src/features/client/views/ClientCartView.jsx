@@ -74,7 +74,7 @@ const ClientCartView = () => {
       paymentOptions.selectedFeePercentage ??
       0,
   );
-  const feeLabel = paymentOptions.selectedGateway === "CASHFREE" ? "Cashfree" : "Razorpay";
+  const feeLabel = "Payment collection fee";
   const formattedFeePercentage = Number.isInteger(feePercentage)
     ? String(feePercentage)
     : feePercentage.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
@@ -312,10 +312,10 @@ const ClientCartView = () => {
                   <span>Shipping</span>
                   <span>{formatMoney(summary.shippingFee)}</span>
                 </p>
-                <p className="store-summary-row">
+                {feePercentage > 0 && <p className="store-summary-row">
                   <span>{feeLabel} ({formattedFeePercentage}%)</span>
                   <span>{formatMoney(summary.paymentFeeAmount)}</span>
-                </p>
+                </p>}
                 <p className="store-summary-row">
                   <span>Tax</span>
                   <span>{formatMoney(summary.taxAmount)}</span>

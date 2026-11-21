@@ -13,7 +13,7 @@ export default function usePaymentGateways() {
       if (!active) return;
       const available = (response?.data?.data || []).map((option) =>
         typeof option === "string"
-          ? { gateway: option, feePercentage: option === "CASHFREE" ? 1.95 : 2 }
+          ? { gateway: option, feePercentage: 0 }
           : { gateway: option.gateway, feePercentage: Number(option.feePercentage || 0) },
       ).filter((option) => option.gateway);
       setGateways(available);

@@ -18,6 +18,8 @@ private boolean billingEnabled;
 private boolean gstRegistered = true;
 private String costPolicy = "HIGHEST";
 private String invoicePrefix = "VP";
+private boolean collectPaymentFee = true;
+@Column(precision=5,scale=2) private BigDecimal paymentFeePercentage = new BigDecimal("2.00");
 private long invoiceSequence;
 private String financialYear;
 @Column(length=1000) private String declaration = "We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.";
