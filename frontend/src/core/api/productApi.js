@@ -20,6 +20,16 @@ const productApi = {
     apiClient.put(`${ENDPOINTS.PRODUCTS.UPDATE}/${productId}`, data),
   getProductDetails: (productId) =>
     apiClient.get(`${ENDPOINTS.PRODUCTS.DETAILS}/${productId}/details`),
+  getExternalOffers: (productId) =>
+    apiClient.get(`/products/${productId}/external-offers`),
+  getAdminExternalOffers: (productId) =>
+    apiClient.get(`/admin/products/${productId}/external-offers`),
+  createExternalOffer: (productId, data) =>
+    apiClient.post(`/admin/products/${productId}/external-offers`, data),
+  updateExternalOffer: (productId, offerId, data) =>
+    apiClient.put(`/admin/products/${productId}/external-offers/${offerId}`, data),
+  deleteExternalOffer: (productId, offerId) =>
+    apiClient.delete(`/admin/products/${productId}/external-offers/${offerId}`),
   getProductImages: (productId) =>
     apiClient.get(`${ENDPOINTS.PRODUCTS.IMAGES}/${productId}/images`),
   getActiveProductsByCategory: (categoryId, params) =>

@@ -16,6 +16,7 @@ import StoreFooter from "../../client/components/StoreFooter";
 import StoreIcon from "../../client/components/StoreIcon";
 import useCart from "../../client/hooks/useCart";
 import { getProductListingDestination } from "../productListingNavigation";
+import ProductExternalOffers from "../components/ProductExternalOffers";
 
 const formatMoney = (value) =>
   new Intl.NumberFormat("en-IN", {
@@ -1157,6 +1158,11 @@ const ProductDetailView = ({ initialEditMode = false }) => {
                     <p>{product.description}</p>
                   </div>
                 )}
+                <ProductExternalOffers
+                  key={product.productId}
+                  productId={product.productId}
+                  isSuperAdmin={authenticated && hasAnyRole(["SUPER_ADMIN"])}
+                />
                 {/* Price section */}
                 {isAdmin && purchasePanel}
 

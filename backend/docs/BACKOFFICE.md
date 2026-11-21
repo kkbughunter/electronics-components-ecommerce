@@ -5,7 +5,7 @@ This update adds the Backoffice menu to the existing console. Superadmins manage
 ## Upgrade an existing database
 
 1. Back up PostgreSQL and stop application writers.
-2. Run [2026-11-13-backoffice.sql](migrations/2026-11-13-backoffice.sql) against a staging copy, verify it, then apply it to the target database before starting this backend version. Hibernate schema updates alone do not backfill product versions or historical stock markers.
+2. Run [2026-11-13-backoffice.sql](migrations/2026-11-13-backoffice.sql) and then [2026-11-21-payment-fee-policy.sql](migrations/2026-11-21-payment-fee-policy.sql) against a staging copy. Verify them, then apply both to the target database before starting this backend version. Hibernate schema updates alone do not reliably backfill existing rows or enforce the payment-fee constraints.
 3. Start the backend and frontend together. The migration preserves stock balances; it records opening audit entries and does not invent purchase costs or historical tax invoices.
 4. Create vendor/product mappings for existing products to establish purchase costs. **Unknown costs block new sales**, including online checkout. Ensure catalog sale prices exceed the selected cost policy before reopening checkout.
 5. In Company details, configure the real seller name, address, state, GST registration/GSTIN, invoice prefix, phone and email. Set each product's HSN and sale unit. The product GST percentage is the **combined** rate; prices exclude GST.

@@ -16,7 +16,10 @@ public class CompanyService {
     @Transactional public void initialize() {
         if(!repository.existsById(1L)){repository.saveAndFlush(new CompanyDetail());return;}
         var value=get();
-        if(value.getPaymentFeePercentage()==null){value.setPaymentFeePercentage(new BigDecimal("2.00"));value.setCollectPaymentFee(true);repository.saveAndFlush(value);}
+        boolean changed=false;
+        if(value.getPaymentFeePercentage()==null){value.setPaymentFeePercentage(new BigDecimal("2.00"));changed=true;}
+        if(value.getCollectPaymentFee()==null){value.setCollectPaymentFee(true);changed=true;}
+        if(changed)repository.saveAndFlush(value);
     }
     public CompanyDetail get() { return repository.findById(1L).orElseThrow(); }
     public CompanyDetail lock() { return repository.lock().orElseThrow(); }
