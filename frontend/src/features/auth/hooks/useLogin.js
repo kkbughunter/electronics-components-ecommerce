@@ -26,7 +26,7 @@ const useLogin = () => {
   const navigate = useNavigate();
   const [mode, setMode] = useState("login");
   const [loginForm, setLoginForm] = useState(initialLoginForm);
-  const [rememberMe, setRememberMe] = useState(false);
+  const rememberMe = true;
   const [registerForm, setRegisterForm] = useState(initialRegisterForm);
   const [verifyForm, setVerifyForm] = useState(initialVerifyForm);
   const [isLoading, setIsLoading] = useState(false);
@@ -202,8 +202,6 @@ const useLogin = () => {
   return {
     mode,
     loginForm,
-    rememberMe,
-    setRememberMe,
     registerForm,
     verifyForm,
     isLoading,
