@@ -324,6 +324,8 @@ The customer pays the provider-specific collection charge on the discounted orde
 
 Superadmins manage free-delivery-only coupons at `/superadmin/coupons`. Eligibility is revalidated by the server using the active period, merchandise minimum, enabled state, global limit, and per-customer limit. Checkout reserves a use for the same 12-minute period as inventory, removes only the delivery fee, and redeems the use only after paid order creation succeeds.
 
+For production databases where Hibernate cannot update the schema, apply `src/main/resources/db/manual/V20261126__provider_fees_and_free_delivery_coupons.sql` before deployment.
+
 ### Razorpay Client Configuration
 ```java
 @Configuration

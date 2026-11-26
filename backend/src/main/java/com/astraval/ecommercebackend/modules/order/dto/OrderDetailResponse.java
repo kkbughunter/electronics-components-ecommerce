@@ -3,6 +3,7 @@ package com.astraval.ecommercebackend.modules.order.dto;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.LocalDate;
+import java.time.Instant;
 import java.util.List;
 
 import com.astraval.ecommercebackend.modules.address.dto.AddressResponse;
@@ -36,5 +37,6 @@ public record OrderDetailResponse(
         List<OrderItemResponse> items,
         List<OrderTrackingResponse> tracking, String invoiceNumber, String source, String buyerAddress, String deliveryAddressSnapshot,
         com.astraval.ecommercebackend.modules.backoffice.TaxService.Quote taxBreakdown,
-        Long couponId, String couponCode) {
+        Long couponId, String couponCode, Instant couponActiveFrom, Instant couponActiveUntil,
+        BigDecimal couponMinimumSubtotal, Integer couponGlobalUsageLimit, Integer couponPerCustomerUsageLimit) {
 }

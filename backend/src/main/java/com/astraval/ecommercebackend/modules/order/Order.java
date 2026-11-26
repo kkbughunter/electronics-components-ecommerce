@@ -3,6 +3,7 @@ package com.astraval.ecommercebackend.modules.order;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.LocalDate;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -81,6 +82,12 @@ public class Order {
 
     @Column(name = "coupon_code", length = 32)
     private String couponCode;
+
+    @Column(name = "coupon_active_from") private Instant couponActiveFrom;
+    @Column(name = "coupon_active_until") private Instant couponActiveUntil;
+    @Column(name = "coupon_minimum_subtotal", precision = 12, scale = 2) private BigDecimal couponMinimumSubtotal;
+    @Column(name = "coupon_global_usage_limit") private Integer couponGlobalUsageLimit;
+    @Column(name = "coupon_per_customer_usage_limit") private Integer couponPerCustomerUsageLimit;
 
     @Column(name = "total_amount", precision = 12, scale = 2, nullable = false)
     private BigDecimal totalAmount = BigDecimal.ZERO;

@@ -13,11 +13,11 @@ export default function usePaymentGateways() {
       if (!active) return;
       const available = (response?.data?.data || []).map((option) =>
         typeof option === "string"
-          ? { gateway: option, feePercentage: 0 }
-          : { gateway: option.gateway, feePercentage: Number(option.feePercentage || 0) },
+          ? { gateway: option, feePercentage: 0, feeGstPercentage: 18 }
+          : { gateway: option.gateway, feePercentage: Number(option.feePercentage || 0), feeGstPercentage: Number(option.feeGstPercentage || 18) },
       ).filter((option) => option.gateway);
       setGateways(available);
-      setSelectedGateway(available[0]?.gateway || "");
+      setSelectedGateway(available.length === 1 ? available[0].gateway : "");
     }).catch((err) => {
       if (active) setError(getApiErrorMessage(err, "Unable to load payment options. Please refresh."));
     }).finally(() => { if (active) setLoading(false); });

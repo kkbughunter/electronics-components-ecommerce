@@ -73,8 +73,11 @@ public class CheckoutService {
                     .anyMatch(item -> Objects.equals(line.cartItemId(), item.getCartItemId())));
             if (!overlap) continue;
             if (old.getItems().size() == selected.size() && old.getItems().stream().allMatch(line -> selected.stream()
-                    .anyMatch(item -> Objects.equals(line.cartItemId(), item.getCartItemId()) && line.quantity() == item.getQuantity())))
-                return view(prior);
+                    .anyMatch(item -> Objects.equals(line.cartItemId(), item.getCartItemId()) && line.quantity() == item.getQuantity()))) {
+                String requestedCoupon = couponCode == null || couponCode.isBlank() ? null : couponCode.trim().toUpperCase(Locale.ROOT);
+                if (prior.getGateway() == provider && Objects.equals(old.getCouponCode(), requestedCoupon)) return view(prior);
+                throw new BadRequestException("A pending checkout exists for these items with a different payment gateway or coupon. Resume or close it before starting another checkout.");
+            }
             throw new BadRequestException("An existing payment session includes these items. Resume or check that payment from your cart before starting another checkout.");
         }
         settings.requireAvailable(provider);
@@ -149,6 +152,10 @@ public class CheckoutService {
         quote.setCouponId(application.couponId()); quote.setCouponCode(application.code());
         quote.setOriginalShippingFee(application.originalDeliveryFee());
         quote.setDiscountAmount(application.discountAmount());
+        quote.setCouponActiveFrom(application.activeFrom()); quote.setCouponActiveUntil(application.activeUntil());
+        quote.setCouponMinimumSubtotal(application.minimumSubtotal());
+        quote.setCouponGlobalUsageLimit(application.globalUsageLimit());
+        quote.setCouponPerCustomerUsageLimit(application.perCustomerUsageLimit());
         quote.setTotalAmount(quote.getTotalAmount().subtract(application.discountAmount())
                 .setScale(2, java.math.RoundingMode.HALF_UP));
     }
@@ -210,6 +217,9 @@ public class CheckoutService {
             });
         }
     }
+
+    /** Scheduled expiry reconciliation; never authorizes against an interactive user. */
+    public void reconcileForExpiry(String id) { reconcile(id); }
 
     private CartCheckoutResponse finalizePayment(CheckoutSession session) {
         if (!"PAID_REVIEW".equals(session.getStatus())) return view(session);

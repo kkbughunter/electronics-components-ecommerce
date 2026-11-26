@@ -45,7 +45,8 @@ export default function OrderPaymentActions({ order, onUpdated }) {
   return <div className="mt-4">
     <p className="text-sm font-semibold">Payment status: {order.paymentStatus}</p>
     {canPay && <>
-      <PaymentGatewaySelector {...options} disabled={busy} />
+      <PaymentGatewaySelector {...options} disabled={busy} showFee={false} />
+      <p className="mb-3 text-xs text-slate-500">This payment attempt uses the total already recorded on your order.</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={busy || !options.selectedGateway} onClick={() => run(true)} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Please wait..." : "Pay now"}</button>
         <button type="button" disabled={busy} onClick={() => run(false)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm disabled:opacity-50">Check payment status</button>

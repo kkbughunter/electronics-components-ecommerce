@@ -34,8 +34,10 @@ public class CheckoutGatewayClient {
         if (checkout.getGateway() == PaymentGateway.CASHFREE) {
             String id = "cf_" + checkout.getId().replace("-", "");
             var result = cashfreeClient.create(Map.of("order_id", id, "order_amount", checkout.getAmount(),
-                    "order_currency", checkout.getCurrency(), "customer_details",
-                    Map.of("customer_id", checkout.getUserId().toString(), "customer_phone", phone)));
+                    "order_currency", checkout.getCurrency(),
+                    "order_expiry_time", checkout.getCreatedAt().plusMinutes(12).atZone(java.time.ZoneId.systemDefault())
+                            .toOffsetDateTime().toString(),
+                    "customer_details", Map.of("customer_id", checkout.getUserId().toString(), "customer_phone", phone)));
             if (!id.equals(result.path("order_id").asText()) || result.path("payment_session_id").asText().isBlank())
                 throw new BadRequestException("Cashfree returned an invalid payment session");
             return new Session(id, result.path("payment_session_id").asText());

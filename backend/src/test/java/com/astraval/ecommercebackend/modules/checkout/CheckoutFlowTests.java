@@ -79,7 +79,7 @@ class CheckoutFlowTests {
         var first=start(PaymentGateway.RAZORPAY);
         assertThat(first.order()).isNull(); assertThat(first.status()).isEqualTo("PENDING");
         assertThat(checkouts.verify(first.checkoutId()).status()).isEqualTo("PENDING");
-        var retry=start(PaymentGateway.CASHFREE);
+        var retry=start(PaymentGateway.RAZORPAY);
         assertThat(retry.checkoutId()).isEqualTo(first.checkoutId());
         verify(gateway,times(1)).create(any(),anyString());
         assertThat(orders.count()).isEqualTo(count); assertThat(invoices.count()).isEqualTo(invoiceCount);
@@ -184,6 +184,18 @@ class CheckoutFlowTests {
         checkouts.verify(checkout.checkoutId());
         verify(couponService, times(1)).redeem(eq(checkout.checkoutId()),
                 eq(completed.order().orderId()), any());
+    }
+
+    @Test void existingCheckoutCannotOverrideANewGatewayOrCouponChoice() {
+        var first = start(PaymentGateway.RAZORPAY);
+
+        assertThatThrownBy(() -> carts.checkout(new CheckoutCartRequest(List.of(product.getProductId()),
+                PaymentGateway.CASHFREE, null)))
+                .hasMessageContaining("Resume or close");
+        assertThatThrownBy(() -> carts.checkout(new CheckoutCartRequest(List.of(product.getProductId()),
+                PaymentGateway.RAZORPAY, "SHIP-FREE")))
+                .hasMessageContaining("Resume or close");
+        assertThat(checkouts.get(first.checkoutId()).status()).isEqualTo("PENDING");
     }
 
     @Test void paidStockConflictIsDurableAndCanBeFulfilledAfterRestockWithoutPayingAgain() {

@@ -30,7 +30,12 @@ public class CouponService {
     }
 
     public record CouponApplication(Long couponId, String code, BigDecimal originalDeliveryFee,
-            BigDecimal discountAmount) {}
+            BigDecimal discountAmount, Instant activeFrom, Instant activeUntil, BigDecimal minimumSubtotal,
+            Integer globalUsageLimit, Integer perCustomerUsageLimit) {
+        public CouponApplication(Long couponId, String code, BigDecimal originalDeliveryFee, BigDecimal discountAmount) {
+            this(couponId, code, originalDeliveryFee, discountAmount, null, null, null, null, null);
+        }
+    }
 
     @Transactional
     public FreeDeliveryCoupon create(UpsertRequest input, Long actorId) {
@@ -70,7 +75,7 @@ public class CouponService {
                 .orElseThrow(() -> new BadRequestException("Coupon code is invalid"));
         validateEligibility(coupon, userId, money(merchandiseSubtotal), money(deliveryFee), now);
         BigDecimal delivery = money(deliveryFee);
-        return new CouponApplication(coupon.getCouponId(), coupon.getCode(), delivery, delivery);
+        return application(coupon, delivery);
     }
 
     @Transactional
@@ -84,7 +89,7 @@ public class CouponService {
             var usage = existing.get();
             if (usage.getStatus() == CouponUsageStatus.RESERVED && usage.getExpiresAt().isAfter(now)) {
                 BigDecimal delivery = money(deliveryFee);
-                return new CouponApplication(usage.getCoupon().getCouponId(), usage.getCoupon().getCode(), delivery, delivery);
+                return application(usage.getCoupon(), delivery);
             }
             throw new BadRequestException("Coupon reservation is no longer active");
         }
@@ -97,7 +102,7 @@ public class CouponService {
         usage.setStatus(CouponUsageStatus.RESERVED); usage.setReservedAt(now); usage.setExpiresAt(expiresAt);
         usages.saveAndFlush(usage);
         BigDecimal delivery = money(deliveryFee);
-        return new CouponApplication(coupon.getCouponId(), coupon.getCode(), delivery, delivery);
+        return application(coupon, delivery);
     }
 
     @Transactional
@@ -187,6 +192,12 @@ public class CouponService {
         return new CouponResponse(coupon.getCouponId(), coupon.getCode(), coupon.getDescription(), coupon.isEnabled(),
                 coupon.getActiveFrom(), coupon.getActiveUntil(), coupon.getMinimumSubtotal(), coupon.getGlobalUsageLimit(),
                 coupon.getPerCustomerUsageLimit(), committed, reserved, coupon.getCreatedAt(), coupon.getUpdatedAt());
+    }
+
+    private static CouponApplication application(FreeDeliveryCoupon coupon, BigDecimal delivery) {
+        return new CouponApplication(coupon.getCouponId(), coupon.getCode(), delivery, delivery,
+                coupon.getActiveFrom(), coupon.getActiveUntil(), coupon.getMinimumSubtotal(),
+                coupon.getGlobalUsageLimit(), coupon.getPerCustomerUsageLimit());
     }
 
     private static String normalize(String code) {

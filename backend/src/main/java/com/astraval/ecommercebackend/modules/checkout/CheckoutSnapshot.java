@@ -2,6 +2,7 @@ package com.astraval.ecommercebackend.modules.checkout;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.time.Instant;
 import org.springframework.beans.BeanUtils;
 import com.astraval.ecommercebackend.modules.order.Order;
 import lombok.Data;
@@ -17,6 +18,9 @@ public class CheckoutSnapshot {
     private Long couponId;
     private String couponCode;
     private BigDecimal originalShippingFee;
+    private Instant couponActiveFrom, couponActiveUntil;
+    private BigDecimal couponMinimumSubtotal;
+    private Integer couponGlobalUsageLimit, couponPerCustomerUsageLimit;
     private List<Item> items;
 
     public record Item(Long productId, Long cartItemId, String productName, int quantity,

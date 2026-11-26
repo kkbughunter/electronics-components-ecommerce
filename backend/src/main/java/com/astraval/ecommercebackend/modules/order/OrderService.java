@@ -556,7 +556,9 @@ public class OrderService {
                 order.getModifiedDt(),
                 itemResponses,
                 trackingResponses, invoices.number(order.getOrderId()), order.getSource(), order.getBuyerAddress(),
-                order.getDeliveryAddressSnapshot(), taxSnapshot(order), order.getCouponId(), order.getCouponCode());
+                order.getDeliveryAddressSnapshot(), taxSnapshot(order), order.getCouponId(), order.getCouponCode(),
+                order.getCouponActiveFrom(), order.getCouponActiveUntil(), order.getCouponMinimumSubtotal(),
+                order.getCouponGlobalUsageLimit(), order.getCouponPerCustomerUsageLimit());
     }
 
     private TaxService.Quote taxSnapshot(Order order) {

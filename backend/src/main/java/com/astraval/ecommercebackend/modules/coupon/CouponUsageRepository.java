@@ -42,6 +42,9 @@ public interface CouponUsageRepository extends JpaRepository<CouponUsage, Long> 
         update CouponUsage u set u.status = com.astraval.ecommercebackend.modules.coupon.CouponUsageStatus.RELEASED,
         u.releasedAt = :now where u.status = com.astraval.ecommercebackend.modules.coupon.CouponUsageStatus.RESERVED
         and u.expiresAt <= :now
+        and (not exists (select s.id from com.astraval.ecommercebackend.modules.checkout.CheckoutSession s where s.id = u.checkoutId)
+          or exists (select s.id from com.astraval.ecommercebackend.modules.checkout.CheckoutSession s
+            where s.id = u.checkoutId and s.status in ('PENDING','CLOSED')))
         """)
     int releaseExpired(@Param("now") Instant now);
 }

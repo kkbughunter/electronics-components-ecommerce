@@ -16,7 +16,11 @@ public interface CheckoutQueueRepository extends JpaRepository<CheckoutQueueEntr
     List<CheckoutQueueEntry> lockByCheckoutId(@Param("checkoutId") String checkoutId);
 
     @Modifying
-    @Query("update CheckoutQueueEntry q set q.status = :expired where q.status = :reserved and q.expiresAt <= :now")
+    @Query("""
+        update CheckoutQueueEntry q set q.status = :expired where q.status = :reserved and q.expiresAt <= :now
+        and (not exists (select s.id from CheckoutSession s where s.id = q.checkoutId)
+          or exists (select s.id from CheckoutSession s where s.id = q.checkoutId and s.status in ('PENDING','CLOSED')))
+        """)
     int expire(@Param("reserved") CheckoutQueueStatus reserved, @Param("expired") CheckoutQueueStatus expired, @Param("now") LocalDateTime now);
 
     @Query("select q from CheckoutQueueEntry q where q.status = :reserved and q.expiresAt <= :now")
