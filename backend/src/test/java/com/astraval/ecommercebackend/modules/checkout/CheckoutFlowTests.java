@@ -37,6 +37,7 @@ class CheckoutFlowTests {
     @Autowired CartService carts;
     @Autowired CheckoutService checkouts;
     @Autowired CheckoutSessionRepository sessions;
+    @Autowired CheckoutQueueRepository checkoutQueue;
     @Autowired ProductRepository products;
     @Autowired UserRepository users;
     @Autowired AddressRepository addresses;
@@ -245,6 +246,16 @@ class CheckoutFlowTests {
         assertThat(checkouts.verify(second.checkoutId()).status()).isEqualTo("COMPLETED");
         var late=checkouts.verify(first.checkoutId());
         assertThat(late.status()).isEqualTo("PAID_REVIEW"); assertThat(stock()).isEqualTo(8);
+    }
+
+    @Test void capturedPaymentCanFulfillAfterTheOriginalHoldTimestamp() {
+        var session = start(PaymentGateway.RAZORPAY);
+        checkoutQueue.findByCheckoutId(session.checkoutId()).forEach(hold -> hold.setExpiresAt(java.time.LocalDateTime.now().minusMinutes(1)));
+        checkoutQueue.flush();
+        paid();
+
+        assertThat(checkouts.verify(session.checkoutId()).status()).isEqualTo("COMPLETED");
+        assertThat(stock()).isEqualTo(8);
     }
 
     @Test void concurrentVerificationCommitsExactlyOnce() throws Exception {

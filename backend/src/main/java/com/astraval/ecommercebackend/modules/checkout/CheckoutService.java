@@ -219,14 +219,24 @@ public class CheckoutService {
     }
 
     /** Scheduled expiry reconciliation; never authorizes against an interactive user. */
-    public void reconcileForExpiry(String id) { reconcile(id); }
+    public CartCheckoutResponse reconcileForExpiry(String id) { return reconcile(id); }
+
+    public void expireUnpaid(String id) {
+        transaction.executeWithoutResult(tx -> {
+            var session = locked(id);
+            if (!List.of("PENDING", "CLOSED").contains(session.getStatus())) return;
+            checkoutQueue.lockByCheckoutId(id).forEach(hold -> {
+                if (hold.getStatus() == CheckoutQueueStatus.RESERVED) hold.setStatus(CheckoutQueueStatus.EXPIRED);
+            });
+            coupons.release(id, Instant.now());
+        });
+    }
 
     private CartCheckoutResponse finalizePayment(CheckoutSession session) {
         if (!"PAID_REVIEW".equals(session.getStatus())) return view(session);
         var holds = checkoutQueue.lockByCheckoutId(session.getId());
-        LocalDateTime now = LocalDateTime.now();
-        if (holds.isEmpty() || holds.stream().anyMatch(hold -> hold.getStatus() != CheckoutQueueStatus.RESERVED || !hold.getExpiresAt().isAfter(now)))
-            throw new BadRequestException("Payment received after the inventory reservation expired; refund review is required");
+        if (holds.isEmpty() || holds.stream().anyMatch(hold -> hold.getStatus() != CheckoutQueueStatus.RESERVED))
+            throw new BadRequestException("Payment was received but its inventory reservation is unavailable; refund review is required");
         var cart = carts.findForUpdate(session.getUserId()).orElse(null);
         var quote = snapshot(session);
         // A closed browser/session can pay late. Do not fulfill the same cart rows twice.

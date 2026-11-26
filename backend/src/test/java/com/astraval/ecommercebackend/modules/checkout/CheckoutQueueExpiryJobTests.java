@@ -5,25 +5,26 @@ import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Pageable;
-import com.astraval.ecommercebackend.modules.coupon.CouponService;
+import com.astraval.ecommercebackend.modules.cart.dto.CartCheckoutResponse;
 
 class CheckoutQueueExpiryJobTests {
     @Test void reconcilesEachExpiringCheckoutBeforeReleasingReservations() {
         var queue = mock(CheckoutQueueRepository.class);
-        var coupons = mock(CouponService.class);
         var checkouts = mock(CheckoutService.class);
-        var first = new CheckoutQueueEntry(); first.setCheckoutId("one");
-        var duplicate = new CheckoutQueueEntry(); duplicate.setCheckoutId("one");
-        var second = new CheckoutQueueEntry(); second.setCheckoutId("two");
-        when(queue.findExpired(eq(CheckoutQueueStatus.RESERVED), any(LocalDateTime.class), any(Pageable.class)))
-                .thenReturn(List.of(first, duplicate, second));
+        when(queue.findExpiredCheckoutIds(eq(CheckoutQueueStatus.RESERVED), any(LocalDateTime.class), isNull(), any(Pageable.class)))
+                .thenReturn(List.of("one", "two"));
+        when(queue.findExpiredCheckoutIds(eq(CheckoutQueueStatus.RESERVED), any(LocalDateTime.class), eq("two"), any(Pageable.class)))
+                .thenReturn(List.of());
+        var pending = mock(CartCheckoutResponse.class); when(pending.status()).thenReturn("PENDING");
+        when(checkouts.reconcileForExpiry(anyString())).thenReturn(pending);
 
-        new CheckoutQueueExpiryJob(queue, coupons, checkouts).expireReservations();
+        new CheckoutQueueExpiryJob(queue, checkouts).expireReservations();
 
-        var order = inOrder(checkouts, queue, coupons);
+        var order = inOrder(checkouts);
         order.verify(checkouts).reconcileForExpiry("one");
+        order.verify(checkouts).expireUnpaid("one");
         order.verify(checkouts).reconcileForExpiry("two");
-        order.verify(queue).expire(eq(CheckoutQueueStatus.RESERVED), eq(CheckoutQueueStatus.EXPIRED), any());
-        order.verify(coupons).releaseExpired(any());
+        order.verify(checkouts).expireUnpaid("two");
+        verify(queue, never()).expire(any(), any(), any());
     }
 }
