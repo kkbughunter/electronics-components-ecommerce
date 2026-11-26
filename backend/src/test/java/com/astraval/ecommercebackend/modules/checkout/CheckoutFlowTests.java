@@ -258,6 +258,17 @@ class CheckoutFlowTests {
         assertThat(stock()).isEqualTo(8);
     }
 
+    @Test void expiredUnpaidCheckoutClosesButALateCapturedPaymentCanStillFulfill() {
+        var session = start(PaymentGateway.RAZORPAY);
+        checkouts.expireUnpaid(session.checkoutId());
+
+        assertThat(checkouts.get(session.checkoutId()).status()).isEqualTo("CLOSED");
+        assertThat(checkouts.pending()).noneMatch(item -> item.checkoutId().equals(session.checkoutId()));
+        paid();
+        assertThat(checkouts.verify(session.checkoutId()).status()).isEqualTo("COMPLETED");
+        assertThat(stock()).isEqualTo(8);
+    }
+
     @Test void concurrentVerificationCommitsExactlyOnce() throws Exception {
         var session=start(PaymentGateway.RAZORPAY); long count=orders.count(); paid();
         try (var executor=Executors.newFixedThreadPool(2)) {

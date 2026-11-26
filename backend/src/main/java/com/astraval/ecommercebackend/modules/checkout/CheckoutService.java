@@ -225,6 +225,7 @@ public class CheckoutService {
         transaction.executeWithoutResult(tx -> {
             var session = locked(id);
             if (!List.of("PENDING", "CLOSED").contains(session.getStatus())) return;
+            session.setStatus("CLOSED");
             checkoutQueue.lockByCheckoutId(id).forEach(hold -> {
                 if (hold.getStatus() == CheckoutQueueStatus.RESERVED) hold.setStatus(CheckoutQueueStatus.EXPIRED);
             });
@@ -235,7 +236,7 @@ public class CheckoutService {
     private CartCheckoutResponse finalizePayment(CheckoutSession session) {
         if (!"PAID_REVIEW".equals(session.getStatus())) return view(session);
         var holds = checkoutQueue.lockByCheckoutId(session.getId());
-        if (holds.isEmpty() || holds.stream().anyMatch(hold -> hold.getStatus() != CheckoutQueueStatus.RESERVED))
+        if (holds.isEmpty() || holds.stream().anyMatch(hold -> !List.of(CheckoutQueueStatus.RESERVED, CheckoutQueueStatus.EXPIRED).contains(hold.getStatus())))
             throw new BadRequestException("Payment was received but its inventory reservation is unavailable; refund review is required");
         var cart = carts.findForUpdate(session.getUserId()).orElse(null);
         var quote = snapshot(session);
