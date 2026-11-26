@@ -63,6 +63,12 @@ const NAV_GROUPS = [
         path: "/superadmin/reports",
         icon: "M5 3h14v18H5V3zm3 12h2v3H8v-3zm3-5h2v8h-2v-8zm3-4h2v12h-2V6z",
       },
+      {
+        key: "eliteShopper",
+        label: "Elite Shopper",
+        path: "/superadmin/elite-shopper",
+        icon: "M12 2l3 6 6 .9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 8.9 9 8l3-6z",
+      },
     ],
   },
 ];

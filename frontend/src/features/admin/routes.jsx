@@ -20,6 +20,7 @@ import AdminSlidersView from "./views/AdminSlidersView";
 import AdminReportsView from "./views/AdminReportsView";
 import AdminUpdateProductView from "./views/AdminUpdateProductView";
 import AdminCouponsView from "./views/AdminCouponsView";
+import EliteShopperAdminView from "../elite-shopper/admin/EliteShopperAdminView";
 
 const superAdminPages = [
   ["", AdminHomeView],
@@ -39,6 +40,7 @@ const superAdminPages = [
   ["customers", CustomersView],
   ["payment-gateways", AdminPaymentGatewaysView],
   ["coupons", AdminCouponsView],
+  ["elite-shopper", EliteShopperAdminView],
   ["reports", AdminReportsView],
 ];
 
