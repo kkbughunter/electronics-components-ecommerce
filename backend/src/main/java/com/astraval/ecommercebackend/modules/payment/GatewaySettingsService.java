@@ -7,7 +7,6 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.astraval.ecommercebackend.common.exception.BadRequestException;
-import com.astraval.ecommercebackend.modules.backoffice.CompanyService;
 import org.springframework.beans.factory.annotation.Autowired;
 
 @Service
@@ -15,19 +14,23 @@ public class GatewaySettingsService {
     private final GatewaySettingRepository repository;
     private final RazorpayProperties razorpay;
     private final CashfreeProperties cashfree;
-    private final CompanyService company;
+    private static final BigDecimal FEE_GST_PERCENTAGE = new BigDecimal("18.00");
 
     public GatewaySettingsService(GatewaySettingRepository repository, RazorpayProperties razorpay, CashfreeProperties cashfree) {
-        this(repository,razorpay,cashfree,null);
+        this.repository = repository; this.razorpay = razorpay; this.cashfree = cashfree;
     }
+    /** Compatibility constructor for callers compiled against the former company-wide fee policy. */
     @Autowired
-    public GatewaySettingsService(GatewaySettingRepository repository, RazorpayProperties razorpay, CashfreeProperties cashfree,CompanyService company) {
-        this.repository = repository; this.razorpay = razorpay; this.cashfree = cashfree;this.company=company;
+    public GatewaySettingsService(GatewaySettingRepository repository, RazorpayProperties razorpay, CashfreeProperties cashfree,
+            com.astraval.ecommercebackend.modules.backoffice.CompanyService ignoredCompanyFeePolicy) {
+        this(repository, razorpay, cashfree);
     }
 
     public record GatewayStatus(PaymentGateway gateway, boolean enabled, boolean configured, boolean available,
-            BigDecimal feePercentage) {}
-    public record GatewayOption(PaymentGateway gateway, BigDecimal feePercentage) {}
+            BigDecimal feePercentage, BigDecimal feeGstPercentage) {}
+    public record GatewayOption(PaymentGateway gateway, BigDecimal feePercentage, BigDecimal feeGstPercentage) {}
+    public record FeeBreakdown(BigDecimal providerRate, BigDecimal providerFee, BigDecimal feeGstRate,
+            BigDecimal providerFeeGst, BigDecimal totalCharge) {}
 
     public List<GatewayStatus> list() {
         return Arrays.stream(PaymentGateway.values()).map(this::status).toList();
@@ -39,20 +42,31 @@ public class GatewaySettingsService {
 
     public List<GatewayOption> availableOptions() {
         return list().stream().filter(GatewayStatus::available)
-                .map(status -> new GatewayOption(status.gateway(), status.feePercentage())).toList();
+                .map(status -> new GatewayOption(status.gateway(), status.feePercentage(), status.feeGstPercentage())).toList();
     }
 
     public BigDecimal feePercentage(PaymentGateway gateway) {
         if (gateway == null) throw new BadRequestException("Payment gateway is required");
-        return company==null?legacyRate(gateway):company.get().isCollectPaymentFee()?configuredFeePercentage():BigDecimal.ZERO.setScale(2);
+        return providerRate(gateway);
     }
 
-    public BigDecimal configuredFeePercentage(){return company==null?new BigDecimal("2.00"):company.get().getPaymentFeePercentage().setScale(2,RoundingMode.HALF_UP);}
-    private BigDecimal legacyRate(PaymentGateway gateway){return gateway==PaymentGateway.CASHFREE?new BigDecimal("1.95"):new BigDecimal("2.00");}
+    public BigDecimal feeGstPercentage() { return FEE_GST_PERCENTAGE; }
+
+    private BigDecimal providerRate(PaymentGateway gateway) {
+        if (gateway == null) throw new BadRequestException("Payment gateway is required");
+        return gateway == PaymentGateway.CASHFREE ? new BigDecimal("1.95") : new BigDecimal("2.00");
+    }
+
+    public FeeBreakdown feeBreakdown(PaymentGateway gateway, BigDecimal baseAmount) {
+        if (baseAmount == null || baseAmount.signum() < 0) throw new BadRequestException("Payment amount is invalid");
+        BigDecimal rate = providerRate(gateway);
+        BigDecimal fee = baseAmount.multiply(rate).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+        BigDecimal gst = fee.multiply(FEE_GST_PERCENTAGE).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+        return new FeeBreakdown(rate, fee, FEE_GST_PERCENTAGE, gst, fee.add(gst).setScale(2, RoundingMode.HALF_UP));
+    }
 
     public BigDecimal customerFee(PaymentGateway gateway, BigDecimal baseAmount) {
-        if (baseAmount == null || baseAmount.signum() < 0) throw new BadRequestException("Payment amount is invalid");
-        return baseAmount.multiply(feePercentage(gateway)).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+        return feeBreakdown(gateway, baseAmount).totalCharge();
     }
 
     public void requireAvailable(PaymentGateway gateway) {
@@ -70,13 +84,15 @@ public class GatewaySettingsService {
         setting.setGateway(gateway);
         setting.setEnabled(enabled);
         repository.save(setting);
-        return new GatewayStatus(gateway, enabled, configured(gateway), enabled && configured(gateway), feePercentage(gateway));
+        return new GatewayStatus(gateway, enabled, configured(gateway), enabled && configured(gateway),
+                feePercentage(gateway), feeGstPercentage());
     }
 
     private GatewayStatus status(PaymentGateway gateway) {
         boolean enabled = repository.findById(gateway).map(GatewaySetting::isEnabled).orElse(gateway == PaymentGateway.RAZORPAY);
         boolean configured = configured(gateway);
-        return new GatewayStatus(gateway, enabled, configured, enabled && configured, feePercentage(gateway));
+        return new GatewayStatus(gateway, enabled, configured, enabled && configured,
+                feePercentage(gateway), feeGstPercentage());
     }
 
     private boolean configured(PaymentGateway gateway) {

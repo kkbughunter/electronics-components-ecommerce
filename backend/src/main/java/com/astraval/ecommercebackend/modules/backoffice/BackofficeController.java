@@ -33,7 +33,6 @@ public class BackofficeController {
     @PostMapping("/api/admin/purchase-orders/{id}/close") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object close(@PathVariable Long id,@RequestBody Map<String,String> input){return ok(purchasing.close(id,input.get("reason")));}
     @GetMapping("/api/admin/company-detail") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object company(){return ok(company.get());}
     @PutMapping("/api/admin/company-detail") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object company(@RequestBody CompanyService.Settings input){return ok(company.update(input));}
-    @PutMapping("/api/admin/payment-fee-policy") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object feePolicy(@RequestBody CompanyService.FeePolicy input){return ok(company.updateFeePolicy(input));}
     @GetMapping("/api/admin/delivery-rates") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object deliveryRates(){return ok(delivery.list());}
     @PutMapping("/api/admin/delivery-rates") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object deliveryRates(@RequestBody List<DeliveryPricingService.RateInput> input){return ok(delivery.replace(input));}
     @GetMapping("/api/backoffice/states") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')") public Object states(){return ok(States.ALL);}

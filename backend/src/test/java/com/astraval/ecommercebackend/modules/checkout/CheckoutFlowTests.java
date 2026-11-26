@@ -67,6 +67,7 @@ class CheckoutFlowTests {
         when(gateway.keyId()).thenReturn("rzp_test"); when(gateway.cashfreeMode()).thenReturn("sandbox");
         when(settings.feePercentage(PaymentGateway.RAZORPAY)).thenReturn(new BigDecimal("2.00"));
         when(settings.feePercentage(PaymentGateway.CASHFREE)).thenReturn(new BigDecimal("1.95"));
+        when(settings.feeBreakdown(any(), any())).thenCallRealMethod();
         when(settings.customerFee(any(), any())).thenCallRealMethod();
     }
     @AfterEach void clearAuth() { SecurityContextHolder.clearContext(); }
@@ -128,13 +129,16 @@ class CheckoutFlowTests {
         assertThat(quote.taxAmount()).isEqualByComparingTo("36.00");
         assertThat(quote.paymentFeePercentage()).isEqualByComparingTo("2.00");
         assertThat(quote.paymentFeeAmount()).isEqualByComparingTo("5.72");
-        assertThat(quote.totalAmount()).isEqualByComparingTo("291.72");
+        assertThat(quote.paymentFeeGstPercentage()).isEqualByComparingTo("18.00");
+        assertThat(quote.paymentFeeGstAmount()).isEqualByComparingTo("1.03");
+        assertThat(quote.totalAmount()).isEqualByComparingTo("292.75");
 
         var checkout = start(PaymentGateway.RAZORPAY);
         assertThat(checkout.baseTotalAmount()).isEqualByComparingTo("286.00");
         assertThat(checkout.paymentFeeAmount()).isEqualByComparingTo("5.72");
-        assertThat(checkout.totalAmount()).isEqualByComparingTo("291.72");
-        verify(gateway).create(argThat(session -> session.getAmount().compareTo(new BigDecimal("291.72")) == 0), anyString());
+        assertThat(checkout.paymentFeeGstAmount()).isEqualByComparingTo("1.03");
+        assertThat(checkout.totalAmount()).isEqualByComparingTo("292.75");
+        verify(gateway).create(argThat(session -> session.getAmount().compareTo(new BigDecimal("292.75")) == 0), anyString());
     }
 
     @Test void paidStockConflictIsDurableAndCanBeFulfilledAfterRestockWithoutPayingAgain() {

@@ -13,5 +13,7 @@ public record CheckoutQuoteResponse(
         BigDecimal baseTotalAmount,
         BigDecimal paymentFeePercentage,
         BigDecimal paymentFeeAmount,
+        BigDecimal paymentFeeGstPercentage,
+        BigDecimal paymentFeeGstAmount,
         BigDecimal totalAmount,
         String currency) {}

@@ -42,19 +42,23 @@ class GatewaySettingsServiceTests {
         assertEquals(1, service.available().size());
     }
 
-    @Test void customerFeeUsesGatewayRateAndFinancialRounding() {
-        var service = service(true,"2.00");
+    @Test void razorpayFeeAddsGstOnlyToProviderFee() {
+        var fee = service(true, "99.00").feeBreakdown(PaymentGateway.RAZORPAY, new BigDecimal("1000.00"));
 
-        assertEquals(new BigDecimal("2.00"), service.feePercentage(PaymentGateway.CASHFREE));
-        assertEquals(new BigDecimal("2.00"), service.feePercentage(PaymentGateway.RAZORPAY));
-        assertEquals(new BigDecimal("20.00"), service.customerFee(PaymentGateway.CASHFREE, new BigDecimal("1000.00")));
-        assertEquals(new BigDecimal("2.47"), service.customerFee(PaymentGateway.RAZORPAY, new BigDecimal("123.45")));
+        assertEquals(new BigDecimal("2.00"), fee.providerRate());
+        assertEquals(new BigDecimal("20.00"), fee.providerFee());
+        assertEquals(new BigDecimal("18.00"), fee.feeGstRate());
+        assertEquals(new BigDecimal("3.60"), fee.providerFeeGst());
+        assertEquals(new BigDecimal("23.60"), fee.totalCharge());
     }
 
-    @Test void disabledCollectionReturnsZeroButProfitRateRemainsConfigured() {
-        var service=service(false,"2.00");
-        assertEquals(new BigDecimal("2.00"),service.configuredFeePercentage());
-        assertEquals(new BigDecimal("0.00"),service.feePercentage(PaymentGateway.RAZORPAY));
-        assertEquals(new BigDecimal("0.00"),service.customerFee(PaymentGateway.RAZORPAY,new BigDecimal("1000")));
+    @Test void cashfreeFeeAddsGstOnlyToProviderFeeAndIgnoresCommonPolicy() {
+        var fee = service(false, "99.00").feeBreakdown(PaymentGateway.CASHFREE, new BigDecimal("1000.00"));
+
+        assertEquals(new BigDecimal("1.95"), fee.providerRate());
+        assertEquals(new BigDecimal("19.50"), fee.providerFee());
+        assertEquals(new BigDecimal("18.00"), fee.feeGstRate());
+        assertEquals(new BigDecimal("3.51"), fee.providerFeeGst());
+        assertEquals(new BigDecimal("23.01"), fee.totalCharge());
     }
 }
