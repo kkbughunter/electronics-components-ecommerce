@@ -9,4 +9,6 @@ import org.springframework.stereotype.Repository;
 public interface PaymentStatusTrackingRepository extends JpaRepository<PaymentStatusTracking, Long> {
 
     List<PaymentStatusTracking> findByPaymentTransactionOrderOrderIdOrderByEventTimeAsc(Long orderId);
+
+    List<PaymentStatusTracking> findByPaymentTransactionPaymentTransactionIdOrderByEventTimeAsc(Long transactionId);
 }
