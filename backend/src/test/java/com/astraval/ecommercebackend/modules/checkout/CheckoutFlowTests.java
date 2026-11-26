@@ -1,4 +1,7 @@
 package com.astraval.ecommercebackend.modules.checkout;
+import com.astraval.ecommercebackend.modules.backoffice.billing.InvoiceRepository;
+import com.astraval.ecommercebackend.modules.backoffice.billing.InvoiceService;
+import com.astraval.ecommercebackend.modules.backoffice.company.CompanyService;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -16,7 +19,6 @@ import org.springframework.test.context.bean.override.mockito.*;
 import org.springframework.test.context.event.*;
 import com.astraval.ecommercebackend.common.util.EmailUtil;
 import com.astraval.ecommercebackend.modules.address.*;
-import com.astraval.ecommercebackend.modules.backoffice.*;
 import com.astraval.ecommercebackend.modules.cart.*;
 import com.astraval.ecommercebackend.modules.cart.dto.*;
 import com.astraval.ecommercebackend.modules.coupon.CouponService;

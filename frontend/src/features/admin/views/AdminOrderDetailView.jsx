@@ -8,8 +8,8 @@ import productApi from "../../../core/api/productApi";
 import paymentApi from "../../../core/api/paymentApi";
 import OrderTrackingTimeline from "../../../core/components/OrderTrackingTimeline";
 import getApiErrorMessage from "../../../core/utils/apiError";
-import BillDownloadButton from "../../backoffice/BillDownloadButton";
-import TaxBreakdown from "../../backoffice/TaxBreakdown";
+import BillDownloadButton from "../../backoffice/billing/BillDownloadButton";
+import TaxBreakdown from "../../backoffice/billing/TaxBreakdown";
 import AdminConsoleLayout from "../components/AdminConsoleLayout";
 
 const ADMIN_STATUS_OPTIONS = ["CONFIRMED", "PACKED", "SHIPPED", "CANCELLED", "REFUND_IN_PROCESS", "REFUNDED"];

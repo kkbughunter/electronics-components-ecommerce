@@ -41,18 +41,18 @@ public class ProductService {
     private static final Sort PRODUCT_SORT = Sort.by(Sort.Direction.DESC, "createdDt");
     private static final Sort CATEGORY_SORT = Sort.by(Sort.Direction.ASC, "categoryName");
 
-    private final com.astraval.ecommercebackend.modules.backoffice.InventoryService inventory;
-    private final com.astraval.ecommercebackend.modules.backoffice.CompanyService company;
-    private final com.astraval.ecommercebackend.modules.backoffice.VendorRepository vendors;
-    private final com.astraval.ecommercebackend.modules.backoffice.VendorProductPriceRepository vendorPrices;
+    private final com.astraval.ecommercebackend.modules.backoffice.inventory.InventoryService inventory;
+    private final com.astraval.ecommercebackend.modules.backoffice.company.CompanyService company;
+    private final com.astraval.ecommercebackend.modules.backoffice.vendor.VendorRepository vendors;
+    private final com.astraval.ecommercebackend.modules.backoffice.vendor.VendorProductPriceRepository vendorPrices;
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
     private final SecurityUtil securityUtil;
     private final UploadService uploadService;
     private final UploadRepository uploadRepository;
     private final ProductReviewService productReviewService;
-    private final com.astraval.ecommercebackend.modules.backoffice.CustomerPriceHistoryRepository customerPriceHistory;
-    private final com.astraval.ecommercebackend.modules.backoffice.VendorPriceHistoryRepository vendorPriceHistory;
+    private final com.astraval.ecommercebackend.modules.backoffice.customer.CustomerPriceHistoryRepository customerPriceHistory;
+    private final com.astraval.ecommercebackend.modules.backoffice.vendor.VendorPriceHistoryRepository vendorPriceHistory;
 
     @Autowired public ProductService(
             ProductRepository productRepository,
@@ -61,12 +61,12 @@ public class ProductService {
             UploadService uploadService,
             UploadRepository uploadRepository,
             ProductReviewService productReviewService,
-            com.astraval.ecommercebackend.modules.backoffice.InventoryService inventory,
-            com.astraval.ecommercebackend.modules.backoffice.CompanyService company,
-            com.astraval.ecommercebackend.modules.backoffice.VendorRepository vendors,
-            com.astraval.ecommercebackend.modules.backoffice.VendorProductPriceRepository vendorPrices,
-            com.astraval.ecommercebackend.modules.backoffice.CustomerPriceHistoryRepository customerPriceHistory,
-            com.astraval.ecommercebackend.modules.backoffice.VendorPriceHistoryRepository vendorPriceHistory) {
+            com.astraval.ecommercebackend.modules.backoffice.inventory.InventoryService inventory,
+            com.astraval.ecommercebackend.modules.backoffice.company.CompanyService company,
+            com.astraval.ecommercebackend.modules.backoffice.vendor.VendorRepository vendors,
+            com.astraval.ecommercebackend.modules.backoffice.vendor.VendorProductPriceRepository vendorPrices,
+            com.astraval.ecommercebackend.modules.backoffice.customer.CustomerPriceHistoryRepository customerPriceHistory,
+            com.astraval.ecommercebackend.modules.backoffice.vendor.VendorPriceHistoryRepository vendorPriceHistory) {
         this.vendors = vendors; this.vendorPrices = vendorPrices;
         this.inventory=inventory;this.company=company;
         this.productRepository = productRepository;
@@ -79,9 +79,9 @@ public class ProductService {
         this.vendorPriceHistory=vendorPriceHistory;
     }
     ProductService(ProductRepository products,CategoryRepository categories,SecurityUtil security,UploadService uploads,UploadRepository uploadRepository,
-            ProductReviewService reviews,com.astraval.ecommercebackend.modules.backoffice.InventoryService inventory,
-            com.astraval.ecommercebackend.modules.backoffice.CompanyService company,com.astraval.ecommercebackend.modules.backoffice.VendorRepository vendors,
-            com.astraval.ecommercebackend.modules.backoffice.VendorProductPriceRepository vendorPrices) {
+            ProductReviewService reviews,com.astraval.ecommercebackend.modules.backoffice.inventory.InventoryService inventory,
+            com.astraval.ecommercebackend.modules.backoffice.company.CompanyService company,com.astraval.ecommercebackend.modules.backoffice.vendor.VendorRepository vendors,
+            com.astraval.ecommercebackend.modules.backoffice.vendor.VendorProductPriceRepository vendorPrices) {
         this(products,categories,security,uploads,uploadRepository,reviews,inventory,company,vendors,vendorPrices,null,null);
     }
 
@@ -147,7 +147,7 @@ public class ProductService {
         product.setCreatedBy(actorUserId);
         product.setCreatedDt(LocalDateTime.now());
         Product savedProduct = productRepository.save(product);
-        var supplierProduct = new com.astraval.ecommercebackend.modules.backoffice.VendorProductPrice();
+        var supplierProduct = new com.astraval.ecommercebackend.modules.backoffice.vendor.VendorProductPrice();
         supplierProduct.setVendorId(vendor.getId());
         supplierProduct.setProductId(savedProduct.getProductId());
         supplierProduct.setVendorProductName(request.vendorProductName().trim());
@@ -156,7 +156,7 @@ public class ProductService {
         supplierProduct.setUnitPrice(request.purchaseUnitPrice());
         vendorPrices.save(supplierProduct);
         if(vendorPriceHistory!=null) { // The production repository is always present; direct legacy unit tests may omit it.
-            var history=new com.astraval.ecommercebackend.modules.backoffice.VendorPriceHistory();
+            var history=new com.astraval.ecommercebackend.modules.backoffice.vendor.VendorPriceHistory();
             history.setVendorId(vendor.getId());history.setProductId(savedProduct.getProductId());history.setNewUnitPrice(request.purchaseUnitPrice());history.setChangedBy(actorUserId);
             vendorPriceHistory.save(history);
         }
@@ -195,7 +195,7 @@ public class ProductService {
 
         Product saved=productRepository.save(product);
         if(oldSellingPrice==null||oldSellingPrice.compareTo(request.price())!=0){
-            if(customerPriceHistory!=null){var history=new com.astraval.ecommercebackend.modules.backoffice.CustomerPriceHistory();history.setProductId(productId);history.setOldPrice(oldSellingPrice);history.setNewPrice(request.price());history.setChangedBy(actorUserId);customerPriceHistory.save(history);}
+            if(customerPriceHistory!=null){var history=new com.astraval.ecommercebackend.modules.backoffice.customer.CustomerPriceHistory();history.setProductId(productId);history.setOldPrice(oldSellingPrice);history.setNewPrice(request.price());history.setChangedBy(actorUserId);customerPriceHistory.save(history);}
         }
         return toProductResponse(saved);
     }

@@ -1,6 +1,6 @@
 import { useParams } from "react-router-dom";
 import ProductDetailView from "../../product/views/ProductDetailView";
-import { useData } from "../../backoffice/hooks";
+import { useData } from "../../backoffice/shared/hooks";
 import { calculateProfit } from "../utils/profitCalculator";
 export default function AdminUpdateProductView(){
  const {productId}=useParams(),policy=useData(`/admin/products/${productId}/profit-policy`),value=policy.data?calculateProfit({purchaseCost:policy.data.purchaseCost,sellingPrice:policy.data.sellingPrice,feePercentage:policy.data.feePercentage}):null;

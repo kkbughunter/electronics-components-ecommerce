@@ -28,13 +28,13 @@ class ProductTransferTests {
     @Autowired ProductTransferService transfer;
     @Autowired ProductRepository products;
     @Autowired WebApplicationContext context;
-    @Autowired com.astraval.ecommercebackend.modules.backoffice.VendorRepository vendors;
+    @Autowired com.astraval.ecommercebackend.modules.backoffice.vendor.VendorRepository vendors;
     @Autowired com.astraval.ecommercebackend.modules.category.CategoryRepository categories;
     @Autowired com.astraval.ecommercebackend.modules.upload.UploadRepository uploads;
     private Long vendorId;
     private Integer categoryId;
     @org.junit.jupiter.api.BeforeEach void setupSupplier() {
-        var vendor = new com.astraval.ecommercebackend.modules.backoffice.Vendor(); vendor.setName("CSV supplier");
+        var vendor = new com.astraval.ecommercebackend.modules.backoffice.vendor.Vendor(); vendor.setName("CSV supplier");
         vendorId = vendors.save(vendor).getId();
         var category = new com.astraval.ecommercebackend.modules.category.Category(); category.setCategoryName("Boards");
         categoryId = categories.save(category).getCategoryId();
@@ -94,7 +94,7 @@ class ProductTransferTests {
     }
 
     @Test void creationVendorLookupExposesOnlyActiveIdsAndNamesToStaff() throws Exception {
-        var inactive = new com.astraval.ecommercebackend.modules.backoffice.Vendor();
+        var inactive = new com.astraval.ecommercebackend.modules.backoffice.vendor.Vendor();
         inactive.setName("Inactive supplier"); inactive.setActive(false); vendors.save(inactive);
         var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         for (String role : List.of("ADMIN", "SUPER_ADMIN")) {

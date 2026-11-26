@@ -1,7 +1,7 @@
 import OrderProgress from "../../../core/components/OrderProgress";
 import { orderStatusLabel } from "../../../core/utils/orderProgress";
-import TaxBreakdown from "../../backoffice/TaxBreakdown";
-import BillDownloadButton from "../../backoffice/BillDownloadButton";
+import TaxBreakdown from "../../backoffice/billing/TaxBreakdown";
+import BillDownloadButton from "../../backoffice/billing/BillDownloadButton";
 import { useEffect, useMemo, useState } from "react";
 import orderApi from "../../../core/api/orderApi";
 import { Link } from "react-router-dom";

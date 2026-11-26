@@ -1,4 +1,10 @@
 package com.astraval.ecommercebackend.modules.product;
+import com.astraval.ecommercebackend.modules.backoffice.company.CompanyService;
+import com.astraval.ecommercebackend.modules.backoffice.inventory.InventoryService;
+import com.astraval.ecommercebackend.modules.backoffice.vendor.Vendor;
+import com.astraval.ecommercebackend.modules.backoffice.vendor.VendorProductPrice;
+import com.astraval.ecommercebackend.modules.backoffice.vendor.VendorProductPriceRepository;
+import com.astraval.ecommercebackend.modules.backoffice.vendor.VendorRepository;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -10,7 +16,6 @@ import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.astraval.ecommercebackend.modules.product.dto.CreateProductRequest;
-import com.astraval.ecommercebackend.modules.backoffice.*;
 import com.astraval.ecommercebackend.modules.category.CategoryRepository;
 import com.astraval.ecommercebackend.modules.product.review.ProductReviewService;
 import com.astraval.ecommercebackend.modules.product.review.dto.ProductReviewSummary;

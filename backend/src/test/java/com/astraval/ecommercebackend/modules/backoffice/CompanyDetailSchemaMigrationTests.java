@@ -1,4 +1,7 @@
 package com.astraval.ecommercebackend.modules.backoffice;
+import com.astraval.ecommercebackend.modules.backoffice.company.CompanyDetail;
+import com.astraval.ecommercebackend.modules.backoffice.company.CompanyDetailRepository;
+import com.astraval.ecommercebackend.modules.backoffice.company.CompanyService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

@@ -22,7 +22,7 @@ public class GatewaySettingsService {
     /** Compatibility constructor for callers compiled against the former company-wide fee policy. */
     @Autowired
     public GatewaySettingsService(GatewaySettingRepository repository, RazorpayProperties razorpay, CashfreeProperties cashfree,
-            com.astraval.ecommercebackend.modules.backoffice.CompanyService ignoredCompanyFeePolicy) {
+            com.astraval.ecommercebackend.modules.backoffice.company.CompanyService ignoredCompanyFeePolicy) {
         this(repository, razorpay, cashfree);
     }
 

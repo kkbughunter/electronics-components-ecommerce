@@ -6,8 +6,8 @@ import java.util.Optional;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 import com.astraval.ecommercebackend.common.exception.BadRequestException;
-import com.astraval.ecommercebackend.modules.backoffice.CompanyDetail;
-import com.astraval.ecommercebackend.modules.backoffice.CompanyService;
+import com.astraval.ecommercebackend.modules.backoffice.company.CompanyDetail;
+import com.astraval.ecommercebackend.modules.backoffice.company.CompanyService;
 
 class GatewaySettingsServiceTests {
     private final GatewaySettingRepository repository = mock(GatewaySettingRepository.class);

@@ -1,10 +1,10 @@
-import CompanyView from "../backoffice/CompanyView";
-import VendorsView, { VendorDetailView } from "../backoffice/VendorsView";
-import VendorItemsView, { VendorItemDetailView } from "../backoffice/VendorItemsView";
-import PurchasesView from "../backoffice/PurchasesView";
-import CustomersView from "../backoffice/CustomersView";
-import SalesView from "../backoffice/SalesView";
-import PriceChangesView from "../backoffice/PriceChangesView";
+import CompanyView from "../backoffice/company/CompanyView";
+import VendorsView, { VendorDetailView } from "../backoffice/vendors/VendorsView";
+import VendorItemsView, { VendorItemDetailView } from "../backoffice/vendors/VendorItemsView";
+import PurchasesView from "../backoffice/purchasing/PurchasesView";
+import CustomersView from "../backoffice/customers/CustomersView";
+import SalesView from "../backoffice/sales/SalesView";
+import PriceChangesView from "../backoffice/pricing/PriceChangesView";
 import { Navigate } from "react-router-dom";
 import { createElement } from "react";
 import AdminCategoriesView from "./views/AdminCategoriesView";

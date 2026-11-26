@@ -1,4 +1,7 @@
 package com.astraval.ecommercebackend.modules.backoffice;
+import com.astraval.ecommercebackend.modules.backoffice.company.DeliveryPricingService;
+import com.astraval.ecommercebackend.modules.backoffice.company.DeliveryRate;
+import com.astraval.ecommercebackend.modules.backoffice.company.DeliveryRateRepository;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;

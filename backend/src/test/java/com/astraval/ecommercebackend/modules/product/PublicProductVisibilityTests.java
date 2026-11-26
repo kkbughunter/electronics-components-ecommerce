@@ -19,10 +19,10 @@ class PublicProductVisibilityTests {
     private final ProductReviewService reviews = mock(ProductReviewService.class);
     private final ProductService service = new ProductService(products, mock(CategoryRepository.class), security,
             uploads, mock(UploadRepository.class), reviews,
-            mock(com.astraval.ecommercebackend.modules.backoffice.InventoryService.class),
-            mock(com.astraval.ecommercebackend.modules.backoffice.CompanyService.class),
-            mock(com.astraval.ecommercebackend.modules.backoffice.VendorRepository.class),
-            mock(com.astraval.ecommercebackend.modules.backoffice.VendorProductPriceRepository.class));
+            mock(com.astraval.ecommercebackend.modules.backoffice.inventory.InventoryService.class),
+            mock(com.astraval.ecommercebackend.modules.backoffice.company.CompanyService.class),
+            mock(com.astraval.ecommercebackend.modules.backoffice.vendor.VendorRepository.class),
+            mock(com.astraval.ecommercebackend.modules.backoffice.vendor.VendorProductPriceRepository.class));
 
     @Test void publicCannotOpenInactiveProductButSuperAdminCan() {
         Product inactive = product(22L, false);
