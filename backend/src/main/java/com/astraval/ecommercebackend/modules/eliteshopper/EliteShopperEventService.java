@@ -7,6 +7,7 @@ import java.time.*;
 import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 
 import com.astraval.ecommercebackend.common.exception.*;
 import com.astraval.ecommercebackend.modules.product.*;
@@ -33,24 +34,27 @@ public class EliteShopperEventService {
         return response(event);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.SERIALIZABLE)
     public EventResponse update(long id, UpdateEventRequest request) {
         var event = locked(id);
         if (event.getStatus() == EliteShopperEventStatus.COMPLETED || event.getStatus() == EliteShopperEventStatus.CANCELLED)
             throw new BadRequestException("Completed or cancelled events cannot be edited");
+        if (event.getStatus() == EliteShopperEventStatus.PUBLISHED && !event.getEndAt().isAfter(Instant.now()))
+            throw new BadRequestException("Expired events cannot be edited");
         validate(request.startAt(), request.endAt(), request.prizes());
         apply(event, request.name(), request.description(), request.startAt(), request.endAt(), request.showAmounts());
+        if (event.getStatus() == EliteShopperEventStatus.PUBLISHED) validatePublication(event);
         replacePrizes(event, request.prizes());
         return response(events.save(event));
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.SERIALIZABLE)
     public EventResponse transition(long id, EliteShopperEventStatus target) {
         var event = locked(id); var current = event.getStatus();
         boolean valid = current == EliteShopperEventStatus.DRAFT && (target == EliteShopperEventStatus.PUBLISHED || target == EliteShopperEventStatus.CANCELLED)
                 || current == EliteShopperEventStatus.PUBLISHED && (target == EliteShopperEventStatus.COMPLETED || target == EliteShopperEventStatus.CANCELLED);
         if (!valid) throw new BadRequestException("Invalid event status transition");
-        if (target == EliteShopperEventStatus.PUBLISHED) { validatePublication(event); event.setPublishedAt(Instant.now()); }
+        if (target == EliteShopperEventStatus.PUBLISHED) { validatePublication(event); validateActivePrizeProducts(event); event.setPublishedAt(Instant.now()); }
         event.setStatus(target); return response(events.save(event));
     }
 
@@ -74,6 +78,7 @@ public class EliteShopperEventService {
     }
 
     private void validatePublication(EliteShopperEvent event) {
+        if(!event.getEndAt().isAfter(Instant.now())) throw new BadRequestException("Expired events cannot be published");
         var others = events.findAll().stream().filter(e -> !Objects.equals(e.getId(), event.getId()))
                 .filter(e -> e.getStatus() == EliteShopperEventStatus.PUBLISHED || e.getStatus() == EliteShopperEventStatus.COMPLETED).toList();
         if (others.stream().anyMatch(e -> !event.getEndAt().isBefore(e.getStartAt()) && !event.getStartAt().isAfter(e.getEndAt())))
@@ -85,12 +90,19 @@ public class EliteShopperEventService {
 
     private void replacePrizes(EliteShopperEvent event, List<PrizeInput> inputs) {
         prizes.deleteByEventId(event.getId());
+        prizes.flush();
         for (var input : inputs) {
             Product product = products.findById(input.productId()).filter(p -> Boolean.TRUE.equals(p.getIsActive()))
                     .orElseThrow(() -> new BadRequestException("Prize products must be active"));
             var prize = new EliteShopperPrize(); prize.setEvent(event); prize.setPosition(input.position());
             prize.setQualifyingAmount(input.qualifyingAmount()); prize.setPrizeText(input.prizeText().trim()); prize.setProduct(product); prizes.save(prize);
         }
+    }
+
+    private void validateActivePrizeProducts(EliteShopperEvent event) {
+        var configured=prizes.findByEventIdOrderByPositionAsc(event.getId());
+        if(configured.size()!=3||configured.stream().anyMatch(p->!Boolean.TRUE.equals(p.getProduct().getIsActive())))
+            throw new BadRequestException("Elite Shopper requires three active prize products");
     }
 
     private void apply(EliteShopperEvent event, String name, String description, Instant start, Instant end, boolean show) {

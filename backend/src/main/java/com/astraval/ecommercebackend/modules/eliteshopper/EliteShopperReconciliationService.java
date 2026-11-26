@@ -13,7 +13,6 @@ import com.astraval.ecommercebackend.modules.payment.*;
 
 @Service
 public class EliteShopperReconciliationService {
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Kolkata");
     private static final Set<PaymentTransactionStatus> SUCCESS = EnumSet.of(PaymentTransactionStatus.SUCCESS, PaymentTransactionStatus.CAPTURED, PaymentTransactionStatus.PAID);
     private static final Set<OrderStatus> EXCLUDED = EnumSet.of(OrderStatus.CANCELLED, OrderStatus.RETURNED, OrderStatus.REFUND_IN_PROCESS, OrderStatus.REFUNDED);
     private final EliteShopperEventRepository events; private final EliteShopperPrizeRepository prizes;
@@ -32,16 +31,21 @@ public class EliteShopperReconciliationService {
         var configured=prizes.findByEventIdOrderByPositionAsc(eventId);
         if(configured.size()!=3) throw new BadRequestException("Elite Shopper event requires three prizes");
         var rules=new EventRules(configured.get(0).getQualifyingAmount(),configured.get(1).getQualifyingAmount(),configured.get(2).getQualifyingAmount());
+        var candidates=payments.findEliteShopperCandidates(SUCCESS,PaymentStatus.PAID,EXCLUDED,
+                event.getEndAt().atZone(ZoneId.systemDefault()).toLocalDateTime());
+        var ids=candidates.stream().map(PaymentTransaction::getPaymentTransactionId).filter(Objects::nonNull).toList();
+        var trackingByTransaction=ids.isEmpty()?Map.<Long,List<PaymentStatusTracking>>of():tracking
+                .findByPaymentTransactionPaymentTransactionIdInOrderByEventTimeAsc(ids).stream()
+                .collect(java.util.stream.Collectors.groupingBy(t->t.getPaymentTransaction().getPaymentTransactionId()));
         Map<Long, Candidate> byOrder=new HashMap<>();
-        for(var transaction:payments.findAll()) {
+        for(var transaction:candidates) {
             var order=transaction.getOrder();
             if(order==null||order.getUser()==null||order.getPaymentStatus()!=PaymentStatus.PAID||EXCLUDED.contains(order.getStatus())||!SUCCESS.contains(transaction.getStatus())) continue;
-            Instant paidAt=successfulAt(transaction);
-            if(paidAt.isBefore(event.getStartAt())||paidAt.isAfter(event.getEndAt())) continue;
+            Instant paidAt=successfulAt(transaction,trackingByTransaction.getOrDefault(transaction.getPaymentTransactionId(),List.of()));
             var candidate=new Candidate(transaction,paidAt);
             byOrder.merge(order.getOrderId(),candidate,(a,b)->a.compareTo(b)<=0?a:b);
         }
-        var inputs=byOrder.values().stream().map(c->{var tx=c.transaction();var order=tx.getOrder();BigDecimal amount=tx.getAmount()!=null?tx.getAmount():order.getTotalAmount();
+        var inputs=byOrder.values().stream().filter(c->!c.paidAt().isBefore(event.getStartAt())&&!c.paidAt().isAfter(event.getEndAt())).map(c->{var tx=c.transaction();var order=tx.getOrder();BigDecimal amount=tx.getAmount()!=null?tx.getAmount():order.getTotalAmount();
             String name=order.getBuyerName()!=null&&!order.getBuyerName().isBlank()?order.getBuyerName():order.getUser().getEmail();
             return new QualifyingPayment(order.getUser().getUserId(),order.getCustomerId(),name,amount,c.paidAt(),tx.getPaymentTransactionId());}).toList();
         var result=engine.calculate(rules,inputs);
@@ -50,14 +54,14 @@ public class EliteShopperReconciliationService {
         return result;
     }
 
-    @Transactional public void reconcilePublished() { for(var event:events.findByStatus(EliteShopperEventStatus.PUBLISHED)) reconcile(event.getId()); }
+    @Transactional public void reconcileLiveAndCompleted() { for(var event:events.findByStatusIn(List.of(EliteShopperEventStatus.PUBLISHED,EliteShopperEventStatus.COMPLETED))) reconcile(event.getId()); }
 
-    private Instant successfulAt(PaymentTransaction transaction) {
-        return tracking.findByPaymentTransactionPaymentTransactionIdOrderByEventTimeAsc(transaction.getPaymentTransactionId()).stream()
+    private Instant successfulAt(PaymentTransaction transaction,List<PaymentStatusTracking> statusHistory) {
+        return statusHistory.stream()
                 .filter(t->SUCCESS.contains(t.getNewStatus())).map(PaymentStatusTracking::getEventTime).filter(Objects::nonNull)
                 .map(this::instant).min(Comparator.naturalOrder()).orElseGet(()->instant(transaction.getCreatedDt()));
     }
-    private Instant instant(LocalDateTime value) { return (value==null?LocalDateTime.MIN:value).atZone(BUSINESS_ZONE).toInstant(); }
+    private Instant instant(LocalDateTime value) { return value==null?Instant.EPOCH:value.atZone(ZoneId.systemDefault()).toInstant(); }
     private EliteShopperAchievement entity(EliteShopperEvent event,Standing s,Instant now){var a=new EliteShopperAchievement();a.setEvent(event);a.setUserId(s.userId());a.setCustomerId(s.customerId());a.setDisplayName(s.displayName());a.setValidPaidTotal(s.total());a.setLastPaymentAt(s.lastPaymentAt());a.setFirstCrossedAt(s.firstCrossedAt());a.setSecondCrossedAt(s.secondCrossedAt());a.setThirdCrossedAt(s.thirdCrossedAt());a.setRankPosition(s.rank());a.setPrizePosition(s.prizePosition());a.setRecalculatedAt(now);return a;}
     private record Candidate(PaymentTransaction transaction,Instant paidAt) implements Comparable<Candidate>{public int compareTo(Candidate other){int c=paidAt.compareTo(other.paidAt);return c!=0?c:Long.compare(transaction.getPaymentTransactionId(),other.transaction.getPaymentTransactionId());}}
 }

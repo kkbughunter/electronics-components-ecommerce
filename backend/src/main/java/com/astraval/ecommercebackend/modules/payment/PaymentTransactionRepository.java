@@ -2,6 +2,11 @@ package com.astraval.ecommercebackend.modules.payment;
 
 import java.util.List;
 import java.util.Optional;
+import java.time.LocalDateTime;
+import java.util.Collection;
+
+import com.astraval.ecommercebackend.modules.order.OrderStatus;
+import com.astraval.ecommercebackend.modules.order.PaymentStatus;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
@@ -19,4 +24,19 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
     List<PaymentTransaction> findByOrderOrderIdOrderByCreatedDtDesc(Long orderId);
 
     long countByOrderOrderId(Long orderId);
+
+    @org.springframework.data.jpa.repository.Query("""
+            select distinct p from PaymentTransaction p
+            join fetch p.order o
+            join fetch o.user u
+            where p.status in :successStatuses
+              and o.paymentStatus = :paidStatus
+              and o.status not in :excludedStatuses
+              and p.createdDt <= :latestCreatedAt
+            """)
+    List<PaymentTransaction> findEliteShopperCandidates(
+            @org.springframework.data.repository.query.Param("successStatuses") Collection<PaymentTransactionStatus> successStatuses,
+            @org.springframework.data.repository.query.Param("paidStatus") PaymentStatus paidStatus,
+            @org.springframework.data.repository.query.Param("excludedStatuses") Collection<OrderStatus> excludedStatuses,
+            @org.springframework.data.repository.query.Param("latestCreatedAt") LocalDateTime latestCreatedAt);
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { amountLabel, eventPhase, prizeProductPath, rankLabel, standingProgress } from "./eliteShopperViewModel.js";
+import { amountLabel, eventPhase, prizeProductPath, rankLabel, standingProgress, winnerPodium } from "./eliteShopperViewModel.js";
 
 test("hides another shopper amount when event visibility is off", () => {
   assert.equal(amountLabel(null), "Hidden");
@@ -20,4 +20,8 @@ test("builds personal progress and prize product links", () => {
 test("shows authenticated shoppers without paid orders as not ranked", () => {
   assert.equal(rankLabel(0), "Not ranked");
   assert.equal(rankLabel(7), "#7");
+});
+
+test("keeps FIFO prize winners visible independently of leaderboard rank", () => {
+  assert.deepEqual(winnerPodium([{ prizePosition: 3, rank: 15 }, { prizePosition: 1, rank: 12 }]).map(row => row.prizePosition), [1, 3]);
 });

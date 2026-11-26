@@ -22,15 +22,24 @@ public class EliteShopperQueryService {
     public List<EventSummary> list(){return events.findAllByOrderByStartAtDesc().stream().filter(this::isPublic)
             .map(e->new EventSummary(e.getSlug(),e.getName(),e.getStartAt(),e.getEndAt(),e.getStatus(),e.isShowAmounts())).toList();}
 
-    public EventDetail getForSubject(String slug,String subject,boolean admin){Long userId=subject==null?null:users.findByEmailIgnoreCase(subject).map(u->u.getUserId()).orElse(null);return get(slug,userId,admin);}
+    @Transactional
+    public EventDetail getForSubject(String slug,String subject,boolean admin){
+        Long userId=null;
+        if(subject!=null) try { userId=users.findByUserIdAndIsActiveTrue(Long.valueOf(subject)).map(u->u.getUserId()).orElse(null); }
+        catch(NumberFormatException ignored) { userId=null; }
+        return get(slug,userId,admin);
+    }
 
     @Transactional
     public EventDetail get(String slug,Long viewerUserId,boolean admin){
         var event=events.findBySlug(slug).filter(e->admin||isPublic(e)).orElseThrow(()->new ResourceNotFoundException("Elite Shopper event not found"));
-        if(event.getStatus()==EliteShopperEventStatus.PUBLISHED||event.getStatus()==EliteShopperEventStatus.COMPLETED) reconciliation.reconcile(event.getId());
+        if(event.getStatus()==EliteShopperEventStatus.PUBLISHED&&!event.getEndAt().isAfter(java.time.Instant.now())) {
+            reconciliation.reconcile(event.getId());
+            event.setStatus(EliteShopperEventStatus.COMPLETED);
+        }
         var prizeRows=prizes.findByEventIdOrderByPositionAsc(event.getId());
         var rows=achievements.findByEventIdOrderByRankPositionAsc(event.getId());
-        var leaderboard=rows.stream().limit(10).map(a->standing(a,event.isShowAmounts()||admin||Objects.equals(a.getUserId(),viewerUserId),admin||Objects.equals(a.getUserId(),viewerUserId))).toList();
+        var leaderboard=(admin?rows.stream():rows.stream().limit(10)).map(a->standing(a,event.isShowAmounts()||admin||Objects.equals(a.getUserId(),viewerUserId),admin||Objects.equals(a.getUserId(),viewerUserId))).toList();
         var winners=rows.stream().filter(a->a.getPrizePosition()!=null).sorted(Comparator.comparing(EliteShopperAchievement::getPrizePosition))
                 .map(a->standing(a,event.isShowAmounts()||admin||Objects.equals(a.getUserId(),viewerUserId),admin||Objects.equals(a.getUserId(),viewerUserId))).toList();
         MyStanding mine=viewerUserId==null?null:rows.stream().filter(a->Objects.equals(a.getUserId(),viewerUserId)).findFirst()

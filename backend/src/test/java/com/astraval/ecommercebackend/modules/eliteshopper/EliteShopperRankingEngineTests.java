@@ -37,6 +37,19 @@ class EliteShopperRankingEngineTests {
         assertEquals(List.of(7L, 8L), standings.stream().map(EliteShopperRankingEngine.Standing::userId).toList());
     }
 
+    @Test
+    void resolvesEqualCrossingTimesByTransactionIdBeforeCustomerId() {
+        var rules = new EventRules(money("15000"), money("13000"), money("10000"));
+        var at = "2026-08-01T10:00:00Z";
+
+        var standings = engine.calculate(rules, List.of(
+                payment(1, "15000", at, 20),
+                payment(9, "15000", at, 10)));
+
+        assertEquals(1, standings.stream().filter(s -> s.userId() == 9).findFirst().orElseThrow().prizePosition());
+        assertEquals(2, standings.stream().filter(s -> s.userId() == 1).findFirst().orElseThrow().prizePosition());
+    }
+
     private QualifyingPayment payment(long user, String amount, String at, long transaction) {
         return new QualifyingPayment(user, user, "Customer " + user, money(amount), Instant.parse(at), transaction);
     }

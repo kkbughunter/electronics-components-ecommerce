@@ -10,5 +10,5 @@ public class EliteShopperCompletionJob {
     private final EliteShopperReconciliationService reconciliation;
     public EliteShopperCompletionJob(EliteShopperEventService events, EliteShopperReconciliationService reconciliation) { this.events=events; this.reconciliation=reconciliation; }
     @Scheduled(fixedDelayString = "${elite-shopper.reconcile-delay-ms:60000}")
-    public void reconcile() { events.completeExpired(Instant.now()); reconciliation.reconcilePublished(); }
+    public void reconcile() { reconciliation.reconcileLiveAndCompleted(); events.completeExpired(Instant.now()); }
 }
