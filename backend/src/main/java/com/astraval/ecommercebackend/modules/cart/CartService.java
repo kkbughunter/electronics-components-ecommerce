@@ -182,7 +182,9 @@ public class CartService {
             throw new BadRequestException("Some selected cart items are no longer available. Refresh your cart.");
         }
         PaymentGateway gateway = request.gateway() == null ? PaymentGateway.RAZORPAY : request.gateway();
-        return checkoutService.start(cart, selectedCartItems, gateway, request.couponCode());
+        return request.couponCode() == null || request.couponCode().isBlank()
+                ? checkoutService.start(cart, selectedCartItems, gateway)
+                : checkoutService.start(cart, selectedCartItems, gateway, request.couponCode());
     }
 
     // Pricing acquires database locks so the quote matches the authoritative checkout calculation.

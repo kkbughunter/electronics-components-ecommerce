@@ -309,8 +309,20 @@ public void processPayment(String paymentId) {
 RAZORPAY_KEY_ID=rzp_test_xxxxx
 RAZORPAY_KEY_SECRET=your_secret_key
 RAZORPAY_WEBHOOK_SECRET=webhook_secret
+CASHFREE_CLIENT_ID=your_cashfree_app_id
+CASHFREE_CLIENT_SECRET=your_cashfree_secret
+CASHFREE_MODE=sandbox
+CASHFREE_API_VERSION=2025-01-01
 PAYMENT_TIMEOUT_MINUTES=30
 ```
+
+### Checkout gateways and fees
+
+Superadmins enable Razorpay and Cashfree independently at `/superadmin/payment-gateways`; a provider is offered only when it is both enabled and configured. Configure provider webhooks to call `/api/payments/razorpay/webhook` and `/api/payments/cashfree/webhook` respectively.
+
+The customer pays the provider-specific collection charge on the discounted order total. Razorpay is 2%, Cashfree is 1.95%, and 18% GST is calculated only on that provider charge. The base charge and its GST are rounded separately to two decimal places and snapshotted on the checkout session.
+
+Superadmins manage free-delivery-only coupons at `/superadmin/coupons`. Eligibility is revalidated by the server using the active period, merchandise minimum, enabled state, global limit, and per-customer limit. Checkout reserves a use for the same 12-minute period as inventory, removes only the delivery fee, and redeems the use only after paid order creation succeeds.
 
 ### Razorpay Client Configuration
 ```java
