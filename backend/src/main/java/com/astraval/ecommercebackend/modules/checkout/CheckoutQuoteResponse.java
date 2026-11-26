@@ -16,4 +16,8 @@ public record CheckoutQuoteResponse(
         BigDecimal paymentFeeGstPercentage,
         BigDecimal paymentFeeGstAmount,
         BigDecimal totalAmount,
-        String currency) {}
+        String currency,
+        Long couponId,
+        String couponCode,
+        BigDecimal originalShippingFee,
+        BigDecimal couponDiscountAmount) {}

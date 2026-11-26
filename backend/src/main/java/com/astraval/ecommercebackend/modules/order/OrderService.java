@@ -512,7 +512,8 @@ public class OrderService {
                 order.getPaymentStatus(),
                 order.getTotalAmount(),
                 order.getCurrency(),
-                order.getCreatedDt(), invoices.number(order.getOrderId()), order.getSource());
+                order.getCreatedDt(), invoices.number(order.getOrderId()), order.getSource(),
+                order.getCouponId(), order.getCouponCode());
     }
 
     private OrderDetailResponse toOrderDetailResponse(Order order) {
@@ -554,7 +555,8 @@ public class OrderService {
                 order.getCreatedDt(),
                 order.getModifiedDt(),
                 itemResponses,
-                trackingResponses, invoices.number(order.getOrderId()), order.getSource(), order.getBuyerAddress(), order.getDeliveryAddressSnapshot(), taxSnapshot(order));
+                trackingResponses, invoices.number(order.getOrderId()), order.getSource(), order.getBuyerAddress(),
+                order.getDeliveryAddressSnapshot(), taxSnapshot(order), order.getCouponId(), order.getCouponCode());
     }
 
     private TaxService.Quote taxSnapshot(Order order) {

@@ -73,6 +73,63 @@ public class CouponService {
         return new CouponApplication(coupon.getCouponId(), coupon.getCode(), delivery, delivery);
     }
 
+    @Transactional
+    public CouponApplication reserve(String rawCode, Long userId, BigDecimal merchandiseSubtotal,
+            BigDecimal deliveryFee, String checkoutId, Instant expiresAt, Instant requestedAt) {
+        if (checkoutId == null || checkoutId.isBlank() || expiresAt == null)
+            throw new BadRequestException("Checkout reservation details are required");
+        Instant now = requestedAt == null ? clock.instant() : requestedAt;
+        var existing = usages.findByCheckoutId(checkoutId);
+        if (existing.isPresent()) {
+            var usage = existing.get();
+            if (usage.getStatus() == CouponUsageStatus.RESERVED && usage.getExpiresAt().isAfter(now)) {
+                BigDecimal delivery = money(deliveryFee);
+                return new CouponApplication(usage.getCoupon().getCouponId(), usage.getCoupon().getCode(), delivery, delivery);
+            }
+            throw new BadRequestException("Coupon reservation is no longer active");
+        }
+        if (!expiresAt.isAfter(now)) throw new BadRequestException("Coupon reservation expiry is invalid");
+        var coupon = coupons.lockByCode(normalize(rawCode))
+                .orElseThrow(() -> new BadRequestException("Coupon code is invalid"));
+        validateEligibility(coupon, userId, money(merchandiseSubtotal), money(deliveryFee), now);
+        var usage = new CouponUsage();
+        usage.setCoupon(coupon); usage.setUserId(userId); usage.setCheckoutId(checkoutId);
+        usage.setStatus(CouponUsageStatus.RESERVED); usage.setReservedAt(now); usage.setExpiresAt(expiresAt);
+        usages.saveAndFlush(usage);
+        BigDecimal delivery = money(deliveryFee);
+        return new CouponApplication(coupon.getCouponId(), coupon.getCode(), delivery, delivery);
+    }
+
+    @Transactional
+    public void release(String checkoutId, Instant releasedAt) {
+        usages.lockByCheckoutId(checkoutId).ifPresent(usage -> {
+            if (usage.getStatus() == CouponUsageStatus.RESERVED) {
+                usage.setStatus(CouponUsageStatus.RELEASED);
+                usage.setReleasedAt(releasedAt == null ? clock.instant() : releasedAt);
+            }
+        });
+    }
+
+    @Transactional
+    public CouponUsage redeem(String checkoutId, Long orderId, Instant redeemedAt) {
+        var usage = usages.lockByCheckoutId(checkoutId)
+                .orElseThrow(() -> new ResourceNotFoundException("Coupon reservation not found"));
+        if (usage.getStatus() == CouponUsageStatus.REDEEMED) {
+            if (!Objects.equals(usage.getOrderId(), orderId))
+                throw new BadRequestException("Coupon reservation belongs to another order");
+            return usage;
+        }
+        usage.setLateRedemption(usage.getStatus() == CouponUsageStatus.RELEASED);
+        usage.setStatus(CouponUsageStatus.REDEEMED); usage.setOrderId(orderId);
+        usage.setRedeemedAt(redeemedAt == null ? clock.instant() : redeemedAt);
+        return usages.save(usage);
+    }
+
+    @Transactional
+    public int releaseExpired(Instant now) {
+        return usages.releaseExpired(now == null ? clock.instant() : now);
+    }
+
     @Transactional(readOnly = true)
     public List<CouponResponse> list() {
         Instant now = clock.instant();

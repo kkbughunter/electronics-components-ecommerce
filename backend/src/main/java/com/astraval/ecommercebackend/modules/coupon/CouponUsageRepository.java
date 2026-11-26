@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
+import jakarta.persistence.LockModeType;
 
 public interface CouponUsageRepository extends JpaRepository<CouponUsage, Long> {
     @Query("""
@@ -31,4 +32,16 @@ public interface CouponUsageRepository extends JpaRepository<CouponUsage, Long> 
 
     boolean existsByCouponCouponId(Long couponId);
     Optional<CouponUsage> findByCheckoutId(String checkoutId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from CouponUsage u where u.checkoutId = :checkoutId")
+    Optional<CouponUsage> lockByCheckoutId(@Param("checkoutId") String checkoutId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+        update CouponUsage u set u.status = com.astraval.ecommercebackend.modules.coupon.CouponUsageStatus.RELEASED,
+        u.releasedAt = :now where u.status = com.astraval.ecommercebackend.modules.coupon.CouponUsageStatus.RESERVED
+        and u.expiresAt <= :now
+        """)
+    int releaseExpired(@Param("now") Instant now);
 }

@@ -182,7 +182,7 @@ public class CartService {
             throw new BadRequestException("Some selected cart items are no longer available. Refresh your cart.");
         }
         PaymentGateway gateway = request.gateway() == null ? PaymentGateway.RAZORPAY : request.gateway();
-        return checkoutService.start(cart, selectedCartItems, gateway);
+        return checkoutService.start(cart, selectedCartItems, gateway, request.couponCode());
     }
 
     // Pricing acquires database locks so the quote matches the authoritative checkout calculation.
@@ -201,7 +201,7 @@ public class CartService {
             throw new BadRequestException("Some selected cart items are no longer available. Refresh your cart.");
         PaymentGateway provider = request.gateway() == null ? PaymentGateway.RAZORPAY : request.gateway();
         return checkoutService.quote(selected.stream().map(item -> new PlaceOrderItemRequest(
-                item.getProduct().getProductId(), item.getQuantity())).toList(), provider);
+                item.getProduct().getProductId(), item.getQuantity())).toList(), provider, request.couponCode());
     }
 
     private Cart getOrCreateCart(Long userId) {

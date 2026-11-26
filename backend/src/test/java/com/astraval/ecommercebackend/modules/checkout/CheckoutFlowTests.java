@@ -19,6 +19,7 @@ import com.astraval.ecommercebackend.modules.address.*;
 import com.astraval.ecommercebackend.modules.backoffice.*;
 import com.astraval.ecommercebackend.modules.cart.*;
 import com.astraval.ecommercebackend.modules.cart.dto.*;
+import com.astraval.ecommercebackend.modules.coupon.CouponService;
 import com.astraval.ecommercebackend.modules.order.*;
 import com.astraval.ecommercebackend.modules.payment.*;
 import com.astraval.ecommercebackend.modules.product.*;
@@ -47,6 +48,7 @@ class CheckoutFlowTests {
     @Autowired ApplicationEvents events;
     @MockitoBean CheckoutGatewayClient gateway;
     @MockitoBean GatewaySettingsService settings;
+    @MockitoBean CouponService couponService;
     @MockitoBean EmailUtil mail;
     @MockitoSpyBean InvoiceService invoiceService;
     User user;
@@ -139,6 +141,49 @@ class CheckoutFlowTests {
         assertThat(checkout.paymentFeeGstAmount()).isEqualByComparingTo("1.03");
         assertThat(checkout.totalAmount()).isEqualByComparingTo("292.75");
         verify(gateway).create(argThat(session -> session.getAmount().compareTo(new BigDecimal("292.75")) == 0), anyString());
+    }
+
+    @Test void freeDeliveryCouponDiscountsShippingBeforeProviderFeeAndFeeGst() {
+        when(couponService.validateForQuote(eq("SHIP-FREE"), eq(user.getUserId()),
+                argThat(value -> value.compareTo(new BigDecimal("200.00")) == 0),
+                argThat(value -> value.compareTo(new BigDecimal("50.00")) == 0), any()))
+                .thenReturn(new CouponService.CouponApplication(11L, "SHIP-FREE",
+                        new BigDecimal("50.00"), new BigDecimal("50.00")));
+
+        var quote = carts.quote(new CheckoutCartRequest(List.of(product.getProductId()),
+                PaymentGateway.RAZORPAY, "SHIP-FREE"));
+
+        assertThat(quote.couponCode()).isEqualTo("SHIP-FREE");
+        assertThat(quote.shippingFee()).isEqualByComparingTo("50.00");
+        assertThat(quote.discountAmount()).isEqualByComparingTo("50.00");
+        assertThat(quote.taxAmount()).isEqualByComparingTo("36.00");
+        assertThat(quote.baseTotalAmount()).isEqualByComparingTo("236.00");
+        assertThat(quote.paymentFeeAmount()).isEqualByComparingTo("4.72");
+        assertThat(quote.paymentFeeGstAmount()).isEqualByComparingTo("0.85");
+        assertThat(quote.totalAmount()).isEqualByComparingTo("241.57");
+    }
+
+    @Test void checkoutReservesCouponAndRedeemsItOnceAfterPayment() {
+        var application = new CouponService.CouponApplication(11L, "SHIP-FREE",
+                new BigDecimal("50.00"), new BigDecimal("50.00"));
+        when(couponService.reserve(eq("SHIP-FREE"), eq(user.getUserId()),
+                argThat(value -> value.compareTo(new BigDecimal("200.00")) == 0),
+                argThat(value -> value.compareTo(new BigDecimal("50.00")) == 0),
+                anyString(), any(), any())).thenReturn(application);
+
+        var checkout = carts.checkout(new CheckoutCartRequest(List.of(product.getProductId()),
+                PaymentGateway.RAZORPAY, "SHIP-FREE"));
+        assertThat(checkout.baseTotalAmount()).isEqualByComparingTo("236.00");
+        assertThat(checkout.totalAmount()).isEqualByComparingTo("241.57");
+        verify(couponService).reserve(eq("SHIP-FREE"), eq(user.getUserId()), any(), any(),
+                eq(checkout.checkoutId()), any(), any());
+
+        paid();
+        var completed = checkouts.verify(checkout.checkoutId());
+        assertThat(orders.findById(completed.order().orderId()).orElseThrow().getCouponCode()).isEqualTo("SHIP-FREE");
+        checkouts.verify(checkout.checkoutId());
+        verify(couponService, times(1)).redeem(eq(checkout.checkoutId()),
+                eq(completed.order().orderId()), any());
     }
 
     @Test void paidStockConflictIsDurableAndCanBeFulfilledAfterRestockWithoutPayingAgain() {

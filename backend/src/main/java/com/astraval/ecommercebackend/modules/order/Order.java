@@ -76,6 +76,12 @@ public class Order {
     @Column(name = "discount_amount", precision = 12, scale = 2, nullable = false)
     private BigDecimal discountAmount = BigDecimal.ZERO;
 
+    @Column(name = "coupon_id")
+    private Long couponId;
+
+    @Column(name = "coupon_code", length = 32)
+    private String couponCode;
+
     @Column(name = "total_amount", precision = 12, scale = 2, nullable = false)
     private BigDecimal totalAmount = BigDecimal.ZERO;
 

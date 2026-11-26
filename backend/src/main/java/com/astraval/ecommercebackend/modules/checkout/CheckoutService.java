@@ -1,7 +1,9 @@
 package com.astraval.ecommercebackend.modules.checkout;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -14,6 +16,7 @@ import com.astraval.ecommercebackend.common.util.SecurityUtil;
 import com.astraval.ecommercebackend.modules.cart.*;
 import com.astraval.ecommercebackend.modules.cart.dto.CartCheckoutResponse;
 import com.astraval.ecommercebackend.modules.cart.dto.CartCheckoutResponse.OrderReference;
+import com.astraval.ecommercebackend.modules.coupon.CouponService;
 import com.astraval.ecommercebackend.modules.order.*;
 import com.astraval.ecommercebackend.modules.order.dto.PlaceOrderItemRequest;
 import com.astraval.ecommercebackend.modules.payment.*;
@@ -36,15 +39,16 @@ public class CheckoutService {
     private final PaymentStatusTrackingRepository tracking;
     private final SecurityUtil security;
     private final ObjectMapper json;
+    private final CouponService coupons;
     private final TransactionTemplate transaction;
 
     public CheckoutService(CheckoutSessionRepository sessions, CheckoutQueueRepository checkoutQueue, ProductRepository products, CheckoutGatewayClient gateway,
             GatewaySettingsService settings, OrderService orders, OrderRepository orderRepository, CartRepository carts,
             PaymentTransactionRepository payments, PaymentStatusTrackingRepository tracking, SecurityUtil security,
-            ObjectMapper json, PlatformTransactionManager manager) {
+            ObjectMapper json, PlatformTransactionManager manager, CouponService coupons) {
         this.sessions=sessions; this.checkoutQueue=checkoutQueue; this.products=products; this.gateway=gateway; this.settings=settings; this.orders=orders;
         this.orderRepository=orderRepository; this.carts=carts; this.payments=payments; this.tracking=tracking;
-        this.security=security; this.json=json;
+        this.security=security; this.json=json; this.coupons=coupons;
         transaction = new TransactionTemplate(manager);
         transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -52,6 +56,11 @@ public class CheckoutService {
     /** The caller holds the cart lock, serializing repeated checkout clicks. */
     @Transactional
     public CartCheckoutResponse start(Cart cart, List<CartItem> selected, PaymentGateway provider) {
+        return start(cart, selected, provider, null);
+    }
+
+    @Transactional
+    public CartCheckoutResponse start(Cart cart, List<CartItem> selected, PaymentGateway provider, String couponCode) {
         Long userId = actor();
         if (cart.getUser() == null || !userId.equals(cart.getUser().getUserId())) throw new UnauthorizedException("This cart does not belong to you");
         // An existing payment can still succeed after a closed browser window. Reuse it, including across gateways.
@@ -78,12 +87,18 @@ public class CheckoutService {
                 throw new ConflictException("Item is currently reserved by another customer");
             throw ex;
         }
-        if (quote.getTotalAmount().compareTo(BigDecimal.ONE) < 0) throw new BadRequestException("Payment amount must be at least INR 1");
         quote.setItems(quote.getItems().stream().map(line -> new CheckoutSnapshot.Item(line.productId(),
                 selected.stream().filter(item -> item.getProduct().getProductId().equals(line.productId())).findFirst().orElseThrow().getCartItemId(),
                 line.productName(), line.quantity(), line.unitPrice(), line.lineTotal(), line.purchaseCostAtSale())).toList());
         var session = new CheckoutSession();
         session.setId(UUID.randomUUID().toString()); session.setUserId(userId); session.setCartId(cart.getCartId());
+        Instant reservationExpiry = Instant.now().plusSeconds(12 * 60);
+        if (couponCode != null && !couponCode.isBlank()) {
+            var application = coupons.reserve(couponCode, userId, quote.getSubtotalAmount(), quote.getShippingFee(),
+                    session.getId(), reservationExpiry, Instant.now());
+            applyCoupon(quote, application);
+        }
+        if (quote.getTotalAmount().compareTo(BigDecimal.ONE) < 0) throw new BadRequestException("Payment amount must be at least INR 1");
         var paymentFee = settings.feeBreakdown(provider, quote.getTotalAmount());
         session.setGateway(provider); session.setBaseAmount(quote.getTotalAmount());
         session.setPaymentFeePercentage(paymentFee.providerRate()); session.setPaymentFeeAmount(paymentFee.providerFee());
@@ -96,7 +111,7 @@ public class CheckoutService {
         var payment = gateway.create(session, quote.getContactPhone());
         session.setGatewayOrderId(payment.gatewayOrderId()); session.setPaymentSessionId(payment.paymentSessionId());
         sessions.save(session);
-        reserveStock(session, quote);
+        reserveStock(session, quote, LocalDateTime.ofInstant(reservationExpiry, ZoneId.systemDefault()));
         return view(session);
     }
 
@@ -104,20 +119,42 @@ public class CheckoutService {
     // read-write even though the quote itself does not persist a checkout session.
     @Transactional
     public CheckoutQuoteResponse quote(List<PlaceOrderItemRequest> items, PaymentGateway provider) {
+        return quote(items, provider, null);
+    }
+
+    @Transactional
+    public CheckoutQuoteResponse quote(List<PlaceOrderItemRequest> items, PaymentGateway provider, String couponCode) {
         settings.requireAvailable(provider);
-        CheckoutSnapshot quote = orders.prepareCheckout(actor(), items);
+        Long userId = actor();
+        CheckoutSnapshot quote = orders.prepareCheckout(userId, items);
+        applyCoupon(quote, couponCode, userId);
         var fee = settings.feeBreakdown(provider, quote.getTotalAmount());
         BigDecimal payable = quote.getTotalAmount().add(fee.totalCharge()).setScale(2, java.math.RoundingMode.HALF_UP);
         int totalItems = quote.getItems().stream().mapToInt(CheckoutSnapshot.Item::quantity).sum();
         return new CheckoutQuoteResponse(provider, totalItems, quote.getSubtotalAmount(), quote.getShippingFee(),
                 quote.getTaxAmount(), quote.getDiscountAmount(), quote.getTotalAmount(), fee.providerRate(),
                 fee.providerFee(), fee.feeGstRate(), fee.providerFeeGst(), payable,
-                quote.getCurrency());
+                quote.getCurrency(), quote.getCouponId(), quote.getCouponCode(), quote.getOriginalShippingFee(),
+                quote.getDiscountAmount());
     }
 
-    private void reserveStock(CheckoutSession session, CheckoutSnapshot quote) {
+    private void applyCoupon(CheckoutSnapshot quote, String couponCode, Long userId) {
+        if (couponCode == null || couponCode.isBlank()) return;
+        var application = coupons.validateForQuote(couponCode, userId, quote.getSubtotalAmount(),
+                quote.getShippingFee(), java.time.Instant.now());
+        applyCoupon(quote, application);
+    }
+
+    private void applyCoupon(CheckoutSnapshot quote, CouponService.CouponApplication application) {
+        quote.setCouponId(application.couponId()); quote.setCouponCode(application.code());
+        quote.setOriginalShippingFee(application.originalDeliveryFee());
+        quote.setDiscountAmount(application.discountAmount());
+        quote.setTotalAmount(quote.getTotalAmount().subtract(application.discountAmount())
+                .setScale(2, java.math.RoundingMode.HALF_UP));
+    }
+
+    private void reserveStock(CheckoutSession session, CheckoutSnapshot quote, LocalDateTime expiresAt) {
         var now = LocalDateTime.now();
-        var expiresAt = now.plusMinutes(12);
         for (var line : quote.getItems()) {
             Long reserved = checkoutQueue.activeQuantity(line.productId(), CheckoutQueueStatus.RESERVED, now);
             var product = products.findForStockUpdate(line.productId())
@@ -190,6 +227,9 @@ public class CheckoutService {
                 throw new BadRequestException("Another completed checkout already purchased these cart items. Review this payment for a refund.");
         }
         var order = orders.finalizePaidCheckout(session.getUserId(), quote, session.getId());
+        if (quote.getCouponCode() != null)
+            coupons.redeem(session.getId(), order.orderId(),
+                    session.getPaidAt() == null ? Instant.now() : session.getPaidAt().atZone(ZoneId.systemDefault()).toInstant());
         holds.forEach(hold -> hold.setStatus(CheckoutQueueStatus.COMPLETED));
         var payment = new PaymentTransaction();
         payment.setOrder(orderRepository.getReferenceById(order.orderId())); payment.setUserId(session.getUserId());
@@ -267,6 +307,7 @@ public class CheckoutService {
         return transaction.execute(tx -> {
             var session = locked(id); authorize(session);
             if ("PENDING".equals(session.getStatus())) session.setStatus("CLOSED");
+            coupons.release(id, Instant.now());
             checkoutQueue.lockByCheckoutId(id).forEach(hold -> {
                 if (hold.getStatus() == CheckoutQueueStatus.RESERVED) hold.setStatus(CheckoutQueueStatus.CANCELLED);
             });
