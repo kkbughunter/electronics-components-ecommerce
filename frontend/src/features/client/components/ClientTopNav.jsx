@@ -181,6 +181,7 @@ export default function ClientTopNav({
             <CategoryDropdown home={home} />
             <Link to={`${home}#products`}>Shop components</Link>
             <Link to={`${home}#featured`}>Featured picks</Link>
+            <Link to="/elite-shopper">Elite Shopper</Link>
             <Link to="/legal/returns">Returns & help</Link>
             {showLogout && authenticated && (
               <button

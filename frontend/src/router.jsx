@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components -- this module owns the router and its root boundary */
 import { useEffect } from "react";
 import {
   Navigate,
@@ -14,6 +15,7 @@ import ClientHomeView from "./features/client/views/ClientHomeView";
 import legalRoutes from "./features/legal/routes";
 import LandingPageView from "./features/landing/views/LandingPageView";
 import productRoutes from "./features/product/routes";
+import eliteShopperRoutes from "./features/elite-shopper/routes";
 
 function AppRoot() {
   const navigate = useNavigate();
@@ -38,6 +40,7 @@ const router = createBrowserRouter([
       ...clientRoutes,
       { path: "/search", element: <ClientHomeView /> },
       ...productRoutes,
+      ...eliteShopperRoutes,
       ...legalRoutes,
       {
         path: "*",
