@@ -12,7 +12,7 @@ public class BusinessCustomerService {
     private final CustomerRepository customers;
     public BusinessCustomerService(CustomerRepository customers) {this.customers=customers;}
     public record Buyer(Long id,String firstName,String lastName,String customerType,String businessName,String email,
-        String phone,String address,String stateCode,String gstin,boolean active) {}
+        String phone,String address,String stateCode,String gstin,boolean active,java.time.LocalDateTime createdAt) {}
     public List<Buyer> list(String query) {
         String q=query==null?"":query.toLowerCase(Locale.ROOT).trim();
         return customers.findAll().stream().map(this::dto).filter(c->(c.firstName()+" "+c.lastName()+" "+c.businessName()+" "+c.phone()+" "+c.email()).toLowerCase(Locale.ROOT).contains(q)).toList();
@@ -35,6 +35,6 @@ public class BusinessCustomerService {
         return new Buyer(c.getCustomerId(),c.getFirstName(),c.getLastName(),c.getCustomerType()==null?"ONLINE":c.getCustomerType(),c.getBusinessName(),
             c.getContactEmail()!=null?c.getContactEmail():user==null?null:user.getEmail(),c.getContactPhone()!=null?c.getContactPhone():user==null?null:user.getPhoneNumber(),
             c.getBusinessAddress()!=null?c.getBusinessAddress():address==null?null:String.join(", ",java.util.stream.Stream.of(address.getLine1(),address.getLine2(),address.getCity(),address.getState(),address.getPostalCode()).filter(Objects::nonNull).toList()),
-            c.getStateCode()!=null?c.getStateCode():address==null?null:States.code(address.getState()),c.getGstin(),Boolean.TRUE.equals(c.getIsActive()));
+            c.getStateCode()!=null?c.getStateCode():address==null?null:States.code(address.getState()),c.getGstin(),Boolean.TRUE.equals(c.getIsActive()),c.getCreatedAt());
     }
 }

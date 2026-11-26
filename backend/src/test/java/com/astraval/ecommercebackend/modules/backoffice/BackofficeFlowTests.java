@@ -133,6 +133,9 @@ class BackofficeFlowTests {
     private BusinessCustomerService.Buyer buyer() {
         return customers.save(null,new CustomerInput("Maker",null,"LOCAL",null,null,"9999999999","Billing Chennai","33",null,true));
     }
+    @Test void backofficeCustomerIncludesRegistrationTimestampForAnalytics() {
+        assertThat(buyer().createdAt()).isNotNull();
+    }
     private SaleInput sale(Product p,Long customer,int quantity,String price,String key) {
         return new SaleInput(key,customer,List.of(new SaleLine(p.getProductId(),quantity,new BigDecimal(price))),BigDecimal.ZERO,"Negotiated","33",null);
     }

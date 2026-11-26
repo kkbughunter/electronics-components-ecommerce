@@ -42,6 +42,24 @@ const NAV_GROUPS = [
     ],
   },
   {
+    key: "storefront",
+    label: "Storefront",
+    items: [
+      {
+        key: "sliders",
+        label: "Sliders",
+        path: "/superadmin/sliders",
+        icon: "M4 5h16v12H4V5zm3 3v6l4-3 3 2 3-3v4H7V8zm2 11h6v2H9v-2z",
+      },
+      {
+        key: "mainBanners",
+        label: "Main Banners",
+        path: "/superadmin/main-banners",
+        icon: "M3 4h18v15H3V4zm2 2v8l4-4 3 3 3-4 4 5V6H5zm4 11h6v2H9v-2z",
+      },
+    ],
+  },
+  {
     key: "operations",
     label: "Operations",
     items: [
@@ -56,6 +74,12 @@ const NAV_GROUPS = [
         label: "Coupons",
         path: "/superadmin/coupons",
         icon: "M4 7a3 3 0 0 0 3-3h13v5a3 3 0 0 0 0 6v5H7a3 3 0 0 0-3-3V7zm7-1v12m4-12v12",
+      },
+      {
+        key: "paymentGateways",
+        label: "Payment Policy",
+        path: "/superadmin/payment-gateways",
+        icon: "M3 5h18v14H3V5zm2 3h14V7H5v1zm0 3v6h14v-6H5zm2 3h5v2H7v-2z",
       },
       {
         key: "reports",
@@ -77,6 +101,7 @@ const DEFAULT_EXPANDED_GROUPS = {
   dashboard: true,
   backoffice: false,
   catalog: true,
+  storefront: true,
   operations: true,
   setup: false,
 };
