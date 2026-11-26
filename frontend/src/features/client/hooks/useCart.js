@@ -204,7 +204,7 @@ const useCart = ({ enabled = true } = {}) => {
     }
   };
 
-  const checkout = async (productIds = [], gateway) => {
+  const checkout = async (productIds = [], gateway, couponCode = "") => {
     if (!enabled) {
       return;
     }
@@ -216,7 +216,7 @@ const useCart = ({ enabled = true } = {}) => {
     setError("");
     setSuccess("");
     try {
-      const response = await cartApi.checkout({ productIds, gateway });
+      const response = await cartApi.checkout({ productIds, gateway, couponCode: couponCode || null });
       const session = response?.data?.data;
       const result = await completeCheckoutPayment(session);
       setSuccess(checkoutMessage(result));

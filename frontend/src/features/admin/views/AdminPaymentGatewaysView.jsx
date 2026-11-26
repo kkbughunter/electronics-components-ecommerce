@@ -37,6 +37,7 @@ export default function AdminPaymentGatewaysView() {
           {gateway.configured ? "Credentials configured" : "Credentials not configured — contact the development team."}
         </p>
         <p className="text-sm text-slate-600">{gateway.available ? "Available at checkout" : "Unavailable at checkout"}</p>
+        <p className="text-sm font-medium text-slate-700">Customer fee: {Number(gateway.feePercentage || 0)}% + {Number(gateway.feeGstPercentage || 18)}% GST on the fee only</p>
         <label className="flex items-center gap-3 text-sm font-semibold">
           <input type="checkbox" role="switch" checked={gateway.enabled}
             disabled={!!saving || (!gateway.configured && !gateway.enabled)} onChange={() => toggle(gateway)} />

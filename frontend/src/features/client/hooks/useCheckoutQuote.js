@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import cartApi from "../../../core/api/cartApi";
 import getApiErrorMessage from "../../../core/utils/apiError";
 
-export default function useCheckoutQuote(productIds, gateway) {
+export default function useCheckoutQuote(productIds, gateway, couponCode = "") {
   const productIdsKey = [...productIds].sort((a, b) => a - b).join(",");
   const [quote, setQuote] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -25,7 +25,7 @@ export default function useCheckoutQuote(productIds, gateway) {
       setIsLoading(true);
       setError("");
       try {
-        const response = await cartApi.getCheckoutQuote({ productIds: selectedIds, gateway });
+        const response = await cartApi.getCheckoutQuote({ productIds: selectedIds, gateway, couponCode: couponCode || null });
         if (id === requestId.current) setQuote(response?.data?.data || null);
       } catch (err) {
         if (id === requestId.current) {
@@ -40,7 +40,7 @@ export default function useCheckoutQuote(productIds, gateway) {
       window.clearTimeout(timer);
       requestId.current += 1;
     };
-  }, [productIdsKey, gateway]);
+  }, [productIdsKey, gateway, couponCode]);
 
   return { quote, isLoading, error };
 }

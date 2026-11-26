@@ -6,7 +6,7 @@ export default function PaymentGatewaySelector({ gateways, selectedGateway, setS
       : !gateways.length ? <p className="text-sm text-amber-700">Online payments are currently unavailable. Please try again later.</p>
       : gateways.map((option) => <label key={option.gateway} className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 bg-white p-3 text-sm">
         <input type="radio" name="payment-gateway" value={option.gateway} checked={selectedGateway === option.gateway} onChange={() => setSelectedGateway(option.gateway)} />
-        {option.gateway === "CASHFREE" ? "Cashfree" : "Razorpay"}
+        <span>{option.gateway === "CASHFREE" ? "Cashfree" : "Razorpay"}<span className="ml-1 text-xs text-slate-500">({Number(option.feePercentage || 0)}% + 18% GST on fee)</span></span>
       </label>)}
   </fieldset>;
 }

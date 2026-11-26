@@ -8,6 +8,7 @@ import PaymentGatewaySelector from "../components/PaymentGatewaySelector";
 import ProductImage from "../components/ProductImage";
 import StoreIcon from "../components/StoreIcon";
 import useCheckoutQuote from "../hooks/useCheckoutQuote";
+import { normalizeCouponCode } from "../utils/couponCode";
 
 const formatMoney = (value) =>
   new Intl.NumberFormat("en-IN", {
@@ -33,6 +34,8 @@ const ClientCartView = () => {
   } = useCart();
   const [excludedProductIds, setExcludedProductIds] = useState([]);
   const [localQuantities, setLocalQuantities] = useState({});
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCouponCode, setAppliedCouponCode] = useState("");
   const showAddressSetupError = (error || "")
     .toLowerCase()
     .includes(
@@ -60,6 +63,7 @@ const ClientCartView = () => {
   const checkoutQuote = useCheckoutQuote(
     selectedProductIds,
     paymentOptions.selectedGateway,
+    appliedCouponCode,
   );
   const summary = checkoutQuote.quote || {
     totalItems: 0,
@@ -67,6 +71,8 @@ const ClientCartView = () => {
     shippingFee: 0,
     taxAmount: 0,
     paymentFeeAmount: 0,
+    paymentFeeGstAmount: 0,
+    discountAmount: 0,
     totalAmount: 0,
   };
   const feePercentage = Number(
@@ -310,12 +316,14 @@ const ClientCartView = () => {
                 </p>
                 <p className="store-summary-row">
                   <span>Shipping</span>
-                  <span>{formatMoney(summary.shippingFee)}</span>
+                  <span>{summary.couponCode ? <><span className="mr-2 text-slate-400 line-through">{formatMoney(summary.originalShippingFee)}</span><span className="font-semibold text-emerald-700">Free</span></> : formatMoney(summary.shippingFee)}</span>
                 </p>
+                {summary.couponCode && <p className="store-summary-row text-emerald-700"><span>Free delivery coupon ({summary.couponCode})</span><span>-{formatMoney(summary.couponDiscountAmount)}</span></p>}
                 {feePercentage > 0 && <p className="store-summary-row">
                   <span>{feeLabel} ({formattedFeePercentage}%)</span>
                   <span>{formatMoney(summary.paymentFeeAmount)}</span>
                 </p>}
+                {Number(summary.paymentFeeGstAmount || 0) > 0 && <p className="store-summary-row"><span>GST on payment fee (18%)</span><span>{formatMoney(summary.paymentFeeGstAmount)}</span></p>}
                 <p className="store-summary-row">
                   <span>Tax</span>
                   <span>{formatMoney(summary.taxAmount)}</span>
@@ -327,11 +335,18 @@ const ClientCartView = () => {
               </div>
               {checkoutQuote.isLoading && <p className="mt-3 text-xs text-slate-500">Confirming checkout amount...</p>}
               {checkoutQuote.error && <p role="alert" className="mt-3 text-xs text-red-600">{checkoutQuote.error}</p>}
+              <div className="mt-4 rounded-xl bg-slate-50 p-3">
+                <label htmlFor="coupon-code" className="text-xs font-semibold uppercase tracking-wide text-slate-600">Free delivery coupon</label>
+                <div className="mt-2 flex gap-2"><input id="coupon-code" value={couponInput} onChange={event => setCouponInput(event.target.value.toUpperCase())} placeholder="Enter code" maxLength="32" disabled={!!appliedCouponCode} className="h-10 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-sm uppercase" />
+                  {appliedCouponCode ? <button type="button" onClick={() => { setAppliedCouponCode(""); setCouponInput(""); }} className="rounded-lg border border-slate-300 px-3 text-sm font-semibold">Remove</button> : <button type="button" onClick={() => setAppliedCouponCode(normalizeCouponCode(couponInput))} disabled={!normalizeCouponCode(couponInput)} className="rounded-lg bg-slate-900 px-3 text-sm font-semibold text-white disabled:opacity-50">Apply</button>}
+                </div>
+                {appliedCouponCode && checkoutQuote.quote?.couponCode && <p className="mt-2 text-xs font-semibold text-emerald-700">{checkoutQuote.quote.couponCode} applied — delivery is free.</p>}
+              </div>
               <PaymentGatewaySelector {...paymentOptions} disabled={isMutatingCart} />
               <div className="mt-4 grid gap-2">
                 <button
                   type="button"
-                  onClick={() => checkout(selectedProductIds, paymentOptions.selectedGateway)}
+                  onClick={() => checkout(selectedProductIds, paymentOptions.selectedGateway, appliedCouponCode)}
                   disabled={isMutatingCart || !selectedProductIds.length || !paymentOptions.selectedGateway || checkoutQuote.isLoading || !checkoutQuote.quote}
                   className="h-10 rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white disabled:opacity-50"
                 >

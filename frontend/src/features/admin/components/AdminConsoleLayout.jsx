@@ -52,6 +52,12 @@ const NAV_GROUPS = [
         icon: "M4 4h16v3H4V4zm0 6h16v10H4V10zm3 3v2h10v-2H7z",
       },
       {
+        key: "coupons",
+        label: "Coupons",
+        path: "/superadmin/coupons",
+        icon: "M4 7a3 3 0 0 0 3-3h13v5a3 3 0 0 0 0 6v5H7a3 3 0 0 0-3-3V7zm7-1v12m4-12v12",
+      },
+      {
         key: "reports",
         label: "Report",
         path: "/superadmin/reports",
