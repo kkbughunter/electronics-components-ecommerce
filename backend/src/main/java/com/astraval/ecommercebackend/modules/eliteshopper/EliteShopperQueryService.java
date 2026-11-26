@@ -33,12 +33,14 @@ public class EliteShopperQueryService {
         var leaderboard=rows.stream().limit(10).map(a->standing(a,event.isShowAmounts()||admin||Objects.equals(a.getUserId(),viewerUserId),admin||Objects.equals(a.getUserId(),viewerUserId))).toList();
         var winners=rows.stream().filter(a->a.getPrizePosition()!=null).sorted(Comparator.comparing(EliteShopperAchievement::getPrizePosition))
                 .map(a->standing(a,event.isShowAmounts()||admin||Objects.equals(a.getUserId(),viewerUserId),admin||Objects.equals(a.getUserId(),viewerUserId))).toList();
-        MyStanding mine=viewerUserId==null?null:rows.stream().filter(a->Objects.equals(a.getUserId(),viewerUserId)).findFirst().map(a->mine(a,prizeRows)).orElse(null);
+        MyStanding mine=viewerUserId==null?null:rows.stream().filter(a->Objects.equals(a.getUserId(),viewerUserId)).findFirst()
+                .map(a->mine(a,prizeRows)).orElseGet(()->mine(BigDecimal.ZERO,0,null,prizeRows));
         var publicPrizes=prizeRows.stream().map(p->new Prize(p.getPosition(),p.getQualifyingAmount(),p.getPrizeText(),p.getProduct().getProductId(),p.getProduct().getName(),"/products/"+p.getProduct().getProductId())).toList();
         return new EventDetail(event.getSlug(),event.getName(),event.getDescription(),event.getStartAt(),event.getEndAt(),event.getStatus(),event.isShowAmounts(),publicPrizes,winners,leaderboard,mine);
     }
     private boolean isPublic(EliteShopperEvent e){return e.getStatus()!=EliteShopperEventStatus.DRAFT && e.getPublishedAt()!=null;}
     private Standing standing(EliteShopperAchievement a,boolean showAmount,boolean showName){return new Standing(a.getRankPosition(),showName?a.getDisplayName():mask(a.getDisplayName()),showAmount?a.getValidPaidTotal():null,a.getPrizePosition());}
-    private MyStanding mine(EliteShopperAchievement a,List<EliteShopperPrize> prizeRows){Integer next=null;BigDecimal remaining=BigDecimal.ZERO;for(var p:prizeRows.stream().sorted(Comparator.comparingInt(EliteShopperPrize::getPosition).reversed()).toList())if(a.getValidPaidTotal().compareTo(p.getQualifyingAmount())<0){next=p.getPosition();remaining=p.getQualifyingAmount().subtract(a.getValidPaidTotal());break;}return new MyStanding(a.getRankPosition(),a.getValidPaidTotal(),a.getPrizePosition(),next,remaining);}
+    private MyStanding mine(EliteShopperAchievement a,List<EliteShopperPrize> prizeRows){return mine(a.getValidPaidTotal(),a.getRankPosition(),a.getPrizePosition(),prizeRows);}
+    private MyStanding mine(BigDecimal amount,int rank,Integer prizePosition,List<EliteShopperPrize> prizeRows){Integer next=null;BigDecimal remaining=BigDecimal.ZERO;for(var p:prizeRows.stream().sorted(Comparator.comparingInt(EliteShopperPrize::getPosition).reversed()).toList())if(amount.compareTo(p.getQualifyingAmount())<0){next=p.getPosition();remaining=p.getQualifyingAmount().subtract(amount);break;}return new MyStanding(rank,amount,prizePosition,next,remaining);}
     static String mask(String name){if(name==null||name.isBlank())return "Shopper";return Arrays.stream(name.trim().split("\\s+")).map(part->part.length()<=2?part.charAt(0)+"***":part.substring(0,2)+"***").reduce((a,b)->a+" "+b).orElse("Shopper");}
 }
