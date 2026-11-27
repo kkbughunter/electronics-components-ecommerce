@@ -1228,7 +1228,7 @@ const ProductDetailView = ({ initialEditMode = false }) => {
                         <span>{rating} star</span><span className="store-rating-track"><span style={{ width: `${percent}%` }} /></span><span>{percent}%</span>
                       </button>;
                     })}
-                    <div className="store-review-invitation"><h3>Share your experience</h3><p>Help another maker choose the right component for their next project.</p>
+                    <div className="store-review-invitation">
                       {!isCustomer ? <Link className="store-cart-link" to="/login">Sign in to read reviews</Link> : reviewData?.canReview ? <a className="store-cart-link" href="#write-review">{reviewData.currentUserReview ? "Update your review" : "Write a review"}</a> : <p>Reviews are available to verified purchasers.</p>}
                     </div>
                   </aside>
