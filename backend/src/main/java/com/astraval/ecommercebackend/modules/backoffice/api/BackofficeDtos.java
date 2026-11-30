@@ -13,6 +13,9 @@ public final class BackofficeDtos {
         @NotNull @DecimalMin("0.00") @Digits(integer=10,fraction=2) BigDecimal unitPrice) {}
     public record PoInput(@NotNull Long vendorId,LocalDate expectedDate,@Size(max=1000) String notes,
         @NotEmpty @Size(max=200) List<@Valid PoLine> items) {}
+    public record PlacePurchaseInput(@NotNull @Valid PoInput order,
+        @NotNull @DecimalMin("0.00") @Digits(integer=10,fraction=2) BigDecimal deliveryPrice,
+        boolean markReceived,@NotBlank @Size(max=80) String requestKey,Long version) {}
     public record ReceiveLine(@NotNull Long purchaseOrderItemId,@NotNull Long productId,@Min(1) int quantity,
         @NotBlank @Size(max=20) String unit,@Min(1) int piecesPerUnit,@Min(1) int fulfilledOrderedPieces,
         @NotNull @DecimalMin("0.00") @Digits(integer=10,fraction=2) BigDecimal unitPrice) {}

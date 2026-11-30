@@ -46,6 +46,61 @@ class BackofficeFlowTests {
     @Autowired com.astraval.ecommercebackend.modules.product.ProductService productService;
     @MockitoBean EmailUtil mail;
     @Autowired com.astraval.ecommercebackend.modules.order.OrderRepository analyticsOrders;
+    @Autowired javax.sql.DataSource dataSource;
+    @Test void mappingPreviouslyUnmappedItemThroughHttpCommitsAndCanBePurchased() throws Exception {
+        var p=stockProduct("Unmapped ESP32",5,"10");
+        new org.springframework.jdbc.core.JdbcTemplate(dataSource).update("update products set version=null where product_id=?",p.getProductId());
+        var unaffected=stockProduct("Existing version",9,"10");
+        var jdbc=new org.springframework.jdbc.core.JdbcTemplate(dataSource);
+        jdbc.update("update products set version=7 where product_id=?",unaffected.getProductId());
+        var migration=new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(new org.springframework.core.io.ClassPathResource("db/manual/V20261128__repair_product_versions.sql"));
+        migration.execute(dataSource);
+        migration.execute(dataSource);
+        assertThat(jdbc.queryForObject("select version from products where product_id=?",Long.class,p.getProductId())).isZero();
+        assertThat(jdbc.queryForObject("select version from products where product_id=?",Long.class,unaffected.getProductId())).isEqualTo(7L);
+        assertThat(jdbc.queryForObject("select stock_quantity from products where product_id=?",Integer.class,unaffected.getProductId())).isEqualTo(9);
+        var v=purchasing.saveVendor(null,new VendorInput("Mapping supplier",null,null,null,null,"33",null,true));
+        var mvc=MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        String mapping="{\"productId\":"+p.getProductId()+",\"vendorProductName\":\"ESP32\",\"unit\":\"PCS\",\"piecesPerUnit\":1,\"unitPrice\":320,\"active\":true}";
+        mvc.perform(put("/api/admin/vendors/"+v.getId()+"/products").contentType("application/json").content(mapping))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.unitPrice").value(320));
+        mvc.perform(get("/api/admin/vendors/"+v.getId()+"/products"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].productId").value(p.getProductId()));
+        assertThat(products.findById(p.getProductId()).orElseThrow().getStockQuantity()).isEqualTo(5);
+        String purchase="{\"order\":{\"vendorId\":"+v.getId()+",\"items\":[{\"productId\":"+p.getProductId()+",\"quantity\":50,\"unit\":\"PCS\",\"piecesPerUnit\":1,\"unitPrice\":320}]},\"deliveryPrice\":0,\"markReceived\":true,\"requestKey\":\""+UUID.randomUUID()+"\"}";
+        mvc.perform(post("/api/admin/purchase-orders/place").contentType("application/json").content(purchase))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("RECEIVED"));
+        assertThat(products.findById(p.getProductId()).orElseThrow().getStockQuantity()).isEqualTo(55);
+    }
+    @Test void piecePurchaseIncludesDeliveryUpdatesVendorPriceAndReceivesOnlyOnce() {
+        var p=stockProduct("Piece purchase",5,"10");
+        var v=purchasing.saveVendor(null,new VendorInput("Piece supplier",null,null,null,null,"33",null,true));
+        purchasing.savePrice(v.getId(),new VendorPriceInput(p.getProductId(),p.getName(),"PCS",1,new BigDecimal("10"),true));
+        var data=new PoInput(v.getId(),null,null,List.of(new PoLine(p.getProductId(),50,"PCS",1,new BigDecimal("12"))));
+        var request=new PlacePurchaseInput(data,new BigDecimal("400"),true,UUID.randomUUID().toString(),null);
+        var order=purchasing.place(null,request);
+        assertThat(order.getStatus()).isEqualTo("RECEIVED");
+        assertThat(order.getTotal()).isEqualByComparingTo("1000");
+        assertThat(order.getDeliveryPrice()).isEqualByComparingTo("400");
+        assertThat(products.findById(p.getProductId()).orElseThrow().getStockQuantity()).isEqualTo(55);
+        assertThat(purchasing.prices(v.getId()).getFirst().getUnitPrice()).isEqualByComparingTo("12");
+        assertThat(purchasing.place(null,request).getId()).isEqualTo(order.getId());
+        assertThat(products.findById(p.getProductId()).orElseThrow().getStockQuantity()).isEqualTo(55);
+        assertThatThrownBy(()->purchasing.place(order.getId(),new PlacePurchaseInput(data,BigDecimal.ZERO,false,UUID.randomUUID().toString(),order.getVersion()))).hasMessageContaining("unreceived");
+    }
+    @Test void unreceivedPurchaseCanBeEditedAndThenReceived() {
+        var p=stockProduct("Unreceived piece",5,"10");
+        var v=purchasing.saveVendor(null,new VendorInput("Unreceived supplier",null,null,null,null,"33",null,true));
+        purchasing.savePrice(v.getId(),new VendorPriceInput(p.getProductId(),p.getName(),"PCS",1,new BigDecimal("10"),true));
+        var data=new PoInput(v.getId(),null,null,List.of(new PoLine(p.getProductId(),50,"PCS",1,new BigDecimal("12"))));
+        var order=purchasing.place(null,new PlacePurchaseInput(data,new BigDecimal("400"),false,UUID.randomUUID().toString(),null));
+        assertThat(order.getStatus()).isEqualTo("ORDERED");
+        assertThat(products.findById(p.getProductId()).orElseThrow().getStockQuantity()).isEqualTo(5);
+        var current=purchasing.get(order.getId());
+        purchasing.place(order.getId(),new PlacePurchaseInput(data,new BigDecimal("200"),true,UUID.randomUUID().toString(),current.getVersion()));
+        assertThat(products.findById(p.getProductId()).orElseThrow().getStockQuantity()).isEqualTo(55);
+        assertThat(purchasing.get(order.getId()).getTotal()).isEqualByComparingTo("800");
+    }
     @Test void vendorAnalyticsNormalizesBoxesAndExcludesUnpaidAndCancelledSales() throws Exception {
         var product=stockProduct("Analytics component",20,"1");
         var vendor=purchasing.saveVendor(null,new VendorInput("Analytics supplier",null,null,null,null,"33",null,true));

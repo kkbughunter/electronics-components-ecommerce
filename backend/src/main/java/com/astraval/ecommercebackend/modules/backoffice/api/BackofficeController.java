@@ -36,6 +36,8 @@ public class BackofficeController {
     @GetMapping("/api/admin/vendors/{id}/products") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object prices(@PathVariable Long id){return ok(purchasing.prices(id));}
     @PutMapping("/api/admin/vendors/{id}/products") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object price(@PathVariable Long id,@Valid @RequestBody VendorPriceInput input){return ok(purchasing.savePrice(id,input));}
     @GetMapping("/api/admin/purchase-orders") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object purchases(@RequestParam(defaultValue="0") int page){return ok(purchasing.list(page));}
+    @PostMapping("/api/admin/purchase-orders/place") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object placePurchase(@Valid @RequestBody PlacePurchaseInput input){return ok(purchasing.place(null,input));}
+    @PutMapping("/api/admin/purchase-orders/{id}/place") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object editPlacedPurchase(@PathVariable Long id,@Valid @RequestBody PlacePurchaseInput input){return ok(purchasing.place(id,input));}
     @GetMapping("/api/admin/purchase-orders/{id}") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object purchase(@PathVariable Long id){return ok(purchasing.get(id));}
     @PostMapping("/api/admin/purchase-orders") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object createPurchase(@Valid @RequestBody PoInput input){return ok(purchasing.save(null,input));}
     @PutMapping("/api/admin/purchase-orders/{id}") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object updatePurchase(@PathVariable Long id,@Valid @RequestBody PoInput input){return ok(purchasing.save(id,input));}

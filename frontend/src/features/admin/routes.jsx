@@ -2,6 +2,8 @@ import CompanyView from "../backoffice/company/CompanyView";
 import VendorsView, { VendorDetailView } from "../backoffice/vendors/VendorsView";
 import VendorItemsView, { VendorItemDetailView } from "../backoffice/vendors/VendorItemsView";
 import PurchasesView from "../backoffice/purchasing/PurchasesView";
+import PurchaseOrderEditorView from "../backoffice/purchasing/PurchaseOrderEditorView";
+import PurchaseOrderDetailsView from "../backoffice/purchasing/PurchaseOrderDetailsView";
 import CustomersView from "../backoffice/customers/CustomersView";
 import SalesView from "../backoffice/sales/SalesView";
 import PriceChangesView from "../backoffice/pricing/PriceChangesView";
@@ -30,6 +32,9 @@ const superAdminPages = [
   ["vendor-items", VendorItemsView],
   ["vendor-items/:productId", VendorItemDetailView],
   ["purchases", PurchasesView],
+  ["purchases/new", PurchaseOrderEditorView],
+  ["purchases/:orderId", PurchaseOrderDetailsView],
+  ["purchases/:orderId/edit", PurchaseOrderEditorView],
   ["price-changes", PriceChangesView],
   ["products", AdminProductsView],
   ["products/new", AdminCreateProductView],

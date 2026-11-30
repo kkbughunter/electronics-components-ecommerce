@@ -19,6 +19,7 @@ const NAV_GROUPS = [
       ["customers", "Customers", "customers"],
       ["vendors", "Vendors", "vendors"],
       ["vendorItems", "Vendor items", "vendor-items"],
+      ["purchases", "Purchase order", "purchases"],
       ["priceChanges", "Price changes", "price-changes"],
       ["setup", "Setup", "company"],
     ].map(([key, label, path]) => ({ key, label, path: `/superadmin/${path}`, icon: "M4 4h16v3H4V4zm0 6h16v10H4V10zm3 3v2h10v-2H7z", ...(key === "setup" ? { children: SETUP_ITEMS } : {}) })),
@@ -220,18 +221,7 @@ const AdminConsoleLayout = ({
                 className={`mb-6 flex items-center ${isSidebarCollapsed ? "justify-center" : "gap-2"}`}
               >
                 <div className="h-8 w-8 rounded-lg bg-blue-600" />
-                {!isSidebarCollapsed ? (
-                  <div>
-                    <p className="text-base font-semibold text-[#0f172a]">
-                      Villpo
-                    </p>
-                    <p className="text-[11px] text-[#667085]">
-                      {authMeta?.roles?.includes("SUPER_ADMIN")
-                        ? "Super Admin Console"
-                        : "Admin Console"}
-                    </p>
-                  </div>
-                ) : null}
+                
               </div>
 
               <nav className="space-y-3">

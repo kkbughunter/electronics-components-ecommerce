@@ -70,6 +70,38 @@ public class PurchasingService {
         order.setVendorId(supplier.getId());order.setVendorName(supplier.getName());order.setExpectedDate(data.expectedDate());order.setNotes(data.notes());order.setTotal(total);
         if(id==null)order.setCreatedBy(actor());orders.saveAndFlush(order);if(order.getNumber()==null)order.setNumber("PO-"+String.format("%08d",order.getId()));return order;
     }
+    public PurchaseOrder place(Long id,PlacePurchaseInput input) {
+        String fingerprint=hash(input);
+        if(id==null) {
+            var previous=orders.findByCreationRequestKey(input.requestKey());
+            if(previous.isPresent()) {
+                if(!fingerprint.equals(previous.get().getCreationRequestHash()))throw new BadRequestException("Order request key already used with different details");
+                previous.get().getItems().size();return previous.get();
+            }
+        } else {
+            var existing=locked(id);
+            if(!Objects.equals(existing.getVersion(),input.version()))throw new BadRequestException("Purchase order changed; reload before editing");
+            if(existing.getReceiptCount()!=0 || !Set.of("DRAFT","ORDERED").contains(existing.getStatus()))throw new BadRequestException("Only unreceived orders can be edited");
+            existing.setStatus("DRAFT");
+        }
+        var data=input.order();
+        stock.lock(data.items().stream().map(PoLine::productId).toList());
+        for(var line:data.items()) {
+            if(line.piecesPerUnit()!=1 || !"PCS".equals(line.unit()))throw new BadRequestException("Purchase quantities must be individual pieces");
+            mapping(data.vendorId(),line.productId());
+            var mapped=prices.findByVendorIdAndProductId(data.vendorId(),line.productId()).orElseThrow();
+            savePrice(data.vendorId(),new VendorPriceInput(line.productId(),mapped.getVendorProductName(),"PCS",1,line.unitPrice(),true));
+        }
+        var order=save(id,data);
+        order.setDeliveryPrice(input.deliveryPrice());order.setTotal(order.getTotal().add(input.deliveryPrice()));
+        if(id==null){order.setCreationRequestKey(input.requestKey());order.setCreationRequestHash(fingerprint);}
+        order.setStatus("ORDERED");orders.flush();
+        if(input.markReceived()) {
+            var lines=order.getItems().stream().map(line->new ReceiveLine(line.getId(),line.getProductId(),line.getQuantity(),"PCS",1,line.getQuantity(),line.getUnitPrice())).toList();
+            receive(order.getId(),new ReceiveInput("po-receive-"+order.getId(),order.getVersion(),null,null,false,lines));
+        }
+        return order;
+    }
     public PurchaseOrder submit(Long id) {var order=locked(id);if(!"DRAFT".equals(order.getStatus()))throw new BadRequestException("Only a draft can be submitted");vendor(order.getVendorId());order.setStatus("ORDERED");return order;}
     public PurchaseReceipt receive(Long id,ReceiveInput data) {
         var order=locked(id);String hash=hash(data);
