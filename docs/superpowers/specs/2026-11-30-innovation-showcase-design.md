@@ -1,7 +1,7 @@
 # Innovation Showcase and Sales Design
 
 Date: 2026-11-30
-Status: Proposed design; flexible-section approach accepted. No implementation authorized by this document alone.
+Status: Approved by the user with the proceed instruction; implemented locally. See the implementation plan for verification and deployment notes.
 
 ## Intent and confirmed direction
 
@@ -165,4 +165,4 @@ Set page title/description and canonical showcase URL. Reuse the existing produc
 
 Implementation may choose component names, precise visual styling within current branding, JSON serialization details, reasonable documented input limits, and pagination sizes. Reuse established repository conventions and avoid unrelated refactors.
 
-Actual maker names, product claims, prices, stock, supplier agreements, photographs, and biographies must be supplied by the store. No public demo products or fabricated collaborations. The deliverable at this stage is the design; implementation and deployment are separate next steps.
+Actual maker names, product claims, prices, stock, supplier agreements, photographs, and biographies must be supplied by the store. No public demo products or fabricated collaborations. The companion implementation plan records the delivered code and verification; production deployment remains a separate step.

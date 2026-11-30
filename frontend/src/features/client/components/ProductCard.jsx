@@ -1,6 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import ProductImage from "./ProductImage";
 import StoreIcon from "./StoreIcon";
+import { useInnovationLinks } from "../../innovation/InnovationLinks";
 
 const money = (value) =>
   new Intl.NumberFormat("en-IN", {
@@ -15,6 +16,8 @@ export default function ProductCard({
   isAddingToCart = false,
 }) {
   const location = useLocation();
+  const innovationLinks = useInnovationLinks();
+  const innovationSlug = innovationLinks[product.productId];
   const price = Number(product?.price || 0);
   const maxPrice = Number(product?.maxPrice || price);
   const discount =
@@ -23,7 +26,7 @@ export default function ProductCard({
   const rating = Number(product?.averageRating || 0);
   const reviewCount = Number(product?.reviewCount || 0);
   const purchaserCount = Number(product?.purchaserCount || 0);
-  const url = `/products/${product.productId}`;
+  const url = innovationSlug ? `/innovation/${innovationSlug}` : `/products/${product.productId}`;
   const productListLocation = `${location.pathname}${location.search}#products`;
   const linkState = { productListLocation };
   return (
@@ -48,7 +51,7 @@ export default function ProductCard({
       </Link>
       <div className="store-card-body">
         <p className="store-card-category">
-          {product.categoryName || "Components"}
+          {innovationSlug ? "Innovation · Maker built" : product.categoryName || "Components"}
         </p>
         <Link to={url} state={linkState} className="store-card-title">
           <h3>{product.name || "Product"}</h3>

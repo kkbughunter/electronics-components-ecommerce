@@ -44,6 +44,7 @@ export default function ClientTopNav({
   };
   const links = [
     { to: home, label: "Shop", icon: "grid", end: true },
+    { to: "/innovation", label: "Innovation", icon: "chip" },
     {
       to: customer ? "/client/orders" : "/login",
       label: "Orders",
@@ -204,6 +205,7 @@ export default function ClientTopNav({
                       aria-label="Store navigation"
                   >
                       <CategoryDropdown home={home} />
+                      <NavLink to="/innovation" className={({ isActive }) => isActive ? "font-semibold text-emerald-800" : "font-semibold"}>Innovation</NavLink>
                       <Link
                           to="/elite-shopper"
                           className="group relative inline-flex items-center gap-1.5 font-semibold text-blue-500 transition-all duration-300 hover:text-blue-900"
@@ -244,6 +246,7 @@ export default function ClientTopNav({
                           isActive &&
                           (customer ||
                               item.label === "Shop" ||
+                              item.label === "Innovation" ||
                               item.label === "Sign in")
                               ? "is-active"
                               : ""

@@ -22,6 +22,8 @@ import com.astraval.ecommercebackend.modules.upload.dto.UploadResponse;
 
 @Service
 public class UploadService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.astraval.ecommercebackend.modules.innovation.InnovationMediaReferenceRepository innovationReferences;
 
     private final UploadRepository uploadRepository;
     private final ProductRepository productRepository;
@@ -95,12 +97,15 @@ public class UploadService {
     public void deleteProductImage(Long productId, String uploadId) {
         var product = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
-        Upload upload = uploadRepository.findById(uploadId)
+        Upload upload = uploadRepository.lockById(uploadId)
                 .filter(candidate -> Boolean.TRUE.equals(candidate.getIsActive()))
                 .filter(candidate -> String.valueOf(productId).equals(candidate.getRelatedId()))
                 .filter(candidate -> UploadType.PRODUCT_IMAGE.name().equals(candidate.getUploadType()))
                 .orElseThrow(() -> new ResourceNotFoundException("Product image not found"));
 
+        if (innovationReferences != null && innovationReferences.existsByUploadUploadId(uploadId)) {
+            throw new BadRequestException("This image is used by an Innovation draft or published showcase");
+        }
         if (uploadId.equals(product.getMainImageUploadId())) {
             product.setMainImageUploadId(null);
         }

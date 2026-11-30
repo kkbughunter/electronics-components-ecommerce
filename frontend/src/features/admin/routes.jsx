@@ -23,6 +23,9 @@ import AdminReportsView from "./views/AdminReportsView";
 import AdminUpdateProductView from "./views/AdminUpdateProductView";
 import AdminCouponsView from "./views/AdminCouponsView";
 import EliteShopperAdminView from "../elite-shopper/admin/EliteShopperAdminView";
+import InnovationAdmin from "../innovation/admin/InnovationAdmin";
+import InnovationEditor from "../innovation/admin/InnovationEditor";
+import InnovationDetail from "../innovation/InnovationDetail";
 
 const superAdminPages = [
   ["", AdminHomeView],
@@ -46,6 +49,10 @@ const superAdminPages = [
   ["payment-gateways", AdminPaymentGatewaysView],
   ["coupons", AdminCouponsView],
   ["elite-shopper", EliteShopperAdminView],
+  ["innovation", InnovationAdmin],
+  ["innovation/new", InnovationEditor],
+  ["innovation/:id/edit", InnovationEditor],
+  ["innovation/:id/preview", () => <InnovationDetail preview />],
   ["reports", AdminReportsView],
 ];
 

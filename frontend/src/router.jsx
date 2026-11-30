@@ -16,6 +16,9 @@ import legalRoutes from "./features/legal/routes";
 import LandingPageView from "./features/landing/views/LandingPageView";
 import productRoutes from "./features/product/routes";
 import eliteShopperRoutes from "./features/elite-shopper/routes";
+import InnovationGallery from "./features/innovation/InnovationGallery";
+import InnovationDetail from "./features/innovation/InnovationDetail";
+import { InnovationLinksProvider } from "./features/innovation/InnovationLinks";
 
 function AppRoot() {
   const navigate = useNavigate();
@@ -24,7 +27,7 @@ function AppRoot() {
     window.addEventListener(AUTH_SESSION_EXPIRED_EVENT, expire);
     return () => window.removeEventListener(AUTH_SESSION_EXPIRED_EVENT, expire);
   }, [navigate]);
-  return <><Outlet /><ScrollRestoration /></>;
+  return <InnovationLinksProvider><Outlet /><ScrollRestoration /></InnovationLinksProvider>;
 }
 
 const router = createBrowserRouter([
@@ -41,6 +44,8 @@ const router = createBrowserRouter([
       { path: "/search", element: <ClientHomeView /> },
       ...productRoutes,
       ...eliteShopperRoutes,
+      { path: "/innovation", element: <InnovationGallery /> },
+      { path: "/innovation/:slug", element: <InnovationDetail /> },
       ...legalRoutes,
       {
         path: "*",

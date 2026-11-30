@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { safeReturnPath } from "../../innovation/model";
 import authApi from "../../../core/api/authApi";
 import { getHomePathByRole, isAuthenticated, setAuthSession } from "../../../core/auth/session";
 import getApiErrorMessage from "../../../core/utils/apiError";
@@ -24,6 +25,9 @@ const initialVerifyForm = {
 
 const useLogin = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const returnTo = safeReturnPath(searchParams.get("returnTo"));
+  const destination = getHomePathByRole() === "/client" && returnTo ? returnTo : getHomePathByRole();
   const [mode, setMode] = useState("login");
   const [loginForm, setLoginForm] = useState(initialLoginForm);
   const rememberMe = true;
@@ -35,9 +39,9 @@ const useLogin = () => {
 
   useEffect(() => {
     if (isAuthenticated()) {
-      navigate(getHomePathByRole(), { replace: true });
+      navigate(destination, { replace: true });
     }
-  }, [navigate]);
+  }, [navigate, destination]);
 
   const switchMode = (nextMode) => {
     if (nextMode === "verify" && !verifyForm.email) {
@@ -91,7 +95,7 @@ const useLogin = () => {
       setAuthSession(loginData, rememberMe);
 
       setLoginForm(initialLoginForm);
-      navigate(getHomePathByRole(), { replace: true });
+      navigate(getHomePathByRole() === "/client" && returnTo ? returnTo : getHomePathByRole(), { replace: true });
     } catch (err) {
       setError(getApiErrorMessage(err, "Login failed. Please try again."));
     } finally {
@@ -106,7 +110,7 @@ const useLogin = () => {
     try {
       const response = await authApi.googleLogin(credential, rememberMe);
       setAuthSession(response.data.data, rememberMe);
-      navigate(getHomePathByRole(), { replace: true });
+      navigate(getHomePathByRole() === "/client" && returnTo ? returnTo : getHomePathByRole(), { replace: true });
     } catch (err) {
       setError(getApiErrorMessage(err, "Google sign-in failed. Please try again."));
     } finally {

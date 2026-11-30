@@ -17,6 +17,7 @@ import StoreIcon from "../../client/components/StoreIcon";
 import useCart from "../../client/hooks/useCart";
 import { getProductListingDestination } from "../productListingNavigation";
 import ProductExternalOffers from "../components/ProductExternalOffers";
+import innovationApi from "../../innovation/api";
 
 const formatMoney = (value) =>
   new Intl.NumberFormat("en-IN", {
@@ -72,6 +73,14 @@ const ProductDetailView = ({ initialEditMode = false }) => {
   const authenticated = isAuthenticated();
   const isAdmin = authenticated && hasAnyRole(["ADMIN", "SUPER_ADMIN"]);
   const isCustomer = authenticated && hasAnyRole(["USER"]);
+  useEffect(() => {
+    if (isAdmin || initialEditMode) return;
+    let active = true;
+    innovationApi.byProduct(productId).then(project => {
+      if (active && project?.slug) navigate(`/innovation/${project.slug}`, { replace: true });
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [productId, isAdmin, initialEditMode, navigate]);
 
   const [product, setProduct] = useState(null);
   const [isLoading, setIsLoading] = useState(true);

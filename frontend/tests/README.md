@@ -1,5 +1,7 @@
 # Storefront browser checks
 
+`node tests/innovation.browser.mjs` checks the Innovation gallery and showcase at desktop/mobile widths, guest login return, failed cart additions, Buy Now selecting only the intended item, admin draft saving, section reordering, repeated previews, and publication. Set `STOREFRONT_URL` to your frontend URL (default for this script: `http://127.0.0.1:5175`). All requests and media are fixtures; no real products or payments are changed. Screenshots are saved as `innovation-*.png` in the OS temporary directory.
+
 `storefront.browser.mjs` checks responsive layouts, product image containment and broken-image fallbacks, guest browsing/auth redirects, out-of-stock actions, search races, category pagination, API failures, banner contracts, image galleries, cart interactions, and account editing.
 
 All API requests and image fixtures are intercepted in the browser. The script does not place real orders or modify the backend.

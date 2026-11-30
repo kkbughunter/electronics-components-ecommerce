@@ -46,6 +46,7 @@ const NAV_GROUPS = [
     key: "storefront",
     label: "Storefront",
     items: [
+      { key: "innovation", label: "Innovation", path: "/superadmin/innovation", icon: "M12 2a7 7 0 0 0-4 13v4h8v-4a7 7 0 0 0-4-13zm-3 19h6v2H9z" },
       {
         key: "sliders",
         label: "Sliders",

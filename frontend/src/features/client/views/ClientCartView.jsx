@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { selectedCartIds } from "../../innovation/model";
 import StoreFooter from "../components/StoreFooter";
 import ClientTopNav from "../components/ClientTopNav";
 import useCart from "../hooks/useCart";
@@ -20,6 +21,8 @@ const formatMoney = (value) =>
 const ClientCartView = () => {
   const paymentOptions = usePaymentGateways();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const buyNowId = searchParams.get("buyNow");
   const {
     cart,
     isLoadingCart,
@@ -54,9 +57,12 @@ const ClientCartView = () => {
     () => (cart?.items || []).map((item) => item.productId).filter(Boolean),
     [cart?.items],
   );
-  const selectedProductIds = allProductIds.filter(
-    (id) => !excludedProductIds.includes(id),
-  );
+  const selectedProductIds = selectedCartIds(allProductIds, excludedProductIds, buyNowId);
+  const exitBuyNow = () => {
+    if (!buyNowId) return;
+    setExcludedProductIds(allProductIds.filter(id => String(id) !== buyNowId));
+    setSearchParams({}, { replace: true });
+  };
   const isAllSelected =
     allProductIds.length > 0 &&
     selectedProductIds.length === allProductIds.length;
@@ -153,6 +159,7 @@ const ClientCartView = () => {
               {success && (
                   <p className="mb-3 text-sm text-emerald-600">{success}</p>
               )}
+              {buyNowId && <p className="mb-4 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-900">Only your selected gadget is included in this checkout. Other cart items are saved. <button className="underline" onClick={exitBuyNow}>Choose other items</button></p>}
               {isLoadingCart ? (
                   <p className="text-sm text-slate-500">Loading cart...</p>
               ) : (
@@ -165,13 +172,14 @@ const ClientCartView = () => {
                               {!!allProductIds.length && (
                                   <button
                                       type="button"
-                                      onClick={() =>
+                                      onClick={() => {
+                                          if (buyNowId) setSearchParams({}, { replace: true });
                                           setExcludedProductIds(
                                               isAllSelected
                                                   ? allProductIds
                                                   : [],
-                                          )
-                                      }
+                                          );
+                                      }}
                                       className="h-8 rounded-md border border-slate-300 px-2 text-xs font-semibold text-slate-700"
                                   >
                                       {isAllSelected
@@ -194,6 +202,7 @@ const ClientCartView = () => {
                                           <div className="flex min-w-0 flex-1 items-center gap-3">
                                               <input
                                                   type="checkbox"
+                                                  disabled={Boolean(buyNowId) && String(item.productId) !== buyNowId}
                                                   checked={selectedProductIds.includes(
                                                       item.productId,
                                                   )}

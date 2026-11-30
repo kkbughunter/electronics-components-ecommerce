@@ -45,7 +45,7 @@ public class ImageProcessingService {
         uploadRepository.saveAndFlush(upload);
 
         String sourceObjectKey = upload.getUploadedPath();
-        String objectPrefix = "products/%s/%s".formatted(upload.getRelatedId(), upload.getUploadId());
+        String objectPrefix = "%s/%s/%s".formatted("INNOVATION_IMAGE".equals(upload.getUploadType()) ? "innovation" : "products", upload.getRelatedId(), upload.getUploadId());
         String thumbnailKey = objectPrefix + "/thumbnail-320.webp";
         String mediumKey = objectPrefix + "/medium-800.webp";
         String largeKey = objectPrefix + "/large-1600.webp";
