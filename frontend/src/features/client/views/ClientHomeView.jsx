@@ -224,8 +224,8 @@ export default function ClientHomeView() {
               <span className="store-collection-art"><StoreIcon name="grid" /></span>
               <span>All Products</span>
             </button>
-            {loadingCategories ? Array.from({ length: 7 }, (_, index) => <div key={index} className="store-collection-skeleton" />) :
-              (showAllCollections ? categories : categories.slice(0, 7)).map((item, index) => (
+            {loadingCategories ? Array.from({ length: 5 }, (_, index) => <div key={index} className="store-collection-skeleton" />) :
+              (showAllCollections ? categories : categories.slice(0, 5)).map((item, index) => (
                 <button type="button" key={item.categoryId ?? item.categoryName} className="store-collection" aria-pressed={String(item.categoryId) === filters.categoryId} onClick={() => selectCategory(item.categoryId)}>
                   <span className={`store-collection-art collection-color-${index % 6}`}>
                     {item.categoryImageUrl ? <ProductImage src={item.categoryImageUrl} alt="" /> : <StoreIcon name={/sensor|wireless/i.test(item.categoryName) ? "bolt" : /tool|hardware/i.test(item.categoryName) ? "box" : /craft/i.test(item.categoryName) ? "grid" : "chip"} />}
