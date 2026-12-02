@@ -29,8 +29,8 @@ export default function ProductImageZoom({ src, alt }) {
   };
 
   return (
-    <div className="relative h-full w-full [@media(min-width:1024px)_and_(hover:hover)_and_(pointer:fine)]:cursor-crosshair" onPointerMove={move} onPointerLeave={() => setZoom(null)} onPointerCancel={() => setZoom(null)}>
-      <ProductImage src={src} alt={alt} loading="eager" className="h-full w-full object-contain" />
+    <div className="absolute inset-0 h-full w-full [@media(min-width:1024px)_and_(hover:hover)_and_(pointer:fine)]:cursor-crosshair" onPointerMove={move} onPointerLeave={() => setZoom(null)} onPointerCancel={() => setZoom(null)}>
+      <ProductImage src={src} alt={alt} loading="eager" className="h-full w-full rounded-[inherit] object-contain object-center" />
       {zoom && <>
         <span data-zoom-lens aria-hidden="true" className="pointer-events-none absolute hidden border border-blue-500 bg-blue-500/20 [@media(min-width:1024px)_and_(hover:hover)_and_(pointer:fine)]:block" style={{ left: zoom.left + zoom.x, top: zoom.top + zoom.y, width: zoom.lensWidth, height: zoom.lensHeight }} />
         <div aria-hidden="true" className="pointer-events-none absolute top-0 left-[calc(100%+55px)] z-30 hidden h-full w-full overflow-hidden rounded-xl border border-[#dfe4ec] bg-white shadow-[0_8px_28px_#17243b26] [@media(min-width:1024px)_and_(hover:hover)_and_(pointer:fine)]:block">

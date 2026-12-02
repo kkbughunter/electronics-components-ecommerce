@@ -280,11 +280,6 @@ export default function ClientHomeView() {
           {filters.categoryId && <CategoryBrowser categories={categories} category={category} loading={loadingCategories} />}
           <div className="store-section-heading">
             <div>
-              <p className="store-eyebrow">
-                {filtered
-                  ? "LET’S FIND YOUR NEXT PART"
-                  : "GOOD IDEAS NEED GREAT COMPONENTS"}
-              </p>
               <h2>
                 {filters.q
                   ? `Results for “${filters.q}”`

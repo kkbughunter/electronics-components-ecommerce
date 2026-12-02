@@ -33,8 +33,8 @@ export default function CategoryBrowser({ categories, category, loading }) {
         <p className="mb-5 text-sm text-slate-500">Choose a subcategory to find your components.</p>
         <div className="grid grid-cols-3 gap-x-4 gap-y-6 sm:grid-cols-4 lg:grid-cols-6">
           {children.map(item => <Link key={item.categoryId} to={href(item.categoryId)} className="group flex min-w-0 flex-col items-center gap-3 rounded-lg text-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-500">
-            <div className="flex h-[88px] w-[88px] shrink-0 items-center justify-center overflow-hidden rounded-full border-4 border-white bg-slate-50 p-2 ring-1 ring-slate-200 transition duration-200 group-hover:-translate-y-1 group-hover:ring-blue-300 motion-reduce:transform-none">
-              {item.categoryImageUrl ? <ProductImage src={item.categoryImageUrl} alt="" className="h-full w-full object-contain" /> : <StoreIcon name="chip" className="h-10 w-10 text-slate-400" />}
+            <div className="grid aspect-square w-full max-w-[88px] shrink-0 place-items-center overflow-hidden rounded-full border-4 border-white bg-slate-50 ring-1 ring-slate-200 transition duration-200 group-hover:-translate-y-1 group-hover:ring-blue-300 motion-reduce:transform-none max-[600px]:max-w-20 max-[600px]:border-[3px]">
+              {item.categoryImageUrl ? <ProductImage src={item.categoryImageUrl} alt="" className="h-full w-full rounded-full object-cover object-center mix-blend-multiply" /> : <StoreIcon name="chip" className="h-[48%] w-[48%] text-slate-400" />}
             </div>
             <span className="text-xs font-semibold leading-relaxed text-slate-800 group-hover:text-blue-700">{item.categoryName}</span>
           </Link>)}

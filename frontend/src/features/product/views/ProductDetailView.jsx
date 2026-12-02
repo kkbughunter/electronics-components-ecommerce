@@ -1018,9 +1018,9 @@ const ProductDetailView = ({ initialEditMode = false }) => {
             <div className="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-10 xl:gap-14">
               {/* LEFT: Image Gallery */}
               <div className="store-detail-gallery relative! top-0! mx-auto w-full max-w-xl space-y-3 lg:sticky! lg:top-[var(--purchase-sticky-top,100px)]! lg:mx-0 lg:max-w-none [@media(min-width:1024px)_and_(hover:hover)_and_(pointer:fine)]:has-[[data-zoom-lens]]:z-20">
-                <div className="store-gallery-image p-0! lg:rounded-2xl! lg:bg-white! [@media(min-width:1024px)_and_(hover:hover)_and_(pointer:fine)]:overflow-visible!">
+                <div className="store-gallery-image aspect-square! max-h-none! p-0! lg:rounded-2xl! lg:bg-white! [@media(min-width:1024px)_and_(hover:hover)_and_(pointer:fine)]:overflow-visible!">
                   {activeImage && !isInStock ? (
-                    <ProductImage src={activeImage.url} alt={product.name} loading="eager" className="h-full w-full object-contain opacity-60 blur-[2px]" />
+                    <ProductImage src={activeImage.url} alt={product.name} loading="eager" className="absolute inset-0 h-full w-full object-contain object-center opacity-60 blur-[2px]" />
                   ) : activeImage ? (
                     <ProductImageZoom
                       key={activeImage.url}
@@ -1028,7 +1028,7 @@ const ProductDetailView = ({ initialEditMode = false }) => {
                       alt={product.name}
                     />
                   ) : (
-                    <div className="flex h-full items-center justify-center text-slate-400">
+                    <div className="absolute inset-0 flex items-center justify-center text-slate-400">
                       <div className="text-center">
                         <SvgIcon
                           path="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"
