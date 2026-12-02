@@ -210,7 +210,7 @@ export default function ClientTopNav({
                       <StoreIcon name="user" />
                   </Link>
               </div>
-              <div className={`store-category-nav max-h-[45px] overflow-hidden opacity-100 motion-reduce:transition-none lg:transition-[max-height,opacity,border-color] lg:duration-300 lg:ease-in-out${isDesktopCompact ? " lg:pointer-events-none! lg:max-h-0! lg:border-transparent! lg:opacity-0" : ""}`}>
+              <div className={`store-category-nav relative max-h-[45px] opacity-100 motion-reduce:transition-none lg:transition-[max-height,opacity,border-color] lg:duration-300 lg:ease-in-out${isDesktopCompact ? " overflow-hidden lg:pointer-events-none! lg:max-h-0! lg:border-transparent! lg:opacity-0" : " overflow-visible"}`}>
                   <nav
                       className="store-container"
                       aria-label="Store navigation"
