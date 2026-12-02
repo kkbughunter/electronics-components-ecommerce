@@ -9,6 +9,7 @@ import {
 import StoreIcon from "./StoreIcon";
 import CategoryDropdown from "./CategoryDropdown";
 import { getNextMobileHeaderState } from "./mobileHeaderVisibility";
+import { getDesktopHeaderCompact } from "./desktopHeaderVisibility";
 
 export default function ClientTopNav({
   showSearch = false,
@@ -24,6 +25,7 @@ export default function ClientTopNav({
     value: searchValue,
   });
   const [isHeaderHidden, setIsHeaderHidden] = useState(false);
+  const [isDesktopCompact, setIsDesktopCompact] = useState(false);
   const headerRef = useRef(null);
   const previousScrollY = useRef(0);
   const authenticated = isAuthenticated();
@@ -61,12 +63,17 @@ export default function ClientTopNav({
 
   useEffect(() => {
     const mobileQuery = window.matchMedia("(max-width: 767px)");
+    const desktopQuery = window.matchMedia("(min-width: 1024px)");
     previousScrollY.current = Math.max(window.scrollY, 0);
 
     const updateVisibility = () => {
       const currentY = Math.max(window.scrollY, 0);
       const movement = currentY - previousScrollY.current;
       const hasHeaderFocus = headerRef.current?.contains(document.activeElement);
+      const hasCategoryFocus = headerRef.current?.querySelector(".store-category-nav")?.contains(document.activeElement);
+      setIsDesktopCompact((isCompact) => getDesktopHeaderCompact({
+        isDesktop: desktopQuery.matches, currentY, isCompact, hasCategoryFocus,
+      }));
 
       setIsHeaderHidden((isHidden) =>
         getNextMobileHeaderState({
@@ -86,14 +93,18 @@ export default function ClientTopNav({
     const handleBreakpointChange = () => {
       previousScrollY.current = Math.max(window.scrollY, 0);
       if (!mobileQuery.matches) setIsHeaderHidden(false);
+      updateVisibility();
     };
 
     window.addEventListener("scroll", updateVisibility, { passive: true });
     mobileQuery.addEventListener("change", handleBreakpointChange);
+    desktopQuery.addEventListener("change", handleBreakpointChange);
+    updateVisibility();
 
     return () => {
       window.removeEventListener("scroll", updateVisibility);
       mobileQuery.removeEventListener("change", handleBreakpointChange);
+      desktopQuery.removeEventListener("change", handleBreakpointChange);
     };
   }, []);
 
@@ -126,18 +137,18 @@ export default function ClientTopNav({
             </a>
           </div>
         </div> */}
-              <div className="store-container store-header-main">
+              <div className={`store-container store-header-main motion-reduce:transition-none lg:min-h-[72px]! lg:transition-[min-height,gap] lg:duration-300 lg:ease-in-out${isDesktopCompact ? " lg:min-h-[60px]! lg:gap-7!" : ""}`}>
                   <Link
                       to={home}
-                      className="store-logo"
+                      className={`store-logo motion-reduce:transition-none lg:text-[28px]! lg:transition-[font-size] lg:duration-300${isDesktopCompact ? " lg:text-[25px]!" : ""}`}
                       aria-label="Villpo Store home"
                   >
-                      <span className="store-logo-mark">
+                      <span className="store-logo-mark lg:h-9! lg:w-9!">
                           <StoreIcon name="chip" />
                       </span>
                       <span>
                           villpo<span className="store-logo-dot">.</span>
-                          <small>THE COMPONENT STORE</small>
+                          <small className={`motion-reduce:transition-none lg:mt-1! lg:transition-[opacity,margin] lg:duration-200${isDesktopCompact ? " lg:mt-0! lg:opacity-0" : ""}`}>THE COMPONENT STORE</small>
                       </span>
                   </Link>
                   <form
@@ -199,7 +210,7 @@ export default function ClientTopNav({
                       <StoreIcon name="user" />
                   </Link>
               </div>
-              <div className="store-category-nav">
+              <div className={`store-category-nav max-h-[45px] overflow-hidden opacity-100 motion-reduce:transition-none lg:transition-[max-height,opacity,border-color] lg:duration-300 lg:ease-in-out${isDesktopCompact ? " lg:pointer-events-none! lg:max-h-0! lg:border-transparent! lg:opacity-0" : ""}`}>
                   <nav
                       className="store-container"
                       aria-label="Store navigation"

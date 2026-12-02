@@ -34,8 +34,8 @@ export default function ProductCard({
       <Link
         to={url}
         state={linkState}
-        className="store-card-image"
-        aria-label={`View ${product.name}`}
+        className="store-card-image relative"
+        aria-label={`View ${product.name}${inStock ? "" : ", no stock"}`}
       >
         <ProductImage
           src={
@@ -46,7 +46,15 @@ export default function ProductCard({
           alt={product.name}
           width="400"
           height="400"
+          className={inStock ? "" : "opacity-40 grayscale"}
         />
+        {!inStock && (
+          <span className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-slate-900/10">
+            <span className="w-full border-y border-slate-400/60 bg-white/90 py-3 text-center text-sm font-bold uppercase tracking-widest text-slate-700">
+              No Stock
+            </span>
+          </span>
+        )}
         {discount > 0 && <span className="store-discount">−{discount}%</span>}
       </Link>
       <div className="store-card-body">

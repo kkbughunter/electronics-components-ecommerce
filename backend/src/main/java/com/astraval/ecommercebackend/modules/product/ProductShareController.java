@@ -30,10 +30,9 @@ public class ProductShareController {
                 .findFirst().orElse("");
         String url = frontendUrl + "/products/" + productId;
         String title = HtmlUtils.htmlEscape(product.name());
-        String description = HtmlUtils.htmlEscape(product.description() == null ? "" : product.description());
         String html = "<!doctype html><html><head><meta charset=\"utf-8\">"
                 + "<meta property=\"og:type\" content=\"product\"><meta property=\"og:title\" content=\"" + title + "\">"
-                + "<meta property=\"og:description\" content=\"" + description + "\"><meta property=\"og:url\" content=\"" + url + "\">"
+                + "<meta property=\"og:url\" content=\"" + url + "\">"
                 + "<meta property=\"og:image\" content=\"" + HtmlUtils.htmlEscape(image) + "\">"
                 + "<meta http-equiv=\"refresh\" content=\"0;url=" + url + "\"></head><body><a href=\"" + url + "\">View product</a></body></html>";
         return ResponseEntity.ok(html);

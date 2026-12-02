@@ -7,6 +7,7 @@ import useCart from "../hooks/useCart";
 import usePaymentGateways from "../hooks/usePaymentGateways";
 import PaymentGatewaySelector from "../components/PaymentGatewaySelector";
 import ProductImage from "../components/ProductImage";
+import LowStockNotice from "../components/LowStockNotice";
 import StoreIcon from "../components/StoreIcon";
 import useCheckoutQuote from "../hooks/useCheckoutQuote";
 import { normalizeCouponCode } from "../utils/couponCode";
@@ -58,6 +59,10 @@ const ClientCartView = () => {
     [cart?.items],
   );
   const selectedProductIds = selectedCartIds(allProductIds, excludedProductIds, buyNowId);
+  const hasSelectedStockShortage = (cart?.items || []).some(item =>
+    selectedProductIds.includes(item.productId) &&
+    Number(localQuantities[item.productId] ?? item.quantity) > Number(item.availableStock),
+  );
   const exitBuyNow = () => {
     if (!buyNowId) return;
     setExcludedProductIds(allProductIds.filter(id => String(id) !== buyNowId));
@@ -194,8 +199,8 @@ const ClientCartView = () => {
                                       <div
                                           key={item.productId}
                                           className={`store-cart-item ${
-                                              itemErrors?.[item.productId]
-                                                  ? "border-rose-300 bg-rose-50"
+                                              (itemErrors?.[item.productId] || Number(localQuantities[item.productId] ?? item.quantity) > Number(item.availableStock))
+                                                  ? "border-rose-300! bg-rose-50! ring-1 ring-rose-200"
                                                   : "border-slate-200 bg-slate-50"
                                           }`}
                                       >
@@ -231,7 +236,7 @@ const ClientCartView = () => {
                                               />
                                               <Link
                                                   to={`/products/${item.productId}`}
-                                                  className="store-cart-picture"
+                                                  className="store-cart-picture relative"
                                                   aria-label={`View ${item.productName}`}
                                               >
                                                   <ProductImage
@@ -240,7 +245,13 @@ const ClientCartView = () => {
                                                           item.thumbnailUrl
                                                       }
                                                       alt={item.productName}
+                                                      className={Number(item.availableStock) <= 0 ? "opacity-60 blur-[2px]" : ""}
                                                   />
+                                                  {Number(item.availableStock) <= 0 && (
+                                                      <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                                                          <span className="rounded-md bg-white/95 px-1.5 py-1 text-center text-[10px] font-bold text-red-700 shadow-sm">No stock</span>
+                                                      </span>
+                                                  )}
                                               </Link>
                                               <div>
                                                   <Link
@@ -256,15 +267,15 @@ const ClientCartView = () => {
                                                           item.unitPrice,
                                                       )}
                                                   </p>
-                                                  <p
-                                                      className={`text-xs ${itemErrors?.[item.productId] ? "text-rose-700" : "text-slate-500"}`}
-                                                  >
-                                                      Stock now:{" "}
-                                                      {item.availableStock}{" "}
-                                                      {item.available
-                                                          ? ""
-                                                          : "(currently out of stock)"}
-                                                  </p>
+                                                  {Number(localQuantities[item.productId] ?? item.quantity) > Number(item.availableStock) ? (
+                                                      <div role="status" className="mt-2 rounded-lg border border-red-200 bg-red-100/70 px-3 py-2 text-sm text-red-800">
+                                                          <p className="font-semibold">{Number(item.availableStock) > 0 ? "Stock has changed" : "Currently out of stock"}</p>
+                                                          <p className="mt-1 text-xs">You have {localQuantities[item.productId] ?? item.quantity} in your cart, but only {item.availableStock} are available. {Number(item.availableStock) > 0 ? "Reduce the quantity to continue." : "Remove this item or unselect it to continue."}</p>
+                                                          {Number(item.availableStock) > 0 && <button type="button" disabled={isMutatingCart} onClick={() => changeQuantity(item.productId, Number(item.availableStock))} className="mt-2 rounded-md bg-red-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-50">Update quantity to {item.availableStock}</button>}
+                                                      </div>
+                                                  ) : Number(item.availableStock) > 0 && Number(item.availableStock) <= 5 ? (
+                                                      <div className="mt-2"><LowStockNotice quantity={item.availableStock} /></div>
+                                                  ) : null}
                                                   {itemErrors?.[
                                                       item.productId
                                                   ] ? (
@@ -520,6 +531,7 @@ const ClientCartView = () => {
                                   }
                                   disabled={
                                       isMutatingCart ||
+                                      hasSelectedStockShortage ||
                                       !selectedProductIds.length ||
                                       !paymentOptions.selectedGateway ||
                                       checkoutQuote.isLoading ||

@@ -11,6 +11,7 @@ import {
 import getApiErrorMessage from "../../../core/utils/apiError";
 import ProductCard from "../../client/components/ProductCard";
 import ProductImage from "../../client/components/ProductImage";
+import LowStockNotice from "../../client/components/LowStockNotice";
 import ClientTopNav from "../../client/components/ClientTopNav";
 import StoreFooter from "../../client/components/StoreFooter";
 import StoreIcon from "../../client/components/StoreIcon";
@@ -351,7 +352,7 @@ const ProductDetailView = ({ initialEditMode = false }) => {
 
   const handleShare = async () => {
     const shareUrl = `${window.location.origin}/api/products/${productId}/share`;
-    const shareData = { title: product?.name || "Villpo product", text: product?.description || "", url: shareUrl };
+    const shareData = { url: shareUrl };
     try {
       if (navigator.share) {
         await navigator.share(shareData);
@@ -501,6 +502,7 @@ const ProductDetailView = ({ initialEditMode = false }) => {
   const hasMultipleImages = galleryImages.length > 1;
   const activeImage = galleryImages[selectedImageIndex] || null;
   const isInStock = Number(product?.stockQuantity || 0) > 0;
+  const isLowStock = isInStock && Number(product.stockQuantity) <= 5;
   const tagLabel = getTagLabel(product?.productTag);
 
   const purchasePanel = product && (
@@ -524,20 +526,20 @@ const ProductDetailView = ({ initialEditMode = false }) => {
                   <p className="mt-1.5 text-xs text-slate-400">
                     Inclusive of all taxes (GST {product.gstPercentage}%)
                   </p>
-                  <div className="mt-3 flex items-center gap-2">
+                  {isLowStock ? <div className="mt-3"><LowStockNotice quantity={product.stockQuantity} /></div> : <div className="mt-3 flex items-center gap-2">
                     <span
-                      className={`h-2 w-2 rounded-full ${isInStock ? "bg-emerald-500" : "bg-slate-400"}`}
+                      className={`h-2 w-2 rounded-full ${isLowStock ? "bg-red-500" : isInStock ? "bg-emerald-500" : "bg-slate-400"}`}
                     />
                     <span
                       className={`text-sm font-medium ${
-                        isInStock ? "text-emerald-700" : "text-slate-500"
+                        isLowStock ? "text-red-700" : isInStock ? "text-emerald-700" : "text-slate-500"
                       }`}
                     >
                       {isInStock
-                        ? `${product.stockQuantity} units available`
+                        ? "In stock"
                         : "Currently out of stock"}
                     </span>
-                  </div>
+                  </div>}
                 </div>
 
                 {/* Add to Cart / Admin controls */}
@@ -999,8 +1001,10 @@ const ProductDetailView = ({ initialEditMode = false }) => {
             <div className="store-detail-grid">
               {/* LEFT: Image Gallery */}
               <div className="store-detail-gallery space-y-3 [@media(min-width:1024px)_and_(hover:hover)_and_(pointer:fine)]:has-[[data-zoom-lens]]:z-20">
-                <div className="store-gallery-image [@media(min-width:1024px)_and_(hover:hover)_and_(pointer:fine)]:overflow-visible!">
-                  {activeImage ? (
+                <div className="store-gallery-image p-0! [@media(min-width:1024px)_and_(hover:hover)_and_(pointer:fine)]:overflow-visible!">
+                  {activeImage && !isInStock ? (
+                    <ProductImage src={activeImage.url} alt={product.name} loading="eager" className="h-full w-full object-contain opacity-60 blur-[2px]" />
+                  ) : activeImage ? (
                     <ProductImageZoom
                       key={activeImage.url}
                       src={activeImage.url}
@@ -1018,6 +1022,12 @@ const ProductDetailView = ({ initialEditMode = false }) => {
                     </div>
                   )}
 
+                  {!isInStock && (
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                      <span className="rounded-full border border-red-200 bg-white/95 px-5 py-2 text-base font-bold text-red-700 shadow-sm">No stock</span>
+                    </div>
+                  )}
+
                   {tagLabel && (
                     <span
                       className={`absolute left-4 top-4 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide ${
@@ -1030,15 +1040,9 @@ const ProductDetailView = ({ initialEditMode = false }) => {
                     </span>
                   )}
 
-                  <span
-                    className={`absolute right-4 top-4 rounded-full px-3 py-1 text-xs font-bold ${
-                      isInStock
-                        ? "bg-emerald-100 text-emerald-700"
-                        : "bg-slate-900 text-white"
-                    }`}
-                  >
-                    {isInStock ? "In Stock" : "Out of Stock"}
-                  </span>
+                  <button type="button" onClick={handleShare} aria-label="Share product" title="Share product" className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-500">
+                    <SvgIcon path="M18 8a3 3 0 1 0-2.83-4 3 3 0 0 0 .08.68L8.91 8.35a3 3 0 1 0 0 7.3l6.34 3.67A3 3 0 1 0 16.25 18l-6.34-3.67a3.04 3.04 0 0 0 0-4.66l6.34-3.67A3 3 0 0 0 18 8z" className="h-4 w-4 fill-current" />
+                  </button>
 
                   {hasMultipleImages && (
                     <>
@@ -1153,12 +1157,7 @@ const ProductDetailView = ({ initialEditMode = false }) => {
                     <span className="text-slate-300">•</span>
                     <span>{Number(product.purchaserCount || 0)} purchased</span>
                   </div>
-                  {!isAdmin ? (
-                    <button type="button" onClick={handleShare} className="mt-3 inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
-                      <SvgIcon path="M18 8a3 3 0 1 0-2.83-4 3 3 0 0 0 .08.68L8.91 8.35a3 3 0 1 0 0 7.3l6.34 3.67A3 3 0 1 0 16.25 18l-6.34-3.67a3.04 3.04 0 0 0 0-4.66l6.34-3.67A3 3 0 0 0 18 8z" className="h-4 w-4 fill-current" />
-                      Share product
-                    </button>
-                  ) : null}
+
                 </div>
 
                 {product.description && (
