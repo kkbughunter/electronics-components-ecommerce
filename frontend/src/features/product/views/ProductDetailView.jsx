@@ -278,7 +278,6 @@ const ProductDetailView = ({ initialEditMode = false }) => {
   }, [loadProduct, product?.images]);
 
   useEffect(() => {
-    if (!isAdmin) return;
     const loadCategories = async () => {
       setIsLoadingCategories(true);
       try {
@@ -290,6 +289,7 @@ const ProductDetailView = ({ initialEditMode = false }) => {
           list
             .map((item) => ({
               categoryId: Number(item?.categoryId),
+                parentCategoryId: item?.parentCategoryId,
               categoryName: String(item?.categoryName || "").trim(),
             }))
             .filter(
@@ -501,6 +501,16 @@ const ProductDetailView = ({ initialEditMode = false }) => {
       : 0;
   const hasMultipleImages = galleryImages.length > 1;
   const activeImage = galleryImages[selectedImageIndex] || null;
+  const categoryTrail = [];
+  const visitedCategories = new Set();
+  let breadcrumbCategory = categories.find(item => Number(item.categoryId) === Number(product?.categoryId));
+  while (breadcrumbCategory && !visitedCategories.has(breadcrumbCategory.categoryId)) {
+    categoryTrail.unshift(breadcrumbCategory);
+    visitedCategories.add(breadcrumbCategory.categoryId);
+    breadcrumbCategory = categories.find(item => Number(item.categoryId) === Number(breadcrumbCategory.parentCategoryId));
+  }
+  if (!categoryTrail.length && product?.categoryName) categoryTrail.push({ categoryId: product.categoryId, categoryName: product.categoryName });
+  const storefrontHome = isCustomer ? "/client" : "/";
   const isInStock = Number(product?.stockQuantity || 0) > 0;
   const isLowStock = isInStock && Number(product.stockQuantity) <= 5;
   const tagLabel = getTagLabel(product?.productTag);
@@ -996,11 +1006,18 @@ const ProductDetailView = ({ initialEditMode = false }) => {
           </div>
         ) : product ? (
           <>
-            <div ref={productFlowRef} className={isAdmin ? undefined : "store-product-flow"}>
+            <nav aria-label="Breadcrumb" className="mb-5 text-sm text-slate-500">
+              <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <li><Link to={storefrontHome} className="hover:text-blue-600">Home</Link></li>
+                {categoryTrail.map(category => <li key={category.categoryId} className="flex items-center gap-2"><span aria-hidden="true">&gt;</span><Link to={`${storefrontHome}?category=${encodeURIComponent(category.categoryId)}#products`} className="hover:text-blue-600">{category.categoryName}</Link></li>)}
+                <li className="flex min-w-0 items-center gap-2"><span aria-hidden="true">&gt;</span><span aria-current="page" className="text-slate-800">{product.name}</span></li>
+              </ol>
+            </nav>
+            <div ref={productFlowRef} className="space-y-8">
             {/* ── MAIN PRODUCT LAYOUT ── */}
-            <div className="store-detail-grid">
+            <div className="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-8 xl:gap-12">
               {/* LEFT: Image Gallery */}
-              <div className="store-detail-gallery space-y-3 [@media(min-width:1024px)_and_(hover:hover)_and_(pointer:fine)]:has-[[data-zoom-lens]]:z-20">
+              <div className="store-detail-gallery relative! top-0! mx-auto w-full max-w-xl space-y-3 lg:sticky! lg:top-[var(--purchase-sticky-top,100px)]! lg:mx-0 lg:max-w-none [@media(min-width:1024px)_and_(hover:hover)_and_(pointer:fine)]:has-[[data-zoom-lens]]:z-20">
                 <div className="store-gallery-image p-0! [@media(min-width:1024px)_and_(hover:hover)_and_(pointer:fine)]:overflow-visible!">
                   {activeImage && !isInStock ? (
                     <ProductImage src={activeImage.url} alt={product.name} loading="eager" className="h-full w-full object-contain opacity-60 blur-[2px]" />
@@ -1111,40 +1128,7 @@ const ProductDetailView = ({ initialEditMode = false }) => {
               </div>
 
               {/* RIGHT: Product Info */}
-              <div className="store-detail-info">
-                {/* Breadcrumb */}
-                <div className="flex items-center gap-2 text-sm text-slate-400">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      navigate(
-                        isAdmin ? (hasAnyRole(["SUPER_ADMIN"]) ? "/superadmin" : "/admin/orders") : isCustomer ? "/client" : "/",
-                      )
-                    }
-                    className="hover:text-blue-600"
-                  >
-                    {isAdmin ? "Admin" : "Home"}
-                  </button>
-                  <SvgIcon
-                    path="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"
-                    className="h-3.5 w-3.5 fill-slate-300"
-                  />
-                  {product.categoryName && (
-                    <>
-                      <span className="text-slate-500">
-                        {product.categoryName}
-                      </span>
-                      <SvgIcon
-                        path="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"
-                        className="h-3.5 w-3.5 fill-slate-300"
-                      />
-                    </>
-                  )}
-                  <span className="line-clamp-1 text-slate-700">
-                    {product.name}
-                  </span>
-                </div>
-
+              <div className="store-detail-info min-w-0">
                 {/* Product name */}
                 <div>
                   <h1 className="text-2xl font-bold leading-snug text-slate-900 md:text-3xl">
@@ -1160,19 +1144,18 @@ const ProductDetailView = ({ initialEditMode = false }) => {
 
                 </div>
 
+                {purchasePanel}
+                <ProductExternalOffers
+                  key={product.productId}
+                  productId={product.productId}
+                  isSuperAdmin={authenticated && hasAnyRole(["SUPER_ADMIN"])}
+                />
                 {product.description && (
                   <div className="store-detail-description">
                     <h2>About this component</h2>
                     <p>{product.description}</p>
                   </div>
                 )}
-                <ProductExternalOffers
-                  key={product.productId}
-                  productId={product.productId}
-                  isSuperAdmin={authenticated && hasAnyRole(["SUPER_ADMIN"])}
-                />
-                {/* Price section */}
-                {isAdmin && purchasePanel}
 
                 {/* Customer-only: product details */}
                 {!isAdmin && (
@@ -1216,7 +1199,7 @@ const ProductDetailView = ({ initialEditMode = false }) => {
               </div>
             </div>
 
-            {!isAdmin && <aside className="store-purchase-rail" aria-label="Price and purchase options">{purchasePanel}</aside>}
+
 
             {/* Customer reviews */}
             {!isAdmin && (
