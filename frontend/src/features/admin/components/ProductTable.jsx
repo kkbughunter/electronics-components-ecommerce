@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import OrderItemImage from "./OrderItemImage";
 
 const formatMoney = (value) =>
   new Intl.NumberFormat("en-IN", {
@@ -133,11 +134,11 @@ const ProductTable = ({
                 >
                   <td className="py-3 pr-3">
                     {buildImageUrl(product) ? (
-                      <img
-                        src={buildImageUrl(product)}
-                        alt={product?.name || "Product"}
-                        className="aspect-square h-12 w-12 rounded-md border border-slate-200 object-cover"
-                        loading="lazy"
+                      <OrderItemImage
+                        key={buildImageUrl(product)}
+                        thumbnail={buildImageUrl(product)}
+                        preview={product.largeImageUrl || product.mediumImageUrl || buildImageUrl(product)}
+                        name={product?.name || "Product"}
                       />
                     ) : (
                       <div className="flex aspect-square h-12 w-12 items-center justify-center rounded-md border border-dashed border-slate-300 text-[10px] text-slate-400">

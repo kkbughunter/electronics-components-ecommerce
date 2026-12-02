@@ -11,6 +11,7 @@ import getApiErrorMessage from "../../../core/utils/apiError";
 import BillDownloadButton from "../../backoffice/billing/BillDownloadButton";
 import TaxBreakdown from "../../backoffice/billing/TaxBreakdown";
 import AdminConsoleLayout from "../components/AdminConsoleLayout";
+import OrderItemImage from "../components/OrderItemImage";
 
 const ADMIN_STATUS_OPTIONS = ["CONFIRMED", "PACKED", "SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED", "RETURN_REQUESTED", "RETURNED", "CANCELLED", "REFUND_IN_PROCESS", "REFUNDED"];
 const PAYMENT_STATUSES = ["PENDING", "PAID", "FAILED", "REFUNDED"];
@@ -52,7 +53,11 @@ const AdminOrderDetailView = () => {
         try {
           const response = await productApi.getProductImages(productId);
           const images = response?.data?.data || [];
-          return [productId, images[0]?.thumbnailUrl || images[0]?.mediumUrl || images[0]?.largeUrl || ""];
+          const image = images.find(image => image.thumbnailUrl || image.mediumUrl || image.largeUrl);
+          return [productId, image ? {
+            thumbnail: image.thumbnailUrl || image.mediumUrl || image.largeUrl,
+            preview: image.largeUrl || image.mediumUrl || image.thumbnailUrl,
+          } : null];
         } catch {
           return [productId, ""];
         }
@@ -104,7 +109,7 @@ const AdminOrderDetailView = () => {
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(320px,.8fr)]">
         <div className="space-y-4">
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white"><div className="border-b border-slate-100 px-5 py-4"><h3 className="font-semibold text-slate-900">Items in this order</h3></div><div className="overflow-x-auto"><table className="min-w-full"><thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-3">Component</th><th className="px-5 py-3">Qty</th><th className="px-5 py-3">Unit price</th><th className="px-5 py-3">Total</th></tr></thead><tbody>{(order.items || []).map(item => <tr key={item.orderItemId} className="border-t border-slate-100 text-sm"><td className="px-5 py-3"><div className="flex items-center gap-3">{productImages[item.productId] ? <img src={productImages[item.productId]} alt={item.productName} className="h-12 w-12 rounded-lg border border-slate-200 bg-white object-contain" /> : <div aria-hidden="true" className="h-12 w-12 rounded-lg border border-slate-200 bg-slate-50" />}<span className="font-medium text-slate-800">{item.productName}</span></div></td><td className="px-5 py-3">{item.quantity}</td><td className="px-5 py-3">{money(item.unitPrice, order.currency)}</td><td className="px-5 py-3 font-semibold">{money(item.lineTotal, order.currency)}</td></tr>)}</tbody></table></div></section>
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white"><div className="border-b border-slate-100 px-5 py-4"><h3 className="font-semibold text-slate-900">Items in this order</h3></div><div className="overflow-x-auto"><table className="min-w-full"><thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-3">Component</th><th className="px-5 py-3">Qty</th><th className="px-5 py-3">Unit price</th><th className="px-5 py-3">Total</th></tr></thead><tbody>{(order.items || []).map(item => <tr key={item.orderItemId} className="border-t border-slate-100 text-sm"><td className="px-5 py-3"><div className="flex items-center gap-3">{productImages[item.productId] ? <OrderItemImage key={`${item.productId}-${productImages[item.productId].thumbnail}`} thumbnail={productImages[item.productId].thumbnail} preview={productImages[item.productId].preview} name={item.productName} /> : <div aria-hidden="true" className="h-12 w-12 rounded-lg border border-slate-200 bg-slate-50" />}<span className="font-medium text-slate-800">{item.productName}</span></div></td><td className="px-5 py-3">{item.quantity}</td><td className="px-5 py-3">{money(item.unitPrice, order.currency)}</td><td className="px-5 py-3 font-semibold">{money(item.lineTotal, order.currency)}</td></tr>)}</tbody></table></div></section>
           <section className="rounded-2xl border border-slate-200 bg-white p-5"><h3 className="mb-4 font-semibold text-slate-900">Shipment timeline</h3><OrderTrackingTimeline currentStatus={order.status} paymentStatus={order.paymentStatus} expectedDeliveryDate={order.expectedDeliveryDate} trackingEvents={order.tracking || []} trackingId={order.orderNumber || ""} /></section>
         </div>
         <div className="space-y-4">
