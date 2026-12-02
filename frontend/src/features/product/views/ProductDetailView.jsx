@@ -516,7 +516,7 @@ const ProductDetailView = ({ initialEditMode = false }) => {
   const tagLabel = getTagLabel(product?.productTag);
 
   const purchasePanel = product && (
-<div className="store-purchase-panel">
+<div className="store-purchase-panel lg:rounded-2xl! lg:p-5! lg:shadow-none!">
                 <div className="store-detail-price">
                   <div className="flex flex-wrap items-baseline gap-3">
                     <span className="text-3xl font-extrabold text-slate-900">
@@ -554,7 +554,7 @@ const ProductDetailView = ({ initialEditMode = false }) => {
 
                 {/* Add to Cart / Admin controls */}
                 {!isAdmin ? (
-                  <div className="space-y-3">
+                  <div className="space-y-3 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0 lg:[&>p]:col-span-2 lg:[&>.store-policy-link]:col-span-2">
                     <button
                       type="button"
                       onClick={() => handleAddToCart(product?.productId)}
@@ -966,7 +966,7 @@ const ProductDetailView = ({ initialEditMode = false }) => {
         className={
           isAdmin
             ? "mx-auto max-w-6xl px-4 py-6 md:px-6"
-            : "store-container store-detail-content store-page-content"
+            : "store-container store-detail-content store-page-content lg:max-w-[1280px]! lg:px-10! lg:pt-7! xl:px-12!"
         }
       >
         {isLoading ? (
@@ -1006,19 +1006,19 @@ const ProductDetailView = ({ initialEditMode = false }) => {
           </div>
         ) : product ? (
           <>
-            <nav aria-label="Breadcrumb" className="mb-5 text-sm text-slate-500">
+            <nav aria-label="Breadcrumb" className="mb-5 text-sm text-slate-500 lg:mb-7 lg:border-b lg:border-slate-100 lg:pb-4 lg:text-xs">
               <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <li><Link to={storefrontHome} className="hover:text-blue-600">Home</Link></li>
                 {categoryTrail.map(category => <li key={category.categoryId} className="flex items-center gap-2"><span aria-hidden="true">&gt;</span><Link to={`${storefrontHome}?category=${encodeURIComponent(category.categoryId)}#products`} className="hover:text-blue-600">{category.categoryName}</Link></li>)}
                 <li className="flex min-w-0 items-center gap-2"><span aria-hidden="true">&gt;</span><span aria-current="page" className="text-slate-800">{product.name}</span></li>
               </ol>
             </nav>
-            <div ref={productFlowRef} className="space-y-8">
+            <div ref={productFlowRef} className="space-y-8 lg:space-y-14">
             {/* ── MAIN PRODUCT LAYOUT ── */}
-            <div className="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-8 xl:gap-12">
+            <div className="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-10 xl:gap-14">
               {/* LEFT: Image Gallery */}
               <div className="store-detail-gallery relative! top-0! mx-auto w-full max-w-xl space-y-3 lg:sticky! lg:top-[var(--purchase-sticky-top,100px)]! lg:mx-0 lg:max-w-none [@media(min-width:1024px)_and_(hover:hover)_and_(pointer:fine)]:has-[[data-zoom-lens]]:z-20">
-                <div className="store-gallery-image p-0! [@media(min-width:1024px)_and_(hover:hover)_and_(pointer:fine)]:overflow-visible!">
+                <div className="store-gallery-image p-0! lg:rounded-2xl! lg:bg-white! [@media(min-width:1024px)_and_(hover:hover)_and_(pointer:fine)]:overflow-visible!">
                   {activeImage && !isInStock ? (
                     <ProductImage src={activeImage.url} alt={product.name} loading="eager" className="h-full w-full object-contain opacity-60 blur-[2px]" />
                   ) : activeImage ? (
@@ -1101,7 +1101,7 @@ const ProductDetailView = ({ initialEditMode = false }) => {
                 </div>
 
                 {hasMultipleImages && (
-                  <div className="store-gallery-thumbs">
+                  <div className="store-gallery-thumbs lg:gap-3! lg:pt-2! lg:[&>button]:basis-16!">
                     {galleryImages.map((img, idx) => (
                       <button
                         key={img.uploadId}
@@ -1128,10 +1128,10 @@ const ProductDetailView = ({ initialEditMode = false }) => {
               </div>
 
               {/* RIGHT: Product Info */}
-              <div className="store-detail-info min-w-0">
+              <div className="store-detail-info min-w-0 lg:gap-5!">
                 {/* Product name */}
                 <div>
-                  <h1 className="text-2xl font-bold leading-snug text-slate-900 md:text-3xl">
+                  <h1 className="text-2xl font-bold leading-snug text-slate-900 md:text-3xl lg:text-[28px]! lg:leading-tight! lg:tracking-tight! xl:text-[30px]!">
                     {product.name}
                   </h1>
                   <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-600">
@@ -1151,7 +1151,7 @@ const ProductDetailView = ({ initialEditMode = false }) => {
                   isSuperAdmin={authenticated && hasAnyRole(["SUPER_ADMIN"])}
                 />
                 {product.description && (
-                  <div className="store-detail-description">
+                  <div className="store-detail-description lg:py-5! lg:[&>h2]:mb-3! lg:[&>h2]:text-base! lg:[&>p]:text-sm! lg:[&>p]:leading-7!">
                     <h2>About this component</h2>
                     <p>{product.description}</p>
                   </div>
@@ -1159,7 +1159,7 @@ const ProductDetailView = ({ initialEditMode = false }) => {
 
                 {/* Customer-only: product details */}
                 {!isAdmin && (
-                  <div className="store-detail-specs rounded-xl border border-slate-200 bg-white p-5">
+                  <div className="store-detail-specs rounded-xl border border-slate-200 bg-white p-5 lg:rounded-2xl lg:bg-slate-50/50">
                     <h2 className="mb-4 text-base font-bold text-slate-900">
                       Product Details
                     </h2>
@@ -1203,7 +1203,7 @@ const ProductDetailView = ({ initialEditMode = false }) => {
 
             {/* Customer reviews */}
             {!isAdmin && (
-              <section id="product-reviews" className="store-reviews">
+              <section id="product-reviews" className="store-reviews lg:border-t lg:border-slate-200 lg:pt-10!">
                 <div className="store-section-heading"><div><p className="store-eyebrow">FROM THE MAKER COMMUNITY</p><h2>Ratings &amp; Reviews</h2></div></div>
                 <div className="store-reviews-layout">
                   <aside className="store-rating-summary">
