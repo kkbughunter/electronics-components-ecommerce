@@ -17,6 +17,7 @@ import StoreIcon from "../../client/components/StoreIcon";
 import useCart from "../../client/hooks/useCart";
 import { getProductListingDestination } from "../productListingNavigation";
 import ProductExternalOffers from "../components/ProductExternalOffers";
+import ProductImageZoom from "../components/ProductImageZoom";
 import innovationApi from "../../innovation/api";
 
 const formatMoney = (value) =>
@@ -997,14 +998,13 @@ const ProductDetailView = ({ initialEditMode = false }) => {
             {/* ── MAIN PRODUCT LAYOUT ── */}
             <div className="store-detail-grid">
               {/* LEFT: Image Gallery */}
-              <div className="store-detail-gallery space-y-3">
-                <div className="store-gallery-image">
+              <div className="store-detail-gallery space-y-3 [@media(min-width:1024px)_and_(hover:hover)_and_(pointer:fine)]:has-[[data-zoom-lens]]:z-20">
+                <div className="store-gallery-image [@media(min-width:1024px)_and_(hover:hover)_and_(pointer:fine)]:overflow-visible!">
                   {activeImage ? (
-                    <ProductImage
-                      loading="eager"
+                    <ProductImageZoom
+                      key={activeImage.url}
                       src={activeImage.url}
                       alt={product.name}
-                      className="h-full w-full object-contain"
                     />
                   ) : (
                     <div className="flex h-full items-center justify-center text-slate-400">
