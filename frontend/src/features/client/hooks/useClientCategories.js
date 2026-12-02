@@ -12,6 +12,7 @@ const useClientCategories = () => {
       const items = Array.isArray(response?.data?.data) ? response.data.data : [];
       setCategories(items.filter((item) => item?.categoryId != null && item?.categoryName?.trim()).map((item) => ({
         categoryId: item.categoryId,
+        parentCategoryId: item.parentCategoryId ?? null,
         categoryName: item.categoryName.trim(),
         categoryImageUrl: item.categoryImageUrl || null,
       })));

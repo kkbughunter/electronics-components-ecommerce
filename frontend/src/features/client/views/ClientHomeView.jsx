@@ -12,6 +12,7 @@ import StoreFooter from "../components/StoreFooter";
 import StoreIcon from "../components/StoreIcon";
 import ProductImage from "../components/ProductImage";
 import ProductCard from "../components/ProductCard";
+import CategoryBrowser from "../components/CategoryBrowser";
 import PromotionCarousel from "../components/PromotionCarousel";
 import useClientCategories from "../hooks/useClientCategories";
 import useClientProducts from "../hooks/useClientProducts";
@@ -71,6 +72,8 @@ export default function ClientHomeView() {
   const category = categories.find(
     (item) => String(item.categoryId) === filters.categoryId,
   );
+  const rootCategories = categories.filter(item => item.parentCategoryId == null);
+  const hasSubcategories = Boolean(category && categories.some(item => String(item.parentCategoryId) === String(category.categoryId)));
 
   useEffect(() => {
     if (filtered || isSearchPage) return;
@@ -243,7 +246,7 @@ export default function ClientHomeView() {
           </Link>)}
         </CardRail>}
 
-        {!isSearchPage && <section id="categories" className="store-section store-categories">
+        {!isSearchPage && !filters.categoryId && <section id="categories" className="store-section store-categories">
           <div className="store-section-heading">
             <div>
               <p className="store-eyebrow">FIND YOUR BUILDING BLOCKS</p>
@@ -259,7 +262,7 @@ export default function ClientHomeView() {
               <span>All Products</span>
             </button>
             {loadingCategories ? Array.from({ length: 5 }, (_, index) => <div key={index} className="store-collection-skeleton" />) :
-              (showAllCollections ? categories : categories.slice(0, 5)).map((item, index) => (
+              (showAllCollections ? rootCategories : rootCategories.slice(0, 5)).map((item, index) => (
                 <button type="button" key={item.categoryId ?? item.categoryName} className="store-collection" aria-pressed={String(item.categoryId) === filters.categoryId} onClick={() => selectCategory(item.categoryId)}>
                   <span className={`store-collection-art collection-color-${index % 6}`}>
                     {item.categoryImageUrl ? <ProductImage src={item.categoryImageUrl} alt="" /> : <StoreIcon name={/sensor|wireless/i.test(item.categoryName) ? "bolt" : /tool|hardware/i.test(item.categoryName) ? "box" : /craft/i.test(item.categoryName) ? "grid" : "chip"} />}
@@ -274,6 +277,7 @@ export default function ClientHomeView() {
         {collectionRow(0)}
 
         <section id="products" className="store-section store-catalog">
+          {filters.categoryId && <CategoryBrowser categories={categories} category={category} loading={loadingCategories} />}
           <div className="store-section-heading">
             <div>
               <p className="store-eyebrow">
@@ -284,7 +288,7 @@ export default function ClientHomeView() {
               <h2>
                 {filters.q
                   ? `Results for “${filters.q}”`
-                  : category?.categoryName || "Small parts. Big possibilities."}
+                  : category ? `Products in ${category.categoryName}` : "Small parts. Big possibilities."}
               </h2>
             </div>
             <span className="store-result-count" aria-live="polite">
@@ -358,6 +362,8 @@ export default function ClientHomeView() {
                 />
               ))}
             </div>
+          ) : hasSubcategories && !filters.q ? (
+            <p className="rounded-xl bg-slate-50 p-5 text-sm text-slate-600">Choose a subcategory above to browse its products.</p>
           ) : (
             <div className="store-empty">
               <StoreIcon name="search" />
