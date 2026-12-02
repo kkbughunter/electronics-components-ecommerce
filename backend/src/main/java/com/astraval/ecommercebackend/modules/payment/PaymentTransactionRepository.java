@@ -13,6 +13,9 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface PaymentTransactionRepository extends JpaRepository<PaymentTransaction, Long> {
+    @org.springframework.data.jpa.repository.Query("select p from PaymentTransaction p join fetch p.order o where o.createdDt >= :start and o.createdDt < :end")
+    List<PaymentTransaction> findForFinance(@org.springframework.data.repository.query.Param("start") LocalDateTime start,
+        @org.springframework.data.repository.query.Param("end") LocalDateTime end);
     @org.springframework.data.jpa.repository.Query("select p.order.orderId from PaymentTransaction p where p.gateway = :gateway and p.gatewayOrderId = :id")
     Optional<Long> findOrderIdForGateway(@org.springframework.data.repository.query.Param("gateway") PaymentGateway gateway,
             @org.springframework.data.repository.query.Param("id") String id);

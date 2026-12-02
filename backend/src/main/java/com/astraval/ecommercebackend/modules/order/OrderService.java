@@ -53,14 +53,18 @@ public class OrderService {
     private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
     private static final BigDecimal DISCOUNT_AMOUNT = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
     private static final int MAX_ADMIN_PAGE_SIZE = 100;
-    private static final Map<OrderStatus, Set<OrderStatus>> VALID_STATUS_TRANSITIONS = Map.of(
-            OrderStatus.PLACED, EnumSet.of(OrderStatus.CONFIRMED, OrderStatus.CANCELLED),
-            OrderStatus.CONFIRMED, EnumSet.of(OrderStatus.PACKED, OrderStatus.CANCELLED),
-            OrderStatus.PACKED, EnumSet.of(OrderStatus.SHIPPED, OrderStatus.CANCELLED),
-            OrderStatus.SHIPPED, EnumSet.noneOf(OrderStatus.class),
-            OrderStatus.CANCELLED, EnumSet.of(OrderStatus.REFUND_IN_PROCESS),
-            OrderStatus.REFUND_IN_PROCESS, EnumSet.of(OrderStatus.REFUNDED),
-            OrderStatus.REFUNDED, EnumSet.noneOf(OrderStatus.class));
+    private static final Map<OrderStatus, Set<OrderStatus>> VALID_STATUS_TRANSITIONS = Map.ofEntries(
+            Map.entry(OrderStatus.PLACED, EnumSet.of(OrderStatus.CONFIRMED, OrderStatus.CANCELLED)),
+            Map.entry(OrderStatus.CONFIRMED, EnumSet.of(OrderStatus.PACKED, OrderStatus.CANCELLED)),
+            Map.entry(OrderStatus.PACKED, EnumSet.of(OrderStatus.SHIPPED, OrderStatus.CANCELLED)),
+            Map.entry(OrderStatus.SHIPPED, EnumSet.of(OrderStatus.OUT_FOR_DELIVERY, OrderStatus.DELIVERED, OrderStatus.RETURN_REQUESTED, OrderStatus.RETURNED, OrderStatus.REFUND_IN_PROCESS)),
+            Map.entry(OrderStatus.OUT_FOR_DELIVERY, EnumSet.of(OrderStatus.DELIVERED, OrderStatus.RETURN_REQUESTED, OrderStatus.RETURNED, OrderStatus.REFUND_IN_PROCESS)),
+            Map.entry(OrderStatus.DELIVERED, EnumSet.of(OrderStatus.RETURN_REQUESTED, OrderStatus.RETURNED, OrderStatus.REFUND_IN_PROCESS)),
+            Map.entry(OrderStatus.RETURN_REQUESTED, EnumSet.of(OrderStatus.RETURNED, OrderStatus.REFUND_IN_PROCESS)),
+            Map.entry(OrderStatus.RETURNED, EnumSet.of(OrderStatus.REFUND_IN_PROCESS, OrderStatus.REFUNDED)),
+            Map.entry(OrderStatus.CANCELLED, EnumSet.of(OrderStatus.REFUND_IN_PROCESS)),
+            Map.entry(OrderStatus.REFUND_IN_PROCESS, EnumSet.of(OrderStatus.REFUNDED, OrderStatus.RETURNED)),
+            Map.entry(OrderStatus.REFUNDED, EnumSet.of(OrderStatus.RETURNED)));
 
     private final OrderRepository orderRepository;
     private final OrderTrackingEventRepository orderTrackingEventRepository;
@@ -261,11 +265,11 @@ public class OrderService {
         var items = new ArrayList<OrderItem>();
         for (var line : snapshot.getItems()) {
             var product = locked.get(line.productId());
-            inventory.apply(product, -line.quantity(), "ONLINE_SALE", checkoutId, actorUserId);
+            var stockChange=inventory.apply(product, -line.quantity(), "ONLINE_SALE", checkoutId, actorUserId);
             var item = new OrderItem();
             item.setOrder(order); item.setProduct(product); item.setProductName(line.productName());
             item.setQuantity(line.quantity()); item.setUnitPrice(line.unitPrice()); item.setLineTotal(line.lineTotal());
-            item.setPurchaseCostAtSale(company.valuationCost(product));
+            item.recordInventoryCost(stockChange);
             items.add(item);
         }
         order.setItems(items);
@@ -367,7 +371,9 @@ public class OrderService {
                     "Invalid order status transition: " + order.getStatus() + " -> " + request.status());
         }
 
-        if (request.status() == OrderStatus.CANCELLED && order.getStatus() != OrderStatus.CANCELLED) {
+        if ((request.status() == OrderStatus.CANCELLED || request.status() == OrderStatus.RETURNED) && order.getStatus() != request.status()) {
+            if(request.status()==OrderStatus.RETURNED && (request.note()==null||request.note().isBlank()))
+                throw new BadRequestException("Confirm the returned goods were received and are suitable for resale in the update note");
             restockOrderItems(order, actorUserId);
         }
         if (request.status() == OrderStatus.SHIPPED && request.expectedDeliveryDate() == null) {
@@ -403,12 +409,12 @@ public class OrderService {
         for(var item:order.getItems()) quantities.merge(item.getProduct().getProductId(),item.getQuantity(),Math::addExact);
         quantities.forEach((id,quantity) -> {
             var lines=order.getItems().stream().filter(item->item.getProduct().getProductId().equals(id)).toList();
-            if(lines.stream().allMatch(item->item.getPurchaseCostAtSale()!=null)) {
-                var originalValue=lines.stream().map(item->item.getPurchaseCostAtSale().multiply(BigDecimal.valueOf(item.getQuantity())))
-                    .reduce(BigDecimal.ZERO,BigDecimal::add);
-                company.restoreValuation(locked.get(id),originalValue.divide(BigDecimal.valueOf(quantity),4,RoundingMode.HALF_UP),quantity);
-            }
-            inventory.apply(locked.get(id),quantity,"ORDER_CANCEL",order.getOrderId().toString(),actorUserId);
+            BigDecimal legacyCost=null;
+            if(lines.stream().allMatch(item->item.getPurchaseCostAtSale()!=null))
+                legacyCost=lines.stream().map(item->item.getPurchaseCostAtSale().multiply(BigDecimal.valueOf(item.getQuantity())))
+                    .reduce(BigDecimal.ZERO,BigDecimal::add).divide(BigDecimal.valueOf(quantity),4,RoundingMode.HALF_UP);
+            inventory.restore(locked.get(id),quantity,order.getOrderId().toString(),actorUserId,
+                lines.stream().map(OrderItem::getStockMovementKey).filter(java.util.Objects::nonNull).toList(),legacyCost);
         });
         order.setStockCommitted(false);
     }

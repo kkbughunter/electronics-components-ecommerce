@@ -40,6 +40,7 @@ public class PurchasingService {
     public List<VendorProductPrice> prices(Long vendorId) {if(!vendors.existsById(vendorId))throw new ResourceNotFoundException("Vendor not found");return prices.findByVendorIdOrderByIdAsc(vendorId);}
     public VendorProductPrice savePrice(Long vendorId,VendorPriceInput data) {
         vendor(vendorId); var product=stock.lock(List.of(data.productId())).get(data.productId());
+        stock.preserveOpening(product,actor());
         var value=prices.findByVendorIdAndProductId(vendorId,data.productId()).orElseGet(VendorProductPrice::new);
         BigDecimal oldUnitPrice=value.getUnitPrice();
         value.setVendorId(vendorId);value.setProductId(data.productId());value.setVendorProductName(data.vendorProductName());value.setUnit(data.unit());
@@ -127,8 +128,10 @@ public class PurchasingService {
             var product=products.get(row.productId());var line=new PurchaseReceiptItem();line.setPurchaseOrderItemId(original.getId());line.setProductId(row.productId());line.setProductName(product.getName());
             line.setQuantity(row.quantity());line.setUnit(row.unit());line.setPiecesPerUnit(row.piecesPerUnit());line.setReceivedPieces(received);line.setFulfilledOrderedPieces(row.fulfilledOrderedPieces());
             line.setUnitPrice(row.unitPrice());line.setTotal(TaxService.money(row.unitPrice().multiply(BigDecimal.valueOf(row.quantity()))));receipt.getItems().add(line);
-            company.recordReceipt(product,row.unitPrice().divide(BigDecimal.valueOf(row.piecesPerUnit()),4,RoundingMode.HALF_UP),received);
-            stock.apply(product,received,"PURCHASE_RECEIPT",data.requestKey()+"-"+original.getId(),actor());original.setFulfilledPieces(original.getFulfilledPieces()+row.fulfilledOrderedPieces());
+            var perPiece=row.unitPrice().divide(BigDecimal.valueOf(row.piecesPerUnit()),4,RoundingMode.HALF_UP);
+            stock.receive(product,received,perPiece,data.requestKey()+"-"+original.getId(),actor(),order.getId(),order.getVendorId());
+            product.setLatestPurchaseCost(perPiece);company.recordQuote(product,perPiece);
+            original.setFulfilledPieces(original.getFulfilledPieces()+row.fulfilledOrderedPieces());
         }
         boolean complete=order.getItems().stream().allMatch(item->item.getOrderedPieces()==item.getFulfilledPieces());
         if(data.closeRemaining()&&!complete&&(data.note()==null||data.note().isBlank()))throw new BadRequestException("A reason is required to close an unreceived balance");

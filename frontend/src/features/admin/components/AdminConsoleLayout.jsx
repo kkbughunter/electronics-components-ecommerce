@@ -20,6 +20,7 @@ const NAV_GROUPS = [
       ["vendors", "Vendors", "vendors"],
       ["vendorItems", "Vendor items", "vendor-items"],
       ["purchases", "Purchase order", "purchases"],
+      ["finance", "Finance", "finance"],
       ["priceChanges", "Price changes", "price-changes"],
       ["setup", "Setup", "company"],
     ].map(([key, label, path]) => ({ key, label, path: `/superadmin/${path}`, icon: "M4 4h16v3H4V4zm0 6h16v10H4V10zm3 3v2h10v-2H7z", ...(key === "setup" ? { children: SETUP_ITEMS } : {}) })),

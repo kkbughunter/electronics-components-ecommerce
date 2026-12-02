@@ -1,4 +1,5 @@
 import CompanyView from "../backoffice/company/CompanyView";
+import FinanceView from "../backoffice/finance/FinanceView";
 import VendorsView, { VendorDetailView } from "../backoffice/vendors/VendorsView";
 import VendorItemsView, { VendorItemDetailView } from "../backoffice/vendors/VendorItemsView";
 import PurchasesView from "../backoffice/purchasing/PurchasesView";
@@ -30,6 +31,7 @@ import InnovationDetail from "../innovation/InnovationDetail";
 const superAdminPages = [
   ["", AdminHomeView],
   ["company", CompanyView],
+  ["finance", FinanceView],
   ["vendors", VendorsView],
   ["vendors/:vendorId", VendorDetailView],
   ["vendor-items", VendorItemsView],

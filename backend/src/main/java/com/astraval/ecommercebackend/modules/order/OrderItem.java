@@ -46,6 +46,21 @@ public class OrderItem {
     @Column(precision = 12, scale = 4)
     private BigDecimal purchaseCostAtSale;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(precision=20,scale=4)
+    private BigDecimal inventoryCostTotal;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(length=160)
+    private String stockMovementKey;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Boolean inventoryCostEstimated;
+
+    public void recordInventoryCost(com.astraval.ecommercebackend.modules.backoffice.inventory.StockMovement movement) {
+        inventoryCostTotal=movement.getTotalCost();stockMovementKey=movement.getOperationKey();
+        inventoryCostEstimated=movement.isEstimatedCost();
+        purchaseCostAtSale=inventoryCostTotal==null?null:inventoryCostTotal.divide(BigDecimal.valueOf(quantity),4,java.math.RoundingMode.HALF_UP);
+    }
+
     @Column(name = "quantity", nullable = false)
     private Integer quantity;
 

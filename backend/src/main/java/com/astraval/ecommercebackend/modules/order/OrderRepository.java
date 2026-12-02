@@ -11,6 +11,9 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface OrderRepository extends JpaRepository<Order, Long> {
+    @Query("select distinct o from Order o left join fetch o.items i left join fetch i.product where o.createdDt >= :start and o.createdDt < :end")
+    List<Order> findForFinance(@org.springframework.data.repository.query.Param("start") java.time.LocalDateTime start,
+        @org.springframework.data.repository.query.Param("end") java.time.LocalDateTime end);
     @Query("select distinct o from Order o left join fetch o.items i left join fetch i.product where o.createdDt >= :start and o.createdDt <= :end")
     List<Order> findForVendorAnalytics(@org.springframework.data.repository.query.Param("start") java.time.LocalDateTime start,
         @org.springframework.data.repository.query.Param("end") java.time.LocalDateTime end);

@@ -74,8 +74,8 @@ public class BackofficeSalesService {
         order.setPriceChangeReason(input.priceChangeReason());order.setCreatedBy(actor);order.setModifiedBy(actor);order.setStockCommitted(true);
         try{order.setTaxSnapshot(json.writeValueAsString(quote));}catch(Exception ex){throw new IllegalStateException(ex);}
         for(var line:quote.lines()) {
-            var product=locked.get(line.productId());stock.apply(product,-line.quantity(),"MANUAL_SALE",input.requestKey(),actor);
-            var item=new OrderItem();item.setOrder(order);item.setProduct(product);item.setPurchaseCostAtSale(company.valuationCost(product));item.setProductName(line.name());item.setQuantity(line.quantity());item.setUnitPrice(line.unitPrice());item.setLineTotal(line.taxable());order.getItems().add(item);
+            var product=locked.get(line.productId());var stockChange=stock.apply(product,-line.quantity(),"MANUAL_SALE",input.requestKey(),actor);
+            var item=new OrderItem();item.setOrder(order);item.setProduct(product);item.setProductName(line.name());item.setQuantity(line.quantity());item.recordInventoryCost(stockChange);item.setUnitPrice(line.unitPrice());item.setLineTotal(line.taxable());order.getItems().add(item);
         }
         var tracking=new OrderTrackingEvent();tracking.setOrder(order);tracking.setStatus(OrderStatus.PLACED);tracking.setNote("Backoffice order created");tracking.setCreatedBy(actor);order.getTrackingEvents().add(tracking);
         orders.saveAndFlush(order);order.setOrderNumber("ORD-"+String.format("%08d",order.getOrderId()));invoices.issue(order,quote);
