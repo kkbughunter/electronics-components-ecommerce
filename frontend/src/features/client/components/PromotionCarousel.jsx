@@ -4,7 +4,6 @@ import StoreIcon from "./StoreIcon";
 
 export default function PromotionCarousel({ slides, hero = false, onOpen }) {
     const [index, setIndex] = useState(0);
-    const [paused, setPaused] = useState(false);
     const [hovered, setHovered] = useState(false);
     const [focused, setFocused] = useState(false);
     const [reducedMotion, setReducedMotion] = useState(
@@ -22,23 +21,23 @@ export default function PromotionCarousel({ slides, hero = false, onOpen }) {
     }, []);
 
     useEffect(() => {
-        if (slides.length < 2 || paused || hovered || focused || reducedMotion)
+        if (slides.length < 2 || hovered || focused || reducedMotion)
             return;
 
         const timer = window.setInterval(() => {
             if (!document.hidden) {
                 setIndex((value) => (value + 1) % slides.length);
             }
-        }, 6000);
+        }, 3000);
 
         return () => window.clearInterval(timer);
-    }, [slides.length, paused, hovered, focused, reducedMotion]);
+    }, [slides.length, hovered, focused, reducedMotion]);
 
     if (!slides.length) return null;
 
     return (
         <section
-            className={`store-promotion ${
+            className={`store-promotion relative ${
                 hero ? "store-promotion-hero" : "store-promotion-campaign"
             }`}
             aria-label={
@@ -76,7 +75,7 @@ export default function PromotionCarousel({ slides, hero = false, onOpen }) {
                         )}
 
                         {slide.ctaLabel && (
-                            <div className="absolute bottom-6 left-6 z-10">
+                            <div className="absolute bottom-3 left-3 z-10 max-w-[60%] sm:bottom-6 sm:left-6">
                                 <button
                                     type="button"
                                     className="store-button"
@@ -92,47 +91,26 @@ export default function PromotionCarousel({ slides, hero = false, onOpen }) {
             </div>
 
             {slides.length > 1 && (
-                <div className="store-promotion-controls">
+                <div className="pointer-events-none absolute inset-0 z-20" role="group" aria-label="Promotion controls">
                     <button
                         type="button"
                         aria-label="Previous promotion"
-                        onClick={() =>
-                            setIndex(
-                                (current + slides.length - 1) % slides.length,
-                            )
-                        }
+                        className="pointer-events-auto absolute left-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white shadow-sm backdrop-blur-sm transition hover:bg-black/65 sm:left-4 sm:h-11 sm:w-11"
+                        onClick={() => setIndex((current + slides.length - 1) % slides.length)}
                     >
-                        ←
+                        <StoreIcon name="chevron" className="h-4 w-4 rotate-180" />
                     </button>
-
-                    {slides.map((slide, position) => (
-                        <button
-                            key={slide.id}
-                            type="button"
-                            aria-label={`Show promotion ${position + 1}`}
-                            aria-pressed={position === current}
-                            onClick={() => setIndex(position)}
-                        >
-                            {position + 1}
-                        </button>
-                    ))}
-
+                    <span className="absolute bottom-3 right-3 rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium tabular-nums text-white backdrop-blur-sm sm:bottom-6 sm:right-6" aria-label={`Promotion ${current + 1} of ${slides.length}`}>
+                        {current + 1}<span aria-hidden="true"> / </span>{slides.length}
+                    </span>
                     <button
                         type="button"
                         aria-label="Next promotion"
+                        className="pointer-events-auto absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white shadow-sm backdrop-blur-sm transition hover:bg-black/65 sm:right-4 sm:h-11 sm:w-11"
                         onClick={() => setIndex((current + 1) % slides.length)}
                     >
-                        →
+                        <StoreIcon name="chevron" className="h-4 w-4" />
                     </button>
-
-                    {!reducedMotion && (
-                        <button
-                            type="button"
-                            onClick={() => setPaused(!paused)}
-                        >
-                            {paused ? "Play" : "Pause"}
-                        </button>
-                    )}
                 </div>
             )}
         </section>

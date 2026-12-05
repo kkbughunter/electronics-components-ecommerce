@@ -75,6 +75,7 @@ const ClientCartView = () => {
     selectedProductIds,
     paymentOptions.selectedGateway,
     appliedCouponCode,
+    cart?.items,
   );
   const summary = checkoutQuote.quote || {
     totalItems: 0,
