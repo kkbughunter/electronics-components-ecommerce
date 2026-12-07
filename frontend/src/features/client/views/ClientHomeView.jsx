@@ -19,7 +19,7 @@ import useClientProducts from "../hooks/useClientProducts";
 import useCart from "../hooks/useCart";
 import CardRail from "../components/CardRail";
 import innovationApi from "../../innovation/api";
-import { imageUrl, money } from "../../innovation/model";
+import { imageUrl, money, themeStyle } from "../../innovation/model";
 
 const normalizeBanners = (payload) =>
   Array.isArray(payload)
@@ -240,7 +240,7 @@ export default function ClientHomeView() {
         )}
 
         {!filtered && !isSearchPage && innovations.length > 0 && <CardRail title="Explore Innovation" eyebrow="ORIGINAL IDEAS. BUILT BY MAKERS." href="/innovation">
-          {innovations.map(project => <Link className="store-innovation-card" key={project.id} to={`/innovation/${project.slug}`}>
+          {innovations.map(project => <Link className="store-innovation-card" style={themeStyle(project.content.themeColor)} key={project.id} to={`/innovation/${project.slug}`}>
             <ProductImage src={imageUrl(project.media, project.content.coverImageId)} alt={project.content.coverAlt || project.content.title} width="400" height="300" />
             <div className="store-innovation-card-copy"><small>By {project.content.makerName}</small><h3>{project.content.title}</h3><p>{project.content.summary}</p><strong>{money(project.product.price)}</strong><span>{project.product.stockQuantity > 0 ? 'Explore project ?' : 'Out of stock ? Explore project'}</span></div>
           </Link>)}

@@ -8,7 +8,7 @@ import com.astraval.ecommercebackend.common.exception.BadRequestException;
 public record InnovationContent(Integer schemaVersion, String title, String summary,
         String coverImageId, String coverAlt, String heroImageId, String heroAlt,
         String makerName, String makerBio, String makerImageId, String makerUrl,
-        Boolean permissionConfirmed, List<String> topics, Integer featuredOrder, List<Section> sections) {
+        Boolean permissionConfirmed, List<String> topics, Integer featuredOrder, List<Section> sections, String themeColor) {
     public record Section(String type, String heading, String body, String imageId, String alt,
             String placement, String fit, String focal, String videoUrl, List<Item> items) {}
     public record Item(String title, String body, Long productId, Integer quantity, String imageId, String alt) {}
@@ -27,6 +27,7 @@ public record InnovationContent(Integer schemaVersion, String title, String summ
     }
     public void validate(boolean publishing){
         if(!Objects.equals(schemaVersion,1)) fail("Unsupported content version");
+        if(themeColor!=null&&!themeColor.matches("#[0-9a-fA-F]{6}")) fail("Theme color must be a six-digit hex code such as #245e57");
         text(title,200,"Title",publishing);text(summary,600,"Summary",publishing);
         text(makerName,120,"Maker name",publishing);text(makerBio,5000,"Maker biography",false);
         text(coverAlt,300,"Cover description",publishing);text(heroAlt,300,"Hero description",publishing);

@@ -37,6 +37,21 @@ class InnovationApiTests {
         String response=mvc.perform(post("/api/admin/innovation").with(user("1").roles("SUPER_ADMIN")).contentType(MediaType.APPLICATION_JSON).content(body("Original"))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         return new com.fasterxml.jackson.databind.ObjectMapper().readTree(response).path("data").path("id").asText();
     }
+    @Test void themeColorSurvivesCreateUpdatePreviewAndPublication() throws Exception {
+        String payload=body("Colored").replace("\"schemaVersion\":1", "\"schemaVersion\":1,\"themeColor\":\"#663399\"");
+        String response=mvc.perform(post("/api/admin/innovation").with(user("1").roles("SUPER_ADMIN")).contentType(MediaType.APPLICATION_JSON).content(payload))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.data.content.themeColor").value("#663399")).andReturn().getResponse().getContentAsString();
+        String id=new com.fasterxml.jackson.databind.ObjectMapper().readTree(response).path("data").path("id").asText();
+        String updated=payload.replace("#663399", "#ff8800").replace("\"productId\"", "\"version\":0,\"productId\"");
+        mvc.perform(put("/api/admin/innovation/"+id).with(user("1").roles("SUPER_ADMIN")).contentType(MediaType.APPLICATION_JSON).content(updated)).andExpect(status().isOk());
+        mvc.perform(get("/api/admin/innovation/"+id+"/preview").with(user("1").roles("SUPER_ADMIN"))).andExpect(jsonPath("$.data.content.themeColor").value("#ff8800"));
+        mvc.perform(post("/api/admin/innovation/"+id+"/publish").with(user("1").roles("SUPER_ADMIN")).contentType(MediaType.APPLICATION_JSON).content("{\"version\":1}")).andExpect(status().isOk());
+        mvc.perform(get("/api/innovation/gadget-"+productId)).andExpect(jsonPath("$.data.content.themeColor").value("#ff8800"));
+    }
+    @Test void invalidThemeColorIsRejected() throws Exception {
+        mvc.perform(post("/api/admin/innovation").with(user("1").roles("SUPER_ADMIN")).contentType(MediaType.APPLICATION_JSON)
+            .content(body("Invalid color").replace("\"schemaVersion\":1", "\"schemaVersion\":1,\"themeColor\":\"not-a-color\""))).andExpect(status().isBadRequest());
+    }
     @Test void publicBrowsingAndAdminPermissions() throws Exception {
         mvc.perform(get("/api/innovation")).andExpect(status().isOk());
         for(String role:new String[]{"USER","ADMIN"}) mvc.perform(post("/api/admin/innovation").with(user("1").roles(role)).contentType(MediaType.APPLICATION_JSON).content(body("No"))).andExpect(status().isForbidden());

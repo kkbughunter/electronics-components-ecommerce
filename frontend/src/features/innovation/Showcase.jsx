@@ -5,7 +5,7 @@ import ENV from '../../core/config/env';
 import cartApi from '../../core/api/cartApi';
 import getApiErrorMessage from '../../core/utils/apiError';
 import ProductImage from '../client/components/ProductImage';
-import { imageUrl, money, videoEmbed } from './model';
+import { imageUrl, money, videoEmbed, themeStyle } from './model';
 import './innovation.css';
 
 function StoryText({ text }) {
@@ -50,7 +50,7 @@ export default function Showcase({ data, preview = false }) {
     finally { setBusy(false); }
   };
   const actions = <div className="innovation-actions"><button type="button" className="innovation-button secondary" disabled={preview || busy || !available} onClick={() => purchase(false)}>Add to Cart</button><button type="button" className="innovation-button" disabled={preview || busy || !available} onClick={() => purchase(true)}>{busy ? 'Adding…' : available ? 'Buy Now' : 'Out of stock'}</button></div>;
-  return <article className={`innovation-showcase ${preview ? 'is-preview' : ''}`}>
+  return <article style={themeStyle(c.themeColor)} className={`innovation-showcase ${preview ? 'is-preview' : ''}`}>
     {preview && <p className="innovation-preview-note">Draft preview · Purchasing is disabled</p>}
     <section className="innovation-hero">
       <div className="innovation-hero-copy"><Link className="innovation-back" to="/innovation">← All innovations</Link><p className="innovation-kicker">Independent minds. Real inventions.</p><h1>{c.title || 'Your next innovation'}</h1><p className="innovation-summary">{c.summary}</p><a className="innovation-maker-link" href="#meet-the-maker">Created by {c.makerName || 'the maker'} ↗</a>

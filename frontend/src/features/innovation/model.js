@@ -1,6 +1,6 @@
 export const money = value => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(Number(value || 0));
 export const sectionTypes = { 'image-text': 'Image beside text', 'wide-image': 'Wide image', text: 'Text story', features: 'Feature grid', video: 'Video', specifications: 'Specifications', components: 'Components used' };
-export const emptyContent = () => ({ schemaVersion: 1, title: '', summary: '', coverImageId: '', coverAlt: '', heroImageId: '', heroAlt: '', makerName: '', makerBio: '', makerImageId: '', makerUrl: '', permissionConfirmed: false, topics: [], featuredOrder: null, sections: [] });
+export const emptyContent = () => ({ schemaVersion: 1, themeColor: '#245e57', title: '', summary: '', coverImageId: '', coverAlt: '', heroImageId: '', heroAlt: '', makerName: '', makerBio: '', makerImageId: '', makerUrl: '', permissionConfirmed: false, topics: [], featuredOrder: null, sections: [] });
 export const newSection = type => ({ type, heading: '', body: '', imageId: '', alt: '', placement: 'left', fit: 'contain', focal: 'center', videoUrl: '', items: [] });
 export function videoEmbed(value) {
   try {
@@ -18,3 +18,16 @@ export function safeReturnPath(value) {
 }
 export const selectedCartIds = (ids, excluded, buyNowId) => ids.filter(id => !excluded.includes(id) && (!buyNowId || String(id) === String(buyNowId)));
 export const imageUrl = (media, id) => media?.[id]?.largeUrl || media?.[id]?.mediumUrl || media?.[id]?.thumbnailUrl;
+
+export const DEFAULT_THEME_COLOR = '#245e57';
+export function themeStyle(value) {
+  const color = /^#[0-9a-f]{6}$/i.test(value || '') ? value : DEFAULT_THEME_COLOR;
+  const rgb = [1, 3, 5].map(index => parseInt(color.slice(index, index + 2), 16));
+  const tint = amount => `rgb(${rgb.map(channel => Math.round(channel + (255 - channel) * amount)).join(', ')})`;
+  const linear = rgb.map(channel => {
+    const s = channel / 255;
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+  return { '--accent': color, '--accent-text': luminance > 0.179 ? '#000000' : '#ffffff', '--paper': tint(0.95), '--theme-soft': tint(0.88), '--theme-strong': tint(0.76) };
+}

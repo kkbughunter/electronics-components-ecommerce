@@ -5,8 +5,8 @@
 .store-card-rail-actions button:focus-visible, .store-card-rail-track:focus-visible { outline: 2px solid #245e57; outline-offset: 3px; }
 .store-card-rail-track { display: flex; gap: 20px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding: 4px 2px 16px; scrollbar-width: thin; scrollbar-color: #a9bbab #eff3ed; }
 .store-card-rail-track > * { flex: 0 0 260px; min-width: 0; scroll-snap-align: start; }
-.store-innovation-card { display: flex; flex-direction: column; overflow: hidden; border: 1px solid #dce5d9; border-radius: 12px; background: #f5f8f0; color: #172d30; text-decoration: none; }
-.store-innovation-card > img, .store-innovation-card > .store-image-fallback { width: 100%; height: 200px; object-fit: contain; background: #edf2e7; }
+.store-innovation-card { display: flex; flex-direction: column; overflow: hidden; border: 1px solid #dce5d9; border-radius: 12px; background: var(--paper, #f5f8f0); color: #172d30; text-decoration: none; }
+.store-innovation-card > img, .store-innovation-card > .store-image-fallback { width: 100%; height: 200px; object-fit: contain; background: var(--theme-soft, #edf2e7); }
 .store-innovation-card-copy { padding: 20px; display: flex; flex: 1; flex-direction: column; gap: 12px; }
 .store-innovation-card-copy small { color: #587065; }
 .store-innovation-card-copy h3 { font-size: 20px; line-height: 1.3; font-weight: 650; }
