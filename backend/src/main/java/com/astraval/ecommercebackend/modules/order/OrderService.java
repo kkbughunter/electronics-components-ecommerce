@@ -210,8 +210,6 @@ public class OrderService {
             orderItems.add(orderItem);
         }
 
-        if(shipping.getCountry()==null||!(shipping.getCountry().trim().equalsIgnoreCase("India")||shipping.getCountry().trim().equalsIgnoreCase("IN")))
-            throw new BadRequestException("Delivery is available only within India");
         BigDecimal shippingFee = deliveryPricing.calculate(shipping.getState(),totalWeightKg,totalItems);
         BigDecimal totalAmount = subtotal.add(shippingFee).add(totalTax).subtract(DISCOUNT_AMOUNT)
                 .setScale(2, RoundingMode.HALF_UP);

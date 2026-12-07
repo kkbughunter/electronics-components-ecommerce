@@ -37,9 +37,8 @@ public class TaxService {
         if (discount.signum()<0 || discount.scale()>2 || discount.compareTo(subtotal)>=0 && discount.signum()>0)
             throw new BadRequestException("Discount must be non-negative and below the subtotal");
         String seller=States.code(sellerState), destination=States.code(destinationState);
-        if (destination==null) throw new BadRequestException("Select a valid Indian place-of-supply state");
         boolean estimated=seller==null, interstate=!estimated && !seller.equals(destination);
-        boolean union=!interstate && Set.of("04","26","31","35","38").contains(destination);
+        boolean union=!interstate && destination!=null && Set.of("04","26","31","35","38").contains(destination);
         List<BigDecimal> allocated=new ArrayList<>(); BigDecimal used=BigDecimal.ZERO;
         for (var item:inputs) {
             BigDecimal share=subtotal.signum()==0 ? money(BigDecimal.ZERO) : discount.multiply(item.unitPrice())

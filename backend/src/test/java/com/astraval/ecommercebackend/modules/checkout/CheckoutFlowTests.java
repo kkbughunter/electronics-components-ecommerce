@@ -77,6 +77,15 @@ class CheckoutFlowTests {
     }
     @AfterEach void clearAuth() { SecurityContextHolder.clearContext(); }
 
+    @Test void checkoutAllowsShippingOutsideIndiaWithUnrecognisedState() {
+        var shipping = addresses.findById(user.getDefaultShippingAddressId()).orElseThrow();
+        shipping.setCountry("USA");
+        shipping.setState("California");
+        addresses.saveAndFlush(shipping);
+        var result = carts.checkout(new CheckoutCartRequest(List.of(product.getProductId()), PaymentGateway.RAZORPAY));
+        assertThat(result.status()).isEqualTo("PENDING");
+    }
+
     @Test void openingAbandoningAndRetryingPaymentPreservesCartStockAndOrderCounts() {
         long count=orders.count(), invoiceCount=invoices.count();
         var first=start(PaymentGateway.RAZORPAY);

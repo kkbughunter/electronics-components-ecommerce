@@ -24,9 +24,11 @@ class DeliveryPricingServiceTests {
         assertThrows(BadRequestException.class, () -> service.calculate("33", new BigDecimal("3.001"), 1));
     }
 
-    @Test void rejectsNonIndianOrMissingStates() {
-        assertThrows(BadRequestException.class, () -> service.calculate("California", new BigDecimal("1"), 1));
-        assertThrows(BadRequestException.class, () -> service.calculate(null, new BigDecimal("1"), 1));
+    @Test void unrecognisedStatesUseWeightBasedDeliveryFees() {
+        assertEquals(new BigDecimal("50.00"), service.calculate("California", new BigDecimal("1"), 1));
+        assertEquals(new BigDecimal("80.00"), service.calculate("TN", new BigDecimal("1.01"), 1));
+        assertEquals(new BigDecimal("50.00"), service.calculate(null, new BigDecimal("1"), 1));
+        assertThrows(BadRequestException.class, () -> service.calculate("California", new BigDecimal("3.001"), 1));
     }
 
     @Test void emptyOrderHasNoDeliveryCharge() {

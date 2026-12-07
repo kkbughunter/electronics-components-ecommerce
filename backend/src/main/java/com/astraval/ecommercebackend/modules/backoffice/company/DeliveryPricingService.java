@@ -7,6 +7,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.astraval.ecommercebackend.common.exception.BadRequestException;
+import com.astraval.ecommercebackend.common.util.DeliveryFeeCalculator;
 
 @Service
 public class DeliveryPricingService {
@@ -26,10 +27,10 @@ public class DeliveryPricingService {
     public BigDecimal calculate(String state,BigDecimal weight,int items){
         if(items<=0)return ZERO;
         String code=States.code(state);
-        if(code==null)throw new BadRequestException("Delivery is available only to a valid Indian state or union territory");
         BigDecimal value=weight==null?BigDecimal.ZERO:weight;
         if(value.signum()<0)throw new BadRequestException("Delivery weight cannot be negative");
         if(value.compareTo(MAX)>0)throw new BadRequestException("Orders above 3 kg cannot be delivered in one checkout");
+        if(code==null)return DeliveryFeeCalculator.calculateShippingFee(value,items);
         BigDecimal slab=value.max(new BigDecimal("0.001")).divide(HALF,0,RoundingMode.CEILING).multiply(HALF).setScale(2);
         return rates.findByStateCodeAndMaxWeightKg(code,slab).orElseThrow(()->new BadRequestException("Delivery price is not configured for this state and weight")).getAmount().setScale(2,RoundingMode.HALF_UP);
     }
