@@ -21,14 +21,14 @@ public class CatalogQueryService {
         if (page == 0 && (query == null || query.isBlank())) {
             return products.getRandomActiveProducts(page, size);
         }
-        return cache.read("active:" + page + ":" + size + ":" + normalized(query), new TypeReference<>() {},
+        return cache.read("active-search-v2:" + page + ":" + size + ":" + normalized(query), new TypeReference<>() {},
                 () -> products.getAllActiveProducts(page, size, query));
     }
     public ProductDetailResponse details(Long id) {
         return products.getProductDetails(id);
     }
     public ProductPageResponse activeCategoryProducts(Integer id, int page, int size, String query) {
-        return cache.read("category:" + id + ":" + page + ":" + size + ":" + normalized(query), new TypeReference<>() {},
+        return cache.read("category-search-v2:" + id + ":" + page + ":" + size + ":" + normalized(query), new TypeReference<>() {},
                 () -> products.getActiveProductsByCategory(id, page, size, query));
     }
     public CategoryProductsPageResponse activeCategories(int page, int size, String query) {

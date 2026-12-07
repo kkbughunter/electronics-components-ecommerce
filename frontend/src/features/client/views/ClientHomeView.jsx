@@ -308,7 +308,7 @@ export default function ClientHomeView() {
                 </button>
               )}
             </div>
-            <span>Find it. Build it. Make it yours.</span>
+            <span>{filters.q ? "Best matches first" : "Find it. Build it. Make it yours."}</span>
           </div>
           {(cartError || cartSuccess) && (
             <p
@@ -369,7 +369,7 @@ export default function ClientHomeView() {
               </h3>
               <p>
                 {filtered
-                  ? "Try another part name or explore all components."
+                  ? "Try a shorter part name, fewer keywords, or clear the category filter."
                   : "Our catalog is being updated. Check back soon."}
               </p>
               <button

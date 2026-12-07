@@ -31,7 +31,7 @@ export default function StoreFooter() {
           <a href="mailto:admin@villpo.com">admin@villpo.com</a>
           <a href="tel:+919043368684">+91 90433 68684</a>
           <a
-            href="https://www.instagram.com/villpo_store/"
+            href="https://www.instagram.com/villpo_electronics"
             target="_blank"
             rel="noopener noreferrer"
           >
