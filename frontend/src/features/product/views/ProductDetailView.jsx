@@ -1125,6 +1125,18 @@ const ProductDetailView = ({ initialEditMode = false }) => {
                     ))}
                   </div>
                 )}
+                <a
+                  href={`https://wa.me/919043368684?text=${encodeURIComponent(`Hello, I would like to request a bulk order above ₹10,000 for ${product.name}. Please share bulk pricing, availability, and delivery details.`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900 transition hover:border-emerald-300 hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                >
+                  <span>
+                    <span className="block text-sm font-semibold">Request a bulk order above ₹10,000</span>
+                    <span className="mt-1 block text-xs text-emerald-800">Chat with us on WhatsApp for bulk pricing.</span>
+                  </span>
+                  <StoreIcon name="arrow" className="shrink-0" />
+                </a>
               </div>
 
               {/* RIGHT: Product Info */}
