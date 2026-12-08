@@ -98,7 +98,7 @@ public class ProductSearchRepositoryImpl implements ProductSearchRepository {
         if (categoryId != null) conditions.add(cb.equal(product.get("category").get("categoryId"), categoryId));
         if (!query.browse()) {
             Predicate compact = containsAny(fields.all(), query.compact(), cb);
-            Predicate terms = allTerms(query.terms(), fields.all(), cb, fuzzy);
+            Predicate terms = matchTerms(query.terms(), fields.all(), cb, fuzzy, false);
             conditions.add(cb.or(compact, terms));
         }
         return cb.and(conditions.toArray(Predicate[]::new));
@@ -109,11 +109,12 @@ public class ProductSearchRepositoryImpl implements ProductSearchRepository {
                 .when(cb.equal(fields.name(), cb.lower(cb.literal(query.compact()))), 0)
                 .when(cb.like(fields.name(), cb.lower(cb.literal(escape(query.compact()) + "%")), '!'), 1)
                 .when(containsAny(List.of(fields.name()), query.compact(), cb), 2)
-                .when(allTerms(query.terms(), List.of(fields.name()), cb, fuzzy), 3)
+                .when(matchTerms(query.terms(), List.of(fields.name()), cb, fuzzy, true), 3)
                 .otherwise(4);
     }
 
-    private Predicate allTerms(List<Term> terms, List<Expression<String>> fields, CriteriaBuilder cb, boolean fuzzy) {
+    private Predicate matchTerms(List<Term> terms, List<Expression<String>> fields, CriteriaBuilder cb,
+            boolean fuzzy, boolean requireAll) {
         List<Predicate> matches = new ArrayList<>();
         for (Term term : terms) {
             List<Predicate> alternatives = new ArrayList<>();
@@ -129,7 +130,8 @@ public class ProductSearchRepositoryImpl implements ProductSearchRepository {
             }
             matches.add(cb.or(alternatives.toArray(Predicate[]::new)));
         }
-        return cb.and(matches.toArray(Predicate[]::new));
+        // Include individual term matches; require every term only when ranking stronger name matches.
+        return requireAll ? cb.and(matches.toArray(Predicate[]::new)) : cb.or(matches.toArray(Predicate[]::new));
     }
 
     private Predicate containsAny(List<Expression<String>> fields, String text, CriteriaBuilder cb) {

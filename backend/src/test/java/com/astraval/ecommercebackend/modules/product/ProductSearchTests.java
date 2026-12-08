@@ -53,7 +53,8 @@ class ProductSearchTests {
             assertThat(products.searchActiveProducts(query, page).getContent())
                     .extracting(Product::getProductId).containsExactly(uno.getProductId());
         }
-        assertThat(products.searchActiveProducts("arduino raspberry", page)).isEmpty();
+        assertThat(products.searchActiveProducts("arduino raspberry", page).getContent())
+                .extracting(Product::getProductId).containsExactly(uno.getProductId());
     }
 
     @ParameterizedTest
@@ -95,7 +96,7 @@ class ProductSearchTests {
 
     @Test void doesNotCorrectShortOrNumericModelCodes() {
         product("Arduino Uno R3", null, null, true);
-        for (String query : new String[] {"arduino uno r4", "arduino unx", "arduino nano", "xyzzy"}) {
+        for (String query : new String[] {"r4", "unx", "nano", "xyzzy"}) {
             assertThat(products.searchActiveProducts(query, page)).as(query).isEmpty();
         }
     }
@@ -118,7 +119,7 @@ class ProductSearchTests {
     @Test void treatsWildcardsAndEscapeCharactersAsLiteralText() {
         Product special = product("100% sensor_A!", null, null, true);
         product("Other sensor", null, null, true);
-        for (String query : new String[] {"%", "100%", "sensor_A!", "!"}) {
+        for (String query : new String[] {"%", "100%", "A!", "!"}) {
             assertThat(products.searchActiveProducts(query, page).getContent())
                     .extracting(Product::getProductId).containsExactly(special.getProductId());
         }
@@ -165,6 +166,36 @@ class ProductSearchTests {
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("200");
         assertThatThrownBy(() -> products.searchActiveProducts("one two three four five six seven eight nine ten eleven twelve thirteen", page))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("12");
+    }
+
+    @Test void matchesAnyTermDespiteUnknownWordsAndKeepsFiltersAndPagination() {
+        Category components = category("Components");
+        Product diode = product("1N4007 diode", null, components, true);
+        Product board = product("ESP32 board", null, components, true);
+        Product inactive = product("ESP8266", null, components, false);
+        Product other = product("1N4148", null, category("Other"), true);
+        product("Resistor", null, components, true);
+        String query = "1n uhf32 esp";
+        assertThat(products.searchActiveProducts(query, page).getContent())
+                .extracting(Product::getProductId)
+                .containsExactlyInAnyOrder(diode.getProductId(), board.getProductId(), other.getProductId());
+        assertThat(products.searchAllProducts(query, page).getTotalElements()).isEqualTo(4);
+        assertThat(products.searchProductsByCategory(components.getCategoryId(), query, page).getContent())
+                .extracting(Product::getProductId)
+                .containsExactlyInAnyOrder(diode.getProductId(), board.getProductId(), inactive.getProductId());
+        var first = products.searchActiveProductsByCategory(components.getCategoryId(), query, PageRequest.of(0, 1));
+        var second = products.searchActiveProductsByCategory(components.getCategoryId(), query, PageRequest.of(1, 1));
+        assertThat(first.getTotalElements()).isEqualTo(2);
+        assertThat(second.getTotalElements()).isEqualTo(2);
+        assertThat(first.getContent()).extracting(Product::getProductId).containsExactly(board.getProductId());
+        assertThat(second.getContent()).extracting(Product::getProductId).containsExactly(diode.getProductId());
+    }
+
+    @Test void ranksFullQueryMatchesAheadOfIndividualTerms() {
+        Product full = product("ESP 1N", null, null, true);
+        Product partial = product("ESP32", null, null, true);
+        assertThat(products.searchActiveProducts("esp 1n", page).getContent())
+                .extracting(Product::getProductId).containsExactly(full.getProductId(), partial.getProductId());
     }
 
     private Product product(String name, String description, Category category, boolean active) {
