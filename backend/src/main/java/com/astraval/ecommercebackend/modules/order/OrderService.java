@@ -332,7 +332,16 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public OrderPageResponse getAllOrdersForAdmin(int page, int size) {
+        return getAllOrdersForAdmin(page, size, null);
+    }
+
+    @Transactional(readOnly = true)
+    public OrderPageResponse getAllOrdersForAdmin(int page, int size, String source) {
         ensureAdmin();
+        String filter = source == null || source.isBlank() ? null : source.trim().toUpperCase(java.util.Locale.ROOT);
+        if (filter != null && !java.util.Set.of("ONLINE", "BACKOFFICE").contains(filter)) {
+            throw new BadRequestException("Order source must be ONLINE or BACKOFFICE");
+        }
         if (page < 0) {
             throw new BadRequestException("Page must be greater than or equal to 0");
         }
@@ -340,7 +349,8 @@ public class OrderService {
             throw new BadRequestException("Size must be between 1 and " + MAX_ADMIN_PAGE_SIZE);
         }
 
-        Page<Order> orderPage = orderRepository.findAll(PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdDt")));
+        Page<Order> orderPage = orderRepository.findForAdmin(filter,
+                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdDt", "orderId")));
         List<OrderSummaryResponse> content = orderPage.getContent().stream()
                 .map(this::toOrderSummaryResponse)
                 .toList();
@@ -514,6 +524,10 @@ public class OrderService {
     // }
 
     private OrderSummaryResponse toOrderSummaryResponse(Order order) {
+        Long userId = order.getUser() == null ? null : order.getUser().getUserId();
+        Customer customer = order.getBuyerName() != null ? null
+                : order.getCustomerId() != null ? customerRepository.findById(order.getCustomerId()).orElse(null)
+                : userId == null ? null : customerRepository.findByUserUserId(userId).orElse(null);
         return new OrderSummaryResponse(
                 order.getOrderId(),
                 order.getOrderNumber(),
@@ -522,7 +536,11 @@ public class OrderService {
                 order.getTotalAmount(),
                 order.getCurrency(),
                 order.getCreatedDt(), invoices.number(order.getOrderId()), order.getSource(),
-                order.getCouponId(), order.getCouponCode());
+                order.getCouponId(), order.getCouponCode(),
+                order.getCustomerId() != null ? order.getCustomerId() : customer == null ? null : customer.getCustomerId(),
+                order.getBuyerName() != null ? order.getBuyerName() : customer == null ? null : customer.getFirstName(),
+                order.getBuyerName() != null || customer == null ? null : customer.getLastName(),
+                order.getBuyerEmail() != null ? order.getBuyerEmail() : order.getUser() == null ? null : order.getUser().getEmail());
     }
 
     private OrderDetailResponse toOrderDetailResponse(Order order) {

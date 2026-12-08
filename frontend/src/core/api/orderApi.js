@@ -5,17 +5,17 @@ const orderApi = {
   getMyOrders: () => apiClient.get(ENDPOINTS.ORDERS.ROOT),
   getOrderDetails: (orderId) => apiClient.get(`${ENDPOINTS.ORDERS.DETAILS}/${orderId}`),
   getOrderTracking: (orderId) => apiClient.get(`${ENDPOINTS.ORDERS.TRACKING}/${orderId}/tracking`),
-  getAdminOrders: async ({ page = 0, size = 20 } = {}) => {
+  getAdminOrders: async ({ page = 0, size = 20, source } = {}) => {
     try {
       return await apiClient.get(ENDPOINTS.ORDERS.ADMIN_LIST, {
-        params: { page, size },
+        params: { page, size, ...(source ? { source } : {}) },
       });
     } catch (err) {
       if (err?.response?.status !== 404) {
         throw err;
       }
       return apiClient.get("/orders/admin", {
-        params: { page, size },
+        params: { page, size, ...(source ? { source } : {}) },
       });
     }
   },

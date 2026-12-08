@@ -16,6 +16,7 @@ const NAV_GROUPS = [
   {
     key: "backoffice", label: "Backoffice",
     items: [
+      ["manualSale", "Offline sales", "sales/new"],
       ["customers", "Customers", "customers"],
       ["vendors", "Vendors", "vendors"],
       ["vendorItems", "Vendor items", "vendor-items"],
@@ -114,7 +115,7 @@ const filterNavGroupsByRole = (roles) => {
   if (!roles?.includes("ADMIN")) return [];
   return NAV_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter((item) => ["orders", "manualSale"].includes(item.key)).map((item) => ({ ...item, path: item.path.replace("/superadmin", "/admin") })),
+    items: group.items.filter((item) => ["orders", "manualSale", "customers"].includes(item.key)).map((item) => ({ ...item, path: item.path.replace("/superadmin", "/admin") })),
   })).filter((group) => group.items.length);
 };
 

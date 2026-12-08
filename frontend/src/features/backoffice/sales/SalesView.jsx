@@ -5,11 +5,17 @@ import AdminConsoleLayout from "../../admin/components/AdminConsoleLayout";
 import { downloadBill, save } from "../shared/api";
 import { Button, Feedback, Field, Panel, StateField, Table } from "../shared/ui";
 import { money, useAction, useData, useRequestKey } from "../shared/hooks";
+import CreateSaleCustomer from "./CreateSaleCustomer";
+import OrderSourceBadge from "../../../core/components/OrderSourceBadge";
 
 export default function SalesView() {
   const customers = useData("/backoffice/customers");
   const products = useData("/backoffice/products");
   const [customerId, setCustomer] = useState("");
+  const [creatingCustomer, setCreatingCustomer] = useState(false);
+  const [createdCustomers, setCreatedCustomers] = useState([]);
+  const availableCustomers = [...createdCustomers, ...(customers.data || []).filter(c => !createdCustomers.some(created => created.id === c.id))]
+    .filter(c => c.active && ["LOCAL", "RESELLER", "SCHOOL", "COLLEGE"].includes(c.customerType));
   const [rows, setRows] = useState([]);
   const [productId, setProduct] = useState("");
   const [discount, setDiscount] = useState("0");
@@ -25,9 +31,10 @@ export default function SalesView() {
   const body = { customerId: Number(customerId), items: rows.map(r => ({ productId: r.productId, quantity: Number(r.quantity), unitPrice: Number(r.unitPrice) })), discount: Number(discount), priceChangeReason: reason, placeOfSupply: state || null, deliveryAddress: address || null };
   const fingerprint = JSON.stringify(body);
   const previewCurrent = preview?.fingerprint === fingerprint;
-  const buyer = customers.data?.find(c => c.id === Number(customerId));
+  const buyer = availableCustomers.find(c => c.id === Number(customerId));
   async function submit(e) {
     e.preventDefault();
+    if (action.busy) return;
     const request = { ...body, requestKey: keyFor({ ...body, saleSequence }) };
     if (!previewCurrent) {
       const quote = await action.run(() => save("/backoffice/orders/preview", request), "Prices validated. Review the totals below, then create the order.");
@@ -37,10 +44,14 @@ export default function SalesView() {
       if (result) { setOrder(result); products.reload(); }
     }
   }
-  return <AdminConsoleLayout title="Create sale" activeNav="manualSale" subtitle="Select a customer, agree prices and generate a bill." topActions={<div className="flex items-center gap-3"><Link className="text-sm text-blue-600" to={`${prefix}/customers`}>Manage customers</Link></div>}>
+  return <AdminConsoleLayout title="Create offline order" activeNav="manualSale" subtitle="Record a local-store sale in Orders, with an invoice and an Offline label." topActions={<div className="flex items-center gap-3"><Link className="text-sm text-blue-600" to={`${prefix}/orders`}>All orders</Link><Link className="text-sm text-blue-600" to={`${prefix}/customers`}>Manage customers</Link></div>}>
+    {creatingCustomer && <CreateSaleCustomer onClose={() => setCreatingCustomer(false)} onCreated={customer => {
+      setCreatedCustomers(previous => [...previous, customer]); setCustomer(String(customer.id));
+      setState(""); setAddress(""); setPreview(null); setCreatingCustomer(false); customers.reload();
+    }} />}
     <Feedback {...action} error={action.error || customers.error || products.error} />
-    {order ? <Panel title={`Order ${order.orderNumber}`}><p className="mb-4">Total: <strong>{money(order.totalAmount)}</strong>. Payment status: {order.paymentStatus}.</p><div className="flex flex-wrap gap-3"><Button primary disabled={action.busy} onClick={() => action.run(() => downloadBill(order.orderId), "Bill downloaded")}>Download bill PDF</Button><Link className="rounded-lg border p-2 text-sm" to={`${prefix}/orders/${order.orderId}`}>View order</Link><Button onClick={() => { setSaleSequence(v => v + 1); setOrder(null); setRows([]); setPreview(null); setDiscount("0"); setReason(""); setCustomer(""); setState(""); setAddress(""); setProduct(""); }}>New sale</Button></div></Panel> : <div className="max-w-7xl"><div className="mb-5 grid gap-3 sm:grid-cols-3">{["1. Choose customer", "2. Add products", "3. Review & create bill"].map((label, index) => <div key={label} className={`rounded-xl border px-4 py-3 text-sm font-semibold ${index === 0 && !customerId || index === 1 && customerId && !previewCurrent || index === 2 && previewCurrent ? "border-blue-200 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-500"}`}>{label}</div>)}</div><form onSubmit={submit}><fieldset disabled={action.busy}>
-      <Panel title="1. Customer & delivery"><div className="grid gap-4 sm:grid-cols-2"><Field label="Customer (required)" required value={customerId} onChange={v => { setCustomer(v); setState(""); setAddress(""); }} options={(customers.data || []).filter(c => c.active).map(c => ({ value: c.id, label: `${c.businessName || c.firstName} · ${c.phone || "No phone"}` }))} /><StateField label="Place of supply (defaults to customer’s state)" value={state} onChange={setState} /></div>
+    {order ? <Panel title={`Order ${order.orderNumber}`}><div className="mb-3"><OrderSourceBadge source={order.source || "BACKOFFICE"} /></div><p className="mb-4">Total: <strong>{money(order.totalAmount)}</strong>. Payment status: {order.paymentStatus}.</p><p className="mb-4 text-sm text-slate-600">This order is now in Orders. Creating the order does not record a payment; a super admin can record payment in order details.</p><div className="flex flex-wrap gap-3"><Button primary disabled={action.busy} onClick={() => action.run(() => downloadBill(order.orderId), "Bill downloaded")}>Download bill PDF</Button><Link className="rounded-lg border p-2 text-sm" to={`${prefix}/orders/${order.orderId}`}>View order</Link><Button onClick={() => { setSaleSequence(v => v + 1); setOrder(null); setRows([]); setPreview(null); setDiscount("0"); setReason(""); setCustomer(""); setState(""); setAddress(""); setProduct(""); }}>New sale</Button></div></Panel> : <div className="max-w-7xl"><div className="mb-5 grid gap-3 sm:grid-cols-3">{["1. Choose customer", "2. Add products", "3. Review & create bill"].map((label, index) => <div key={label} className={`rounded-xl border px-4 py-3 text-sm font-semibold ${index === 0 && !customerId || index === 1 && customerId && !previewCurrent || index === 2 && previewCurrent ? "border-blue-200 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-500"}`}>{label}</div>)}</div><form onSubmit={submit}><fieldset disabled={action.busy}>
+      <Panel title="1. Customer & delivery"><div className="mb-4 flex flex-wrap items-center gap-3"><Button onClick={() => setCreatingCustomer(true)}>Create customer</Button><span className="text-sm text-slate-500">Choose a local, reseller, school or college customer.</span></div>{!customers.data && !customers.error && <p role="status" className="mb-3 text-sm text-slate-500">Loading customers...</p>}{customers.data && !availableCustomers.length && <p className="mb-3 text-sm text-slate-600">No active offline customers yet. Create a customer to continue.</p>}<div className="grid gap-4 sm:grid-cols-2"><Field label="Customer (required)" required value={customerId} onChange={v => { setCustomer(v); setState(""); setAddress(""); }} options={availableCustomers.map(c => ({ value: c.id, label: `${c.businessName || c.firstName} · ${c.phone || "No phone"}` }))} /><StateField label="Place of supply (defaults to customer’s state)" value={state} onChange={setState} /></div>
         {buyer && <p className="my-3 text-sm text-slate-600">{buyer.address || "Please complete the customer’s address."} · State {buyer.stateCode || "missing"} · GSTIN {buyer.gstin || "Unregistered"}</p>}
         <Field label="Delivery address (leave blank to use customer’s address)" multiline maxLength={1000} value={address} onChange={setAddress} />
       </Panel>

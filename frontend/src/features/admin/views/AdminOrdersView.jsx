@@ -1,11 +1,12 @@
 import OrderProgress from "../../../core/components/OrderProgress";
 import { orderStatusLabel } from "../../../core/utils/orderProgress";
 import { getUserRoles } from "../../../core/auth/session";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import orderApi from "../../../core/api/orderApi";
 import getApiErrorMessage from "../../../core/utils/apiError";
 import AdminConsoleLayout from "../components/AdminConsoleLayout";
+import OrderSourceBadge from "../../../core/components/OrderSourceBadge";
 
 const ORDER_STATUSES = [
   "ALL",
@@ -131,6 +132,8 @@ const AdminOrdersView = () => {
     last: true,
   });
   const [orderSearch, setOrderSearch] = useState("");
+  const [orderSource, setOrderSource] = useState("");
+  const requestId = useRef(0);
   const [isLoadingOrders, setIsLoadingOrders] = useState(false);
   const [error, setError] = useState("");
   const [filters, setFilters] = useState({
@@ -159,10 +162,12 @@ const AdminOrdersView = () => {
   }, [filters.dateRange, filters.orderStatus, filters.paymentStatus, orderSearch, ordersPage.content]);
 
   const loadAdminOrders = async (page = ordersPage.page, size = ordersPage.size) => {
+    const id = ++requestId.current;
     setIsLoadingOrders(true);
     setError("");
     try {
-      const response = await orderApi.getAdminOrders({ page, size });
+      const response = await orderApi.getAdminOrders({ page, size, source: orderSource });
+      if (id !== requestId.current) return;
       const payload = response?.data?.data || {};
       const content = Array.isArray(payload.content) ? payload.content : [];
       setOrdersPage({
@@ -176,16 +181,18 @@ const AdminOrdersView = () => {
       });
 
     } catch (err) {
+      if (id !== requestId.current) return;
       setError(getApiErrorMessage(err, "Unable to load admin orders."));
     } finally {
-      setIsLoadingOrders(false);
+      if (id === requestId.current) setIsLoadingOrders(false);
     }
   };
 
   useEffect(() => {
     loadAdminOrders(0, 20);
+    return () => { requestId.current += 1; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [orderSource]);
 
   const openOrderDetails = (orderId) => {
     navigate(`${isSuperAdmin ? "/superadmin" : "/admin"}/orders/${orderId}`);
@@ -201,6 +208,7 @@ const AdminOrdersView = () => {
       searchPlaceholder="Search order id, customer, email..."
       topActions={
         <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" onClick={() => navigate(`${isSuperAdmin ? "/superadmin" : "/admin"}/sales/new`)} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">Create offline order</button>
           <button
             type="button"
             onClick={() => loadAdminOrders(ordersPage.page, ordersPage.size)}
@@ -218,6 +226,9 @@ const AdminOrdersView = () => {
 
         <section className="rounded-2xl border border-[#e2e6ee] bg-white p-3">
           <div className="flex flex-wrap items-center gap-2">
+            <select aria-label="Order source" value={orderSource} onChange={event => setOrderSource(event.target.value)} className="h-9 w-full rounded-lg border border-[#d8dde6] bg-white px-3 text-xs font-semibold text-[#334155] sm:w-auto">
+              <option value="">Online &amp; offline orders</option><option value="ONLINE">Online orders</option><option value="BACKOFFICE">Offline orders</option>
+            </select>
             <select
               value={filters.orderStatus}
               onChange={(event) => setFilters((prev) => ({ ...prev, orderStatus: event.target.value }))}
@@ -253,7 +264,7 @@ const AdminOrdersView = () => {
             </select>
             <button
               type="button"
-              onClick={() => setFilters({ orderStatus: "ALL", paymentStatus: "ALL", dateRange: "ALL" })}
+              onClick={() => { setFilters({ orderStatus: "ALL", paymentStatus: "ALL", dateRange: "ALL" }); setOrderSource(""); }}
               className="h-9 rounded-lg border border-[#d8dde6] bg-[#f8fafc] px-3 text-xs font-semibold text-[#334155]"
             >
               Clear Filters
@@ -274,6 +285,7 @@ const AdminOrdersView = () => {
               <thead>
                 <tr className="border-b border-[#edf0f3] text-left text-xs uppercase tracking-[0.08em] text-[#94a3b8]">
                   <th className="px-4 py-2">Order ID</th>
+                  <th className="px-4 py-2">Source</th>
                   <th className="px-4 py-2">Total</th>
                   <th className="px-4 py-2">Order Status</th>
                   <th className="px-4 py-2">Payment</th>
@@ -286,7 +298,7 @@ const AdminOrdersView = () => {
               <tbody>
                 {isLoadingOrders ? (
                   <tr>
-                    <td colSpan={8} className="px-4 py-8 text-center text-sm text-[#64748b]">
+                    <td colSpan={9} className="px-4 py-8 text-center text-sm text-[#64748b]">
                       Loading orders...
                     </td>
                   </tr>
@@ -297,6 +309,7 @@ const AdminOrdersView = () => {
                       className="border-b border-[#f1f5f9] text-sm text-[#334155] hover:bg-[#f8fafc]"
                     >
                       <td className="px-4 py-3 font-semibold text-[#111827]">{order.orderNumber}</td>
+                      <td className="px-4 py-3"><OrderSourceBadge source={order.source} /></td>
                       <td className="px-4 py-3">{formatMoney(order.totalAmount, order.currency)}</td>
                       <td className="px-4 py-3">
                         <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${getOrderStatusBadgeClass(order.status)}`}>
@@ -316,7 +329,7 @@ const AdminOrdersView = () => {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={8} className="px-4 py-8 text-center text-sm text-[#64748b]">
+                    <td colSpan={9} className="px-4 py-8 text-center text-sm text-[#64748b]">
                       No matching orders found.
                     </td>
                   </tr>

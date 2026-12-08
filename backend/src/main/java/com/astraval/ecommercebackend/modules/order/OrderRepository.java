@@ -11,6 +11,11 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface OrderRepository extends JpaRepository<Order, Long> {
+    @EntityGraph(attributePaths = { "user" })
+    @Query("select o from Order o where :source is null or coalesce(o.source, 'ONLINE') = :source")
+    org.springframework.data.domain.Page<Order> findForAdmin(
+            @org.springframework.data.repository.query.Param("source") String source,
+            org.springframework.data.domain.Pageable pageable);
     @Query("select distinct o from Order o left join fetch o.items i left join fetch i.product where o.createdDt >= :start and o.createdDt < :end")
     List<Order> findForFinance(@org.springframework.data.repository.query.Param("start") java.time.LocalDateTime start,
         @org.springframework.data.repository.query.Param("end") java.time.LocalDateTime end);

@@ -78,8 +78,9 @@ public class OrderController {
     @Operation(summary = "Admin: list all orders")
     public ResponseEntity<ApiResponse<OrderPageResponse>> getAllOrdersForAdmin(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        OrderPageResponse response = orderService.getAllOrdersForAdmin(page, size);
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String source) {
+        OrderPageResponse response = orderService.getAllOrdersForAdmin(page, size, source);
         return ResponseEntity.ok(ApiResponseFactory.ok(response, "All orders fetched successfully"));
     }
 
