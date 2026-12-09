@@ -79,6 +79,11 @@ const AddressForm = ({ title, value, onChange }) => (
           onChange={onChange}
           placeholder="WhatsApp mobile number"
           autoComplete="tel"
+          inputMode="numeric"
+          pattern="[0-9]{10}"
+          minLength={10}
+          maxLength={10}
+          title="Enter exactly 10 digits, without spaces or a country code."
           className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
           required
         />
@@ -277,6 +282,16 @@ const ClientAccountView = () => {
     event.preventDefault();
     setError("");
     setSuccess("");
+    const phoneFields = [
+      ["Profile phone number", profile.phoneNumber],
+      ["Billing phone number", profile.billingAddress.phoneNumber],
+      ["Shipping phone number", profile.shippingAddress.phoneNumber],
+    ];
+    const invalidPhone = phoneFields.find(([, value]) => !/^[0-9]{10}$/.test(value || ""));
+    if (invalidPhone) {
+      setError(`${invalidPhone[0]} must contain exactly 10 digits, without spaces or a country code.`);
+      return;
+    }
     setIsSaving(true);
 
     try {
@@ -513,7 +528,11 @@ const ClientAccountView = () => {
                         onChange={handleFieldChange}
                         placeholder="Enter your WhatsApp or phone number"
                         autoComplete="tel"
-                        maxLength={20}
+                        inputMode="numeric"
+                        pattern="[0-9]{10}"
+                        minLength={10}
+                        maxLength={10}
+                        title="Enter exactly 10 digits, without spaces or a country code."
                         className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                         required
                       />
