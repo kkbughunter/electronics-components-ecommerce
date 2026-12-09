@@ -47,7 +47,8 @@ public class InventoryService {
             lot.setPurchaseOrderId(purchaseOrderId);lot.setVendorId(vendorId);
             allocate(movement,lot,pieces);
         } else if(pieces<0) {
-            batches.sort(Comparator.comparing(StockLot::getUnitCost,Comparator.nullsLast(Comparator.reverseOrder())).thenComparing(StockLot::getId));
+            // FIFO by receipt time, with a stable tie-breaker. Existing allocations are never rewritten.
+            batches.sort(Comparator.comparing(StockLot::getCreatedAt,Comparator.nullsFirst(Comparator.naturalOrder())).thenComparing(StockLot::getId));
             int remaining=-pieces;
             for(var lot:batches) {
                 int used=Math.min(remaining,lot.getRemainingQuantity());

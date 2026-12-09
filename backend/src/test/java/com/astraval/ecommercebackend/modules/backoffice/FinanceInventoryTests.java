@@ -31,28 +31,54 @@ class FinanceInventoryTests {
     @Autowired com.astraval.ecommercebackend.modules.user.UserRepository users;
     @Autowired jakarta.persistence.EntityManager entityManager;
     @Autowired StockMovementRepository movements;
+    @Autowired com.astraval.ecommercebackend.modules.backoffice.finance.OverallReportService overall;
+
+    @Test void fifoSpansBatchesAndReportUsesPersistedAllocations() {
+        var p=product(0,null);
+        stock.receive(p,5,new BigDecimal("325"),"first-example",1L,10L,2L);
+        stock.receive(p,25,new BigDecimal("310"),"second-example",1L,11L,3L);
+        for(var input:List.of(new String[]{"4","385"},new String[]{"2","365"})) {
+            int quantity=Integer.parseInt(input[0]);
+            var movement=stock.apply(p,-quantity,"MANUAL_SALE",UUID.randomUUID().toString(),1L);
+            var order=new com.astraval.ecommercebackend.modules.order.Order();order.setOrderNumber(UUID.randomUUID().toString());
+            order.setPaymentStatus(com.astraval.ecommercebackend.modules.order.PaymentStatus.PAID);order.setStockCommitted(true);
+            var line=new com.astraval.ecommercebackend.modules.order.OrderItem();line.setOrder(order);line.setProduct(p);line.setProductName(p.getName());
+            line.setQuantity(quantity);line.setUnitPrice(new BigDecimal(input[1]));line.setLineTotal(line.getUnitPrice().multiply(BigDecimal.valueOf(quantity)));line.recordInventoryCost(movement);
+            order.getItems().add(line);order.setTotalAmount(line.getLineTotal());orders.saveAndFlush(order);
+        }
+        entityManager.clear();
+        var report=overall.report();
+        var batches=report.batches().stream().filter(b->b.productId().equals(p.getProductId())).toList();
+        assertThat(batches).hasSize(2);
+        assertThat(batches.getFirst().sales()).extracting(s->s.quantity()+"x"+s.unitPrice().intValue()).containsExactly("4x385","1x365");
+        assertThat(batches.getFirst().profit()).isEqualByComparingTo("280");
+        assertThat(batches.getLast().profit()).isEqualByComparingTo("55");
+        assertThat(batches.getLast().stockQuantity()).isEqualTo(24);
+        assertThat(batches.getLast().stockValue()).isEqualByComparingTo("7440");
+        assertThat(report.orders().stream().map(com.astraval.ecommercebackend.modules.backoffice.finance.OverallReportService.OrderRow::profit)).contains(new BigDecimal("95.0000"),new BigDecimal("240.0000"));
+    }
 
     Product product(int quantity, String cost) {
         var p=new Product(); p.setName("ESP32-C3 "+UUID.randomUUID()); p.setPrice(new BigDecimal("300"));
         p.setStockQuantity(quantity); p.setPurchaseCost(cost==null?null:new BigDecimal(cost));
         return products.saveAndFlush(p);
     }
-    @Test void highestCostFirstSpanningLotsRetriesAndOriginalRestoration() {
+    @Test void fifoUsesOlderCheaperLotsRetriesAndOriginalRestoration() {
         var p=product(0,null);
         stock.receive(p,25,new BigDecimal("200"),"cheap",1L,10L,2L);
         stock.receive(p,6,new BigDecimal("225"),"expensive",1L,11L,3L);
         var first=stock.apply(p,-2,"MANUAL_SALE","sale1",1L);
-        assertThat(first.getTotalCost()).isEqualByComparingTo("450");
+        assertThat(first.getTotalCost()).isEqualByComparingTo("400");
         assertThat(p.getStockQuantity()).isEqualTo(29);
-        assertThat(value(p)).isEqualByComparingTo("5900");
+        assertThat(value(p)).isEqualByComparingTo("5950");
         stock.apply(p,-2,"MANUAL_SALE","sale1",1L);
         assertThat(p.getStockQuantity()).isEqualTo(29);
         var second=stock.apply(p,-5,"ONLINE_SALE","sale2",1L);
-        assertThat(second.getTotalCost()).isEqualByComparingTo("1100");
+        assertThat(second.getTotalCost()).isEqualByComparingTo("1000");
         stock.restore(p,2,"cancel1",1L,List.of(first.getOperationKey()),null);
         stock.restore(p,2,"cancel1",1L,List.of(first.getOperationKey()),null);
         assertThat(p.getStockQuantity()).isEqualTo(26);
-        assertThat(stock.apply(p,-1,"MANUAL_SALE","sale3",1L).getTotalCost()).isEqualByComparingTo("225");
+        assertThat(stock.apply(p,-1,"MANUAL_SALE","sale3",1L).getTotalCost()).isEqualByComparingTo("200");
         assertThatThrownBy(()->stock.apply(p,-3,"MANUAL_SALE","sale1",1L)).hasMessageContaining("different");
     }
     @Test void receiptMustPreserveLegacyCostBeforeNewPriceChangesAndMissingCostsStayUnknown() {

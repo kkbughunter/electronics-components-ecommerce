@@ -99,6 +99,9 @@ class FinanceApiTests {
     }
     @Test void httpValidatesMoneyDatesAndRoleAndDoesNotExposePrivateOrderCosts() throws Exception {
         var mvc=MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        mvc.perform(get("/api/admin/finance/overall").with(user("2").roles("ADMIN"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/finance/overall").with(user("2").roles("USER"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/finance/overall")).andExpect(status().isOk()).andExpect(jsonPath("$.data.batches").isArray()).andExpect(jsonPath("$.data.orders").isArray());
         mvc.perform(get("/api/admin/finance").param("from",day.toString()).param("to",day.toString()).with(user("2").roles("ADMIN"))).andExpect(status().isForbidden());
         mvc.perform(post("/api/admin/finance/entries").with(user("2").roles("USER")).contentType("application/json").content("{}")).andExpect(status().isForbidden());
         mvc.perform(get("/api/admin/finance").param("from","2026-02-01").param("to","2026-01-01")).andExpect(status().isBadRequest());

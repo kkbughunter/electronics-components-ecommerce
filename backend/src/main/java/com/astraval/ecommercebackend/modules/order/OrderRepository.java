@@ -11,6 +11,8 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface OrderRepository extends JpaRepository<Order, Long> {
+    @Query("select distinct o from Order o left join fetch o.items i left join fetch i.product p left join fetch p.category")
+    List<Order> findAllForOverallReport();
     @EntityGraph(attributePaths = { "user" })
     @Query("select o from Order o where :source is null or coalesce(o.source, 'ONLINE') = :source")
     org.springframework.data.domain.Page<Order> findForAdmin(
