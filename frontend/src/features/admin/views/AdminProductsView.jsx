@@ -6,10 +6,14 @@ import AdminConsoleLayout from "../components/AdminConsoleLayout";
 import ProductTable from "../components/ProductTable";
 import ProductTransfer from "../components/ProductTransfer";
 import { hasAnyRole } from "../../../core/auth/session";
+import productApi from "../../../core/api/productApi";
+import getApiErrorMessage from "../../../core/utils/apiError";
 import useAdminDashboard from "../hooks/useAdminDashboard";
 
 const AdminProductsView = ({ createInitiallyOpen = false }) => {
   const [isCreateOpen, setIsCreateOpen] = useState(createInitiallyOpen);
+  const [togglingProductId, setTogglingProductId] = useState(null);
+  const [statusMessage, setStatusMessage] = useState({ type: "", text: "" });
   const navigate = useNavigate();
   const {
     filters,
@@ -33,6 +37,23 @@ const AdminProductsView = ({ createInitiallyOpen = false }) => {
     handleCreateFilesChange,
     createProduct,
   } = useAdminDashboard();
+  const isSuperAdmin = hasAnyRole(["SUPER_ADMIN"]);
+
+  const toggleActive = async (product) => {
+    const deactivating = Boolean(product.isActive);
+    if (deactivating && !window.confirm(`Deactivate "${product.name}"? It will be hidden from the store and customers can no longer buy it. You can activate it again at any time.`)) return;
+    setTogglingProductId(product.productId);
+    setStatusMessage({ type: "", text: "" });
+    try {
+      await (deactivating ? productApi.deactivateProduct(product.productId) : productApi.activateProduct(product.productId));
+      setStatusMessage({ type: "success", text: deactivating ? `"${product.name}" is now inactive and hidden from the store.` : `"${product.name}" is active again.` });
+      refreshProducts();
+    } catch (err) {
+      setStatusMessage({ type: "error", text: getApiErrorMessage(err, deactivating ? "Unable to deactivate product." : "Unable to activate product. Complete its details and main image first.") });
+    } finally {
+      setTogglingProductId(null);
+    }
+  };
 
   return (
     <AdminConsoleLayout
@@ -67,8 +88,15 @@ const AdminProductsView = ({ createInitiallyOpen = false }) => {
           {error}
         </div>
       ) : null}
+      {statusMessage.text ? (
+        <p role={statusMessage.type === "error" ? "alert" : "status"} className={`admin-feedback ${statusMessage.type === "error" ? "is-error" : "is-success"}`}>
+          {statusMessage.text}
+        </p>
+      ) : null}
       <ProductTable
         readOnly
+        onToggleActive={isSuperAdmin ? toggleActive : null}
+        togglingProductId={togglingProductId}
         enableRowNavigation
         products={products}
         isLoading={isLoadingProducts}

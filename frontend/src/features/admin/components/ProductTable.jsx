@@ -43,6 +43,8 @@ const ProductTable = ({
   updatingTagProductId = null,
   onUpdateMaxPrice = () => {},
   onUpdateTag = () => {},
+  onToggleActive = null,
+  togglingProductId = null,
 }) => {
   const navigate = useNavigate();
   const [maxPriceDrafts, setMaxPriceDrafts] = useState({});
@@ -234,6 +236,24 @@ const ProductTable = ({
                     >
                       {product.isActive ? "ACTIVE" : "INACTIVE"}
                     </span>
+                    {onToggleActive ? (
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onToggleActive(product);
+                        }}
+                        disabled={togglingProductId !== null}
+                        aria-label={`${product.isActive ? "Deactivate" : "Activate"} ${product.name}`}
+                        className={`mt-2 block rounded-md border px-2 py-1 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${
+                          product.isActive
+                            ? "border-rose-300 text-rose-700 hover:bg-rose-50"
+                            : "border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+                        }`}
+                      >
+                        {togglingProductId === product.productId ? "Saving..." : product.isActive ? "Deactivate" : "Activate"}
+                      </button>
+                    ) : null}
                   </td>
                   {!readOnly ? (
                     <td className="py-3 pr-3">

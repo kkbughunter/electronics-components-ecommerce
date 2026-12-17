@@ -426,6 +426,22 @@ const ProductDetailView = ({ initialEditMode = false }) => {
     }
   };
 
+  const handleDeactivate = async () => {
+    if (!window.confirm(`Deactivate "${product?.name || "this product"}"? It will be hidden from the store and customers can no longer buy it. You can activate it again at any time.`)) return;
+    setError("");
+    setSuccess("");
+    setIsUpdating(true);
+    try {
+      await productApi.deactivateProduct(productId);
+      await loadProduct();
+      setSuccess("Product deactivated. It is hidden from the store.");
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Unable to deactivate product."));
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
   const handleFileChange = (event) => {
     setSelectedFiles(Array.from(event.target.files || []));
     if (error || success) {
@@ -1198,10 +1214,25 @@ const ProductDetailView = ({ initialEditMode = false }) => {
                   </div>
                 )}
 
+                {hasAnyRole(["SUPER_ADMIN"]) && !isEditMode && (success || error) ? (
+                  <p role={error ? "alert" : "status"} className={`rounded-xl px-3 py-2 text-sm ${error ? "bg-red-50 text-red-600" : "bg-emerald-50 font-medium text-emerald-700"}`}>
+                    {error || success}
+                  </p>
+                ) : null}
+
                 {hasAnyRole(["SUPER_ADMIN"]) && product.isActive === false && (
                   <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
                     <p className="mb-2 text-sm text-amber-900">This product is inactive. Save its main image and complete its details before publishing.</p>
                     <button type="button" onClick={handleActivate} disabled={isUpdating || isUploading || isEditMode} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{isUpdating ? "Saving..." : "Activate product"}</button>
+                    {isEditMode ? <p className="mt-2 w-full text-xs text-slate-500">Save or cancel your edits to change the product status.</p> : null}
+                  </div>
+                )}
+
+                {hasAnyRole(["SUPER_ADMIN"]) && product.isActive !== false && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <p className="text-sm text-slate-700"><span className="mr-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">Active</span>Visible in the store.</p>
+                    <button type="button" onClick={handleDeactivate} disabled={isUpdating || isUploading || isEditMode} className="rounded-lg border border-rose-300 bg-white px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50">{isUpdating ? "Saving..." : "Deactivate product"}</button>
+                    {isEditMode ? <p className="mt-2 w-full text-xs text-slate-500">Save or cancel your edits to change the product status.</p> : null}
                   </div>
                 )}
 
