@@ -23,3 +23,7 @@ Screenshots use test-only catalog data and are saved to `villpo-storefront-qa` i
 Run `node tests/admin.browser.mjs` with the same setup to check nine console pages at four viewport widths, eight drawer workflows, keyboard focus, background scroll locking, edit values, product drafts, direct URLs, and pending/failed category saves. Requests are mocked; no real catalog or customer records are modified. Screenshots are written to `villpo-admin-qa` in the OS temporary directory.
 
 `node tests/innovation-home.browser.mjs` checks uploads directly from the new innovation form, failed-upload retry without duplicate drafts or lost edits, failed/successful deactivation, homepage publication visibility, three scrolling card rows, arrow navigation, mobile overflow, and search isolation. Uses the same fixture-only setup and port as the innovation browser checks above. Screenshots are saved as `innovation-home-mobile.png` and `innovation-home-desktop.png` in the OS temporary directory.
+
+## Admin and super-admin on phones
+
+`node tests/admin-mobile.browser.mjs` opens 27 admin and super-admin console pages at 390px and fails if any page or content area overflows sideways or throws. It also checks the phone menu drawer (opens on the current page's group, takes focus, closes on Escape and after navigating), the bottom tab bar, tablet width, and that desktop keeps the sidebar without phone chrome. Requests are mocked. Screenshots go to `villpo-admin-mobile` in the OS temporary directory.

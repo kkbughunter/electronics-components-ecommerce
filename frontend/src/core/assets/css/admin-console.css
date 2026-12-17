@@ -164,8 +164,69 @@
 .admin-sidebar nav button {
   min-height: 38px;
 }
-.admin-mobile-nav {
+/* Brand block in the sidebar / drawer */
+.admin-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+.admin-brand-logo {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+}
+.admin-brand-name {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: #17243b;
+}
+.admin-brand-name > span {
+  color: #2563eb;
+}
+.admin-brand-role {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #94a3b8;
+}
+.admin-drawer-close-nav {
+  margin-left: auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid #dfe4ec;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 16px;
+}
+/* Phone/tablet chrome: hidden on desktop */
+.admin-topbar,
+.admin-tabbar,
+.admin-drawer-backdrop {
   display: none;
+}
+.admin-top-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+/* Grid/flex children must be allowed to shrink so wide tables scroll inside their own wrapper. */
+.admin-console .grid > *,
+.admin-console fieldset {
+  min-width: 0;
+}
+/* Edge shadows hint that a wide table scrolls sideways. */
+.admin-console .overflow-x-auto:has(> table) {
+  background:
+    linear-gradient(to right, #fff 30%, #fff0) left center / 40px 100% no-repeat local,
+    linear-gradient(to left, #fff 30%, #fff0) right center / 40px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, #0f172a24, #0f172a00) left center / 14px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, #0f172a24, #0f172a00) right center / 14px 100% no-repeat scroll;
 }
 .admin-console .admin-feedback {
   border-radius: 8px;
@@ -298,14 +359,132 @@
   .admin-shell.is-collapsed {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* Sidebar becomes a slide-in drawer */
   .admin-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 60;
+    width: min(300px, 86vw);
+    height: 100dvh;
+    padding: 18px 14px calc(18px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 0 40px #0f172a33;
+    transform: translateX(-105%);
+    visibility: hidden;
+    transition: transform 0.22s ease, visibility 0s linear 0.22s;
+    overscroll-behavior: contain;
+  }
+  .admin-sidebar.is-open {
+    transform: translateX(0);
+    visibility: visible;
+    transition: transform 0.22s ease;
+  }
+  .admin-sidebar nav button,
+  .admin-sidebar .admin-subnav-item {
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .admin-sidebar .admin-group-toggle {
+    min-height: 34px;
+    font-size: 11px;
+  }
+  .admin-collapse-toggle {
     display: none;
   }
-  .admin-mobile-nav {
+  .admin-drawer-backdrop {
     display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background: #0f172a66;
+    backdrop-filter: blur(2px);
+  }
+  .admin-topbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    padding-top: calc(8px + env(safe-area-inset-top, 0px));
+    background: #fff;
     border-bottom: 1px solid #dfe4ec;
-    background: white;
-    padding: 14px 20px;
+    flex-shrink: 0;
+  }
+  .admin-topbar-button {
+    display: inline-grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    color: #334155;
+  }
+  .admin-topbar-button:hover {
+    background: #f1f5f9;
+  }
+  .admin-topbar-brand {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .admin-topbar-brand img {
+    width: 28px;
+    height: 28px;
+  }
+  .admin-topbar-brand .admin-brand-name {
+    font-size: 18px;
+  }
+  .admin-role-pill {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: #edf3ff;
+    color: #2563eb;
+    white-space: nowrap;
+  }
+  .admin-tabbar {
+    display: flex;
+    flex-shrink: 0;
+    background: #fff;
+    border-top: 1px solid #dfe4ec;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    box-shadow: 0 -4px 16px #0f172a0d;
+  }
+  .admin-tabbar > button {
+    flex: 1;
+    min-width: 0;
+    min-height: 58px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #64748b;
+    position: relative;
+  }
+  .admin-tabbar > button > span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 0 2px;
+  }
+  .admin-tabbar > button[aria-current="page"] {
+    color: #2563eb;
+  }
+  .admin-tabbar > button[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 28%;
+    right: 28%;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    background: #2563eb;
   }
   .admin-page-header {
     padding: 18px 20px;
@@ -315,18 +494,32 @@
   }
 }
 @media (max-width: 639px) {
-  .admin-mobile-nav {
-    padding: 12px 16px;
-  }
   .admin-page-header {
     padding: 16px;
     align-items: flex-start;
     gap: 12px;
   }
   .admin-header-actions {
+    flex: 1 1 100%;
     width: 100%;
     min-width: 0;
     justify-content: flex-start;
+  }
+  .admin-top-actions {
+    width: 100%;
+    justify-content: stretch;
+  }
+  .admin-top-actions > div:only-child {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+  }
+  .admin-top-actions > :is(button, a),
+  .admin-top-actions > div:only-child > :is(button, a) {
+    flex: 1 1 auto;
+    justify-content: center;
+    text-align: center;
   }
   .admin-search {
     max-width: none;
@@ -359,6 +552,10 @@
 @media (prefers-reduced-motion: reduce) {
   .admin-right-panel[open] {
     animation: none;
+  }
+  .admin-sidebar,
+  .admin-sidebar.is-open {
+    transition: none;
   }
 }
 

@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { clearAuthSession, getAuthMeta } from "../../../core/auth/session";
 import AppFooter from "../../../layouts/AppFooter";
 
@@ -112,6 +112,15 @@ const DEFAULT_EXPANDED_GROUPS = {
   operations: true,
   setup: false,
 };
+const MOBILE_QUERY = "(max-width: 1023px)";
+const MENU_ICON = "M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z";
+const STORE_ICON = "M4 4h16l1 5a3 3 0 0 1-2 2.83V20H5v-8.17A3 3 0 0 1 3 9l1-5zm3 9v5h10v-5H7z";
+// Most-used pages for the bottom tab bar on phones and tablets, by role.
+const TAB_KEYS = {
+  SUPER_ADMIN: ["dashboard", "orders", "products", "manualSale"],
+  ADMIN: ["orders", "manualSale", "customers"],
+};
+const TAB_LABELS = { manualSale: "Sales", dashboard: "Home" };
 
 const filterNavGroupsByRole = (roles) => {
   if (roles?.includes("SUPER_ADMIN")) return NAV_GROUPS;
@@ -122,8 +131,15 @@ const filterNavGroupsByRole = (roles) => {
   })).filter((group) => group.items.length);
 };
 
-const Icon = ({ path }) => (
-  <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 fill-current">
+const subscribeMobile = (onChange) => {
+  const query = window.matchMedia(MOBILE_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+};
+const useIsMobile = () => useSyncExternalStore(subscribeMobile, () => window.matchMedia(MOBILE_QUERY).matches, () => false);
+
+const Icon = ({ path, className = "h-4 w-4 fill-current" }) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
     <path d={path} />
   </svg>
 );
@@ -140,6 +156,7 @@ const AdminConsoleLayout = ({
 }) => {
   const navigate = useNavigate();
   const authMeta = getAuthMeta();
+  const isMobile = useIsMobile();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
     try {
       return localStorage.getItem("admin_sidebar_collapsed") === "1";
@@ -147,24 +164,29 @@ const AdminConsoleLayout = ({
       return false;
     }
   });
-  const [expandedGroups, setExpandedGroups] = useState(DEFAULT_EXPANDED_GROUPS);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerRef = useRef(null);
+  const menuButtonRef = useRef(null);
   const [notification, setNotification] = useState(null);
-  const navGroups = useMemo(
-    () => filterNavGroupsByRole(authMeta?.roles),
-    [authMeta?.roles],
-  );
-  const flatNavItems = useMemo(
-    () => navGroups.flatMap((group) => group.items),
-    [navGroups],
-  );
-
-  const activeItem = useMemo(
-    () =>
-      flatNavItems.find((item) => item.key === activeNav) ||
-      flatNavItems[0] ||
-      FLAT_NAV_ITEMS[0],
-    [activeNav, flatNavItems],
-  );
+  const rolesKey = (authMeta?.roles || []).join(",");
+  const isSuperAdmin = rolesKey.split(",").includes("SUPER_ADMIN");
+  const roleLabel = isSuperAdmin ? "Super admin" : "Admin";
+  const navGroups = filterNavGroupsByRole(rolesKey.split(","));
+  const flatNavItems = navGroups.flatMap((group) => group.items);
+  const activeItem =
+    flatNavItems.find((item) => item.key === activeNav) ||
+    flatNavItems[0] ||
+    FLAT_NAV_ITEMS[0];
+  // Open the group holding the current page so it is visible in the menu.
+  const [expandedGroups, setExpandedGroups] = useState(() => {
+    const owner = NAV_GROUPS.find((group) => group.items.some((item) => item.key === activeNav || item.children?.some((child) => child.key === activeNav)));
+    return owner ? { ...DEFAULT_EXPANDED_GROUPS, [owner.key]: true } : DEFAULT_EXPANDED_GROUPS;
+  });
+  const tabItems = TAB_KEYS[isSuperAdmin ? "SUPER_ADMIN" : "ADMIN"]
+    .map((key) => flatNavItems.find((item) => item.key === key))
+    .filter(Boolean);
+  const compact = isSidebarCollapsed && !isMobile;
+  const drawerVisible = isMobile && drawerOpen;
 
   useEffect(() => {
     try {
@@ -189,6 +211,20 @@ const AdminConsoleLayout = ({
     return () => window.clearTimeout(timer);
   }, [notification]);
 
+  useEffect(() => {
+    if (!drawerVisible) return undefined;
+    const trigger = menuButtonRef.current;
+    drawerRef.current?.querySelector("[aria-current='page'], nav button")?.focus();
+    const onKey = (event) => {
+      if (event.key === "Escape") setDrawerOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      trigger?.focus();
+    };
+  }, [drawerVisible]);
+
   const handleLogout = () => {
     clearAuthSession();
     navigate("/login", { replace: true });
@@ -198,6 +234,7 @@ const AdminConsoleLayout = ({
     if (!path) {
       return;
     }
+    setDrawerOpen(false);
     navigate(path);
   };
 
@@ -207,6 +244,12 @@ const AdminConsoleLayout = ({
       [groupKey]: !prev[groupKey],
     }));
   };
+
+  const navButtonClass = (item) => `flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition ${
+    activeItem.key === item.key
+      ? "bg-white text-[#111827] shadow-[0_8px_22px_rgba(15,23,42,0.09)]"
+      : "text-[#4b5563] hover:bg-white/75"
+  }`;
 
   return (
     <main className="admin-console h-screen overflow-hidden">
@@ -218,20 +261,27 @@ const AdminConsoleLayout = ({
       <div className="w-full">
         <div className="bg-white">
           <div
-            className={`admin-shell ${isSidebarCollapsed ? "is-collapsed" : ""}`}
+            className={`admin-shell ${compact ? "is-collapsed" : ""}`}
           >
+            {drawerVisible ? <div className="admin-drawer-backdrop" aria-hidden="true" onClick={() => setDrawerOpen(false)} /> : null}
             <aside
-              className={`admin-sidebar ${isSidebarCollapsed ? "lg:px-2" : ""}`}
+              id="admin-navigation"
+              ref={drawerRef}
+              className={`admin-sidebar ${compact ? "lg:px-2" : ""} ${drawerVisible ? "is-open" : ""}`}
+              aria-label="Admin navigation"
+              inert={isMobile && !drawerOpen}
+              {...(drawerVisible ? { role: "dialog", "aria-modal": "true" } : {})}
             >
               <div
-                className={`mb-6 flex items-center ${isSidebarCollapsed ? "justify-center" : "gap-2"}`}
+                className={`admin-brand ${compact ? "justify-center" : ""}`}
               >
-                <div className="h-8 w-8 rounded-lg bg-blue-600" />
-                
+                <img src="/villpo.svg" alt="" className="admin-brand-logo" />
+                {!compact ? <div className="min-w-0"><p className="admin-brand-name">villpo<span>.</span></p><p className="admin-brand-role">{roleLabel} console</p></div> : null}
+                {isMobile ? <button type="button" className="admin-drawer-close-nav" aria-label="Close menu" onClick={() => setDrawerOpen(false)}>✕</button> : null}
               </div>
 
               <nav className="space-y-3">
-                {isSidebarCollapsed ? (
+                {compact ? (
                   <section className="space-y-1.5">
                     {flatNavItems.map((item) => (
                       <button
@@ -243,11 +293,7 @@ const AdminConsoleLayout = ({
                         aria-label={item.label}
                         onClick={() => handleNavigate(item.path)}
                         title={item.label}
-                        className={`flex w-full items-center justify-center rounded-xl px-3 py-2 text-left text-sm transition ${
-                          activeItem.key === item.key
-                            ? "bg-white text-[#111827] shadow-[0_8px_22px_rgba(15,23,42,0.09)]"
-                            : "text-[#4b5563] hover:bg-white/75"
-                        }`}
+                        className={`${navButtonClass(item)} justify-center!`}
                       >
                         <Icon path={item.icon} />
                       </button>
@@ -262,11 +308,11 @@ const AdminConsoleLayout = ({
                           type="button"
                           aria-expanded={isExpanded}
                           onClick={() => toggleGroup(group.key)}
-                          className="flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-[10px] font-semibold uppercase tracking-[0.1em] text-[#9ca3af] hover:bg-white/60"
+                          className="admin-group-toggle flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-[10px] font-semibold uppercase tracking-[0.1em] text-[#9ca3af] hover:bg-white/60"
                         >
                           <span>{group.label}</span>
                           <span className="text-[11px] text-[#94a3b8]">
-                            {isExpanded ? "-" : "+"}
+                            {isExpanded ? "−" : "+"}
                           </span>
                         </button> : null}
                         {isExpanded ? (
@@ -284,11 +330,7 @@ const AdminConsoleLayout = ({
                                 onClick={() => item.children ? toggleGroup(item.key) : handleNavigate(item.path)}
                                 aria-expanded={item.children ? Boolean(expandedGroups[item.key]) : undefined}
                                 title={group.label ? `${group.label}: ${item.label}` : item.label}
-                                className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition ${
-                                  activeItem.key === item.key
-                                    ? "bg-white text-[#111827] shadow-[0_8px_22px_rgba(15,23,42,0.09)]"
-                                    : "text-[#4b5563] hover:bg-white/75"
-                                }`}
+                                className={navButtonClass(item)}
                               >
                                 <span className="flex items-center gap-2.5">
                                   <Icon path={item.icon} />
@@ -296,7 +338,7 @@ const AdminConsoleLayout = ({
                                 </span>
                                 <span className="text-xs text-[#9ca3af]">{item.children ? (expandedGroups[item.key] ? "−" : "+") : null}</span>
                               </button>
-                              {item.children && expandedGroups[item.key] ? <div className="ml-7 space-y-1 border-l border-slate-200 pl-2">{item.children.map(child => <button key={child.key} type="button" onClick={() => handleNavigate(child.path)} className="block w-full rounded-lg px-2 py-1.5 text-left text-xs text-slate-600 hover:bg-white hover:text-slate-900">{child.label}</button>)}</div> : null}
+                              {item.children && expandedGroups[item.key] ? <div className="ml-7 space-y-1 border-l border-slate-200 pl-2">{item.children.map(child => <button key={child.key} type="button" onClick={() => handleNavigate(child.path)} className="admin-subnav-item block w-full rounded-lg px-2 py-1.5 text-left text-xs text-slate-600 hover:bg-white hover:text-slate-900">{child.label}</button>)}</div> : null}
                               </Fragment>
                             ))}
                           </div>
@@ -307,7 +349,7 @@ const AdminConsoleLayout = ({
                 )}
               </nav>
 
-              <div className="mt-3">
+              <div className="admin-collapse-toggle mt-3">
                 <button
                   type="button"
                   onClick={() => setIsSidebarCollapsed((prev) => !prev)}
@@ -319,22 +361,24 @@ const AdminConsoleLayout = ({
               </div>
 
               <div className="mt-3 rounded-xl border border-[#e3e6ec] bg-white p-3">
-                {!isSidebarCollapsed ? (
+                {!compact ? (
                   <>
                     <p className="text-[11px] uppercase tracking-[0.09em] text-[#94a3b8]">
-                      Signed In
+                      Signed in · {roleLabel}
                     </p>
-                    <p
-                      className="mt-1 truncate text-sm font-medium text-[#1f2937]"
-                      title={authMeta?.email || "-"}
-                    >
-                      {authMeta?.email || "-"}
-                    </p>
+                    {authMeta?.email ? (
+                      <p
+                        className="mt-1 truncate text-sm font-medium text-[#1f2937]"
+                        title={authMeta.email}
+                      >
+                        {authMeta.email}
+                      </p>
+                    ) : null}
                   </>
                 ) : (
                   <p
                     className="truncate text-center text-xs font-medium text-[#1f2937]"
-                    title={authMeta?.email || "-"}
+                    title={authMeta?.email || roleLabel}
                   >
                     {authMeta?.email?.slice(0, 2)?.toUpperCase() || "AD"}
                   </p>
@@ -344,51 +388,32 @@ const AdminConsoleLayout = ({
                   onClick={handleLogout}
                   className="mt-3 h-9 w-full rounded-lg border border-[#e5e7eb] bg-[#f8fafc] text-xs font-semibold text-[#475569] hover:bg-white"
                 >
-                  {isSidebarCollapsed ? "Out" : "Logout"}
+                  {compact ? "Out" : "Logout"}
                 </button>
               </div>
             </aside>
 
             <section className="admin-workspace">
-              <div className="admin-mobile-nav">
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-[#111827]">
-                      {title}
-                    </p>
-                    <p className="truncate text-[11px] text-[#64748b]">
-                      {authMeta?.email || "-"}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="h-8 shrink-0 rounded-lg border border-[#e5e7eb] bg-white px-3 text-xs font-semibold text-[#475569]"
-                  >
-                    Logout
-                  </button>
+              <div className="admin-topbar">
+                <button
+                  ref={menuButtonRef}
+                  type="button"
+                  className="admin-topbar-button"
+                  aria-label="Open menu"
+                  aria-controls="admin-navigation"
+                  aria-expanded={drawerOpen}
+                  onClick={() => setDrawerOpen(true)}
+                >
+                  <Icon path={MENU_ICON} className="h-5 w-5 fill-current" />
+                </button>
+                <div className="admin-topbar-brand">
+                  <img src="/villpo.svg" alt="" />
+                  <span className="admin-brand-name">villpo<span>.</span></span>
+                  <span className="admin-role-pill">{roleLabel}</span>
                 </div>
-                <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                  {flatNavItems.map((item) => (
-                    <button
-                      key={`mobile-${item.key}`}
-                      type="button"
-                      aria-current={
-                        activeItem.key === item.key ? "page" : undefined
-                      }
-                      aria-label={item.label}
-                      onClick={() => handleNavigate(item.path)}
-                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold ${
-                        activeItem.key === item.key
-                          ? "border-[#111827] bg-[#111827] text-white"
-                          : "border-[#d8dde6] bg-white text-[#334155]"
-                      }`}
-                    >
-                      <Icon path={item.icon} />
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
+                <Link to="/" className="admin-topbar-button" aria-label="View store" title="View store">
+                  <Icon path={STORE_ICON} className="h-5 w-5 fill-current" />
+                </Link>
               </div>
 
               <header className="admin-page-header">
@@ -401,11 +426,11 @@ const AdminConsoleLayout = ({
                   ) : null}
                 </div>
 
-                <div className="admin-header-actions">
+                {onSearchChange || topActions ? <div className="admin-header-actions">
                   {onSearchChange ? (
                     <div className="admin-search">
                       <input
-                        type="text"
+                        type="search"
                         value={searchValue}
                         onChange={(event) => onSearchChange(event.target.value)}
                         placeholder={searchPlaceholder}
@@ -415,22 +440,40 @@ const AdminConsoleLayout = ({
                     </div>
                   ) : null}
                   {topActions ? (
-                    <div className="flex w-full flex-wrap justify-end gap-2 sm:w-auto">
+                    <div className="admin-top-actions">
                       {topActions}
                     </div>
                   ) : null}
-                </div>
+                </div> : null}
               </header>
 
               <div className="admin-content">
-              {children}
-              <AppFooter />
-            </div>
+                {children}
+                <AppFooter />
+              </div>
+
+              {tabItems.length ? <nav className="admin-tabbar" aria-label="Quick navigation">
+                {tabItems.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    aria-current={activeItem.key === item.key ? "page" : undefined}
+                    onClick={() => handleNavigate(item.path)}
+                  >
+                    <Icon path={item.icon} className="h-5 w-5 fill-current" />
+                    <span>{TAB_LABELS[item.key] || item.label}</span>
+                  </button>
+                ))}
+                <button type="button" aria-controls="admin-navigation" aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)}>
+                  <Icon path={MENU_ICON} className="h-5 w-5 fill-current" />
+                  <span>Menu</span>
+                </button>
+              </nav> : null}
             </section>
           </div>
         </div>
       </div>
-      </main>
+    </main>
   );
 };
 
