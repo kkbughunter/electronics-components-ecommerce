@@ -1,0 +1,82 @@
+package com.astraval.ecommercebackend.modules.ourproduct;
+
+import java.time.LocalDateTime;
+
+import com.astraval.ecommercebackend.modules.product.Product;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OneToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+import lombok.Data;
+
+/**
+ * A product designed and manufactured in-house, presented with an app-store style page.
+ * Commerce data (price, stock, reviews, purchases, category) stays on the linked {@link Product}.
+ */
+@Data
+@Entity
+@Table(name = "our_products")
+public class OurProduct {
+
+    public enum VideoOrientation { HORIZONTAL, VERTICAL }
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "product_id", unique = true, nullable = false)
+    private Product product;
+
+    /** Free text; names separated by commas. */
+    @Column(name = "developed_by", length = 300)
+    private String developedBy;
+
+    @Column(name = "about", columnDefinition = "TEXT")
+    private String about;
+
+    @Column(name = "main_image_id", length = 36)
+    private String mainImageId;
+
+    /** Ordered, comma-separated product image upload ids shown in the slider. */
+    @Column(name = "gallery_image_ids", columnDefinition = "TEXT")
+    private String galleryImageIds;
+
+    @Column(name = "youtube_url", length = 2000)
+    private String youtubeUrl;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "video_orientation", length = 12)
+    private VideoOrientation videoOrientation = VideoOrientation.HORIZONTAL;
+
+    @Column(name = "display_order")
+    private Integer displayOrder;
+
+    @Column(name = "published", nullable = false)
+    private boolean published;
+
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
+    private String updatedBy;
+
+    @PrePersist
+    void onCreate() {
+        createdAt = LocalDateTime.now();
+        updatedAt = createdAt;
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        updatedAt = LocalDateTime.now();
+    }
+}

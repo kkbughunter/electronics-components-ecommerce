@@ -13,7 +13,9 @@ export function videoEmbed(value) {
   } catch { return null; }
 }
 export function safeReturnPath(value) {
-  if (typeof value !== 'string' || !/^\/innovation\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\?quantity=\d{1,5})?$/.test(value)) return null;
+  if (typeof value !== 'string') return null;
+  if (/^\/our-products\/\d{1,18}$/.test(value)) return value;
+  if (!/^\/innovation\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\?quantity=\d{1,5})?$/.test(value)) return null;
   return value;
 }
 export const selectedCartIds = (ids, excluded, buyNowId) => ids.filter(id => !excluded.includes(id) && (!buyNowId || String(id) === String(buyNowId)));

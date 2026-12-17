@@ -20,6 +20,9 @@ import useCart from "../hooks/useCart";
 import CardRail from "../components/CardRail";
 import innovationApi from "../../innovation/api";
 import { imageUrl, money, themeStyle } from "../../innovation/model";
+import ourProductsApi from "../../our-products/api";
+import { imageSrc } from "../../our-products/model";
+import "../../our-products/ourProducts.css";
 
 const normalizeBanners = (payload) =>
   Array.isArray(payload)
@@ -64,6 +67,7 @@ export default function ClientHomeView() {
     addToCart,
   } = useCart({ enabled: customer });
   const [innovations, setInnovations] = useState([]);
+  const [ourProducts, setOurProducts] = useState([]);
   const [banners, setBanners] = useState([]);
   const [campaigns, setCampaigns] = useState([]);
   const [showAllCollections, setShowAllCollections] = useState(false);
@@ -81,6 +85,9 @@ export default function ClientHomeView() {
     innovationApi.list({ page: 0, size: 12 }).then(data => {
       if (active) setInnovations(data.items || []);
     }).catch(() => { if (active) setInnovations([]); });
+    ourProductsApi.list({ limit: 12 }).then(items => {
+      if (active) setOurProducts(items || []);
+    }).catch(() => { if (active) setOurProducts([]); });
     return () => { active = false; };
   }, [filtered, isSearchPage]);
 
@@ -243,6 +250,15 @@ export default function ClientHomeView() {
           {innovations.map(project => <Link className="store-innovation-card" style={themeStyle(project.content.themeColor)} key={project.id} to={`/innovation/${project.slug}`}>
             <ProductImage src={imageUrl(project.media, project.content.coverImageId)} alt={project.content.coverAlt || project.content.title} width="400" height="300" />
             <div className="store-innovation-card-copy"><small>By {project.content.makerName}</small><h3>{project.content.title}</h3><p>{project.content.summary}</p><strong>{money(project.product.price)}</strong><span>{project.product.stockQuantity > 0 ? 'Explore project ?' : 'Out of stock ? Explore project'}</span></div>
+          </Link>)}
+        </CardRail>}
+
+        {!filtered && !isSearchPage && ourProducts.length > 0 && <CardRail title="Our Products" eyebrow="DESIGNED & MANUFACTURED BY US" href="/our-products">
+          {ourProducts.map(item => <Link className="store-our-product-card" key={item.id} to={`/our-products/${item.productId}`}>
+            <div className="op-tile-image"><ProductImage src={imageSrc(item.mainImage, 'medium')} alt={item.product.name} width="300" height="300" /></div>
+            <strong>{item.product.name}</strong>
+            {item.developers?.length > 0 && <small>By {item.developers.join(', ')}</small>}
+            <span>{Number(item.product.reviewCount) ? `${Number(item.product.averageRating || 0).toFixed(1)} ★ · ` : ''}{money(item.product.price)}</span>
           </Link>)}
         </CardRail>}
 

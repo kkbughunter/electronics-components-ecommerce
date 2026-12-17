@@ -20,6 +20,7 @@ import { getProductListingDestination } from "../productListingNavigation";
 import ProductExternalOffers from "../components/ProductExternalOffers";
 import ProductImageZoom from "../components/ProductImageZoom";
 import innovationApi from "../../innovation/api";
+import ourProductsApi from "../../our-products/api";
 
 const formatMoney = (value) =>
   new Intl.NumberFormat("en-IN", {
@@ -80,7 +81,9 @@ const ProductDetailView = ({ initialEditMode = false }) => {
     let active = true;
     innovationApi.byProduct(productId).then(project => {
       if (active && project?.slug) navigate(`/innovation/${project.slug}`, { replace: true });
-    }).catch(() => {});
+    }).catch(() => ourProductsApi.detail(productId).then(item => {
+      if (active && item?.productId) navigate(`/our-products/${item.productId}`, { replace: true });
+    })).catch(() => {});
     return () => { active = false; };
   }, [productId, isAdmin, initialEditMode, navigate]);
 

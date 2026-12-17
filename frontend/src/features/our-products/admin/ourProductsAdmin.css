@@ -1,0 +1,63 @@
+.opa { --opa-accent: #1a7f5a; --opa-line: #e1e7e4; --opa-muted: #5f6b76; color: #1f2933; max-width: 1100px; margin: 0 auto; }
+.opa-button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 18px; border-radius: 8px; border: 1px solid var(--opa-accent, #1a7f5a); background: var(--opa-accent, #1a7f5a); color: #fff; font-weight: 600; font-size: 14px; text-decoration: none; cursor: pointer; }
+.opa-button.is-secondary { background: #fff; color: var(--opa-accent); }
+.opa-button:disabled { opacity: .5; cursor: not-allowed; }
+.opa-small { border: 1px solid #c8d3cd; background: #fff; border-radius: 6px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+.opa-small.is-danger { color: #9b2727; border-color: #ecc8c5; }
+.opa-small:disabled { opacity: .5; }
+.opa-link { color: var(--opa-accent, #1a7f5a); font-weight: 600; text-decoration: none; }
+.opa-link-danger { background: none; border: 0; color: #9b2727; font-size: 12px; cursor: pointer; padding: 0; text-align: left; }
+.opa-error, .opa-success { padding: 12px 16px; border-radius: 8px; font-size: 14px; margin: 0 0 16px; }
+.opa-error { color: #9b2727; background: #fff0ef; }
+.opa-success { color: #1d5c3f; background: #e6f4ec; }
+.opa-empty { text-align: center; padding: 56px 24px; background: #f3f7f5; border-radius: 12px; }
+.opa-empty h2 { font-size: 24px; font-weight: 600; margin-bottom: 8px; }
+.opa-empty p { color: var(--opa-muted); margin-bottom: 20px; }
+
+.opa-list { display: grid; gap: 12px; }
+.opa-row { display: grid; grid-template-columns: 72px 1fr auto; gap: 18px; align-items: center; background: #fff; border: 1px solid var(--opa-line); border-radius: 12px; padding: 16px; }
+.opa-thumb { width: 72px; height: 72px; border-radius: 16px; overflow: hidden; background: #f3f6f4; }
+.opa-thumb img, .opa-thumb .store-image-fallback { width: 100%; height: 100%; object-fit: cover; font-size: 9px; }
+.opa-row h2 { font-size: 18px; font-weight: 600; margin: 4px 0 2px; }
+.opa-row p { font-size: 14px; color: var(--opa-muted); margin: 0 0 2px; }
+.opa-row small { font-size: 12px; color: var(--opa-muted); }
+.opa-status { display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; padding: 3px 8px; border-radius: 20px; background: #eef1f3; color: #5f6b76; }
+.opa-status.is-live { background: #dcf1e5; color: #1d5c3f; }
+.opa-row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; align-items: center; font-size: 14px; }
+.opa-row-actions a { color: var(--opa-accent); font-weight: 600; text-decoration: none; }
+
+.opa-form { display: grid; gap: 18px; }
+.opa-panel { border: 1px solid var(--opa-line); border-radius: 12px; padding: 20px; background: #fff; display: grid; gap: 12px; min-width: 0; }
+.opa-panel legend { font-weight: 650; font-size: 16px; padding: 0 6px; }
+.opa-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: end; }
+.opa .opa-field { display: flex; flex-direction: column; align-items: stretch; gap: 6px; font-size: 13px; font-weight: 600; }
+.opa .opa-field > * { width: 100%; }
+.opa-field input, .opa-field select, .opa-field textarea { font: inherit; font-weight: 400; font-size: 14px; border: 1px solid #c9d2d8; border-radius: 8px; padding: 9px 12px; background: #fff; }
+.opa-field input[aria-invalid=true] { border-color: #c94a43; }
+.opa-hint { font-size: 12px; color: var(--opa-muted); margin: 0; }
+.opa-chip { display: inline-block; margin: 2px 4px 2px 0; padding: 2px 10px; border-radius: 20px; background: #e3f2ea; color: #1d5c3f; font-weight: 600; }
+.opa-summary { font-size: 13px; margin: 0; padding: 10px 12px; background: #f3f7f5; border-radius: 8px; }
+.opa-inline-links { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 13px; }
+.opa-inline-links a { color: var(--opa-accent); font-weight: 600; }
+.opa-images { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+.opa-image { position: relative; border: 2px solid var(--opa-line); border-radius: 10px; padding: 8px; display: grid; gap: 6px; font-size: 12px; }
+.opa-image.is-selected { border-color: var(--opa-accent); }
+.opa-image img, .opa-image .store-image-fallback { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; background: #f3f6f4; font-size: 10px; }
+.opa-image label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.opa-badge { position: absolute; top: 12px; left: 12px; background: #fff7dc; color: #7a5b00; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
+.opa-subhead { font-size: 14px; font-weight: 600; margin: 8px 0 0; }
+.opa-order { display: grid; gap: 6px; padding: 0; margin: 0; list-style: none; }
+.opa-order li { display: grid; grid-template-columns: 40px 1fr auto auto auto; gap: 8px; align-items: center; font-size: 13px; padding: 4px 8px; border: 1px solid var(--opa-line); border-radius: 8px; }
+.opa-order img, .opa-order .store-image-fallback { width: 40px; height: 40px; object-fit: cover; border-radius: 6px; font-size: 0; }
+.opa-order button { width: 30px; height: 30px; border: 1px solid #c8d3cd; border-radius: 6px; background: #fff; cursor: pointer; }
+.opa-order button:disabled { opacity: .35; cursor: default; }
+.opa-radios { display: flex; flex-wrap: wrap; gap: 20px; font-size: 14px; }
+.opa-radios label, .opa-check { display: flex; gap: 8px; align-items: center; font-size: 14px; cursor: pointer; }
+.opa-footer { display: flex; gap: 18px; align-items: center; position: sticky; bottom: 0; background: #ffffffee; padding: 12px 0; border-top: 1px solid var(--opa-line); }
+
+@media (max-width: 720px) {
+  .opa-grid { grid-template-columns: 1fr; }
+  .opa-row { grid-template-columns: 56px 1fr; }
+  .opa-thumb { width: 56px; height: 56px; }
+  .opa-row-actions { grid-column: 1 / -1; justify-content: flex-start; }
+}

@@ -51,6 +51,7 @@ const NAV_GROUPS = [
     label: "Storefront",
     items: [
       { key: "innovation", label: "Innovation", path: "/superadmin/innovation", icon: "M12 2a7 7 0 0 0-4 13v4h8v-4a7 7 0 0 0-4-13zm-3 19h6v2H9z" },
+      { key: "ourProducts", label: "Our Products", path: "/superadmin/our-products", icon: "M12 2 3 7v10l9 5 9-5V7l-9-5zm0 2.3 6.5 3.6L12 11.5 5.5 7.9 12 4.3zM5 9.6l6 3.3v6.6l-6-3.3V9.6zm8 9.9v-6.6l6-3.3v6.6l-6 3.3z" },
       {
         key: "sliders",
         label: "Sliders",

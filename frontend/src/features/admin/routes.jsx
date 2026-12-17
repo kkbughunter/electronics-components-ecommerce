@@ -29,6 +29,8 @@ import EliteShopperAdminView from "../elite-shopper/admin/EliteShopperAdminView"
 import InnovationAdmin from "../innovation/admin/InnovationAdmin";
 import InnovationEditor from "../innovation/admin/InnovationEditor";
 import InnovationDetail from "../innovation/InnovationDetail";
+import OurProductsAdmin from "../our-products/admin/OurProductsAdmin";
+import OurProductEditor from "../our-products/admin/OurProductEditor";
 
 const superAdminPages = [
   ["", AdminHomeView],
@@ -59,6 +61,9 @@ const superAdminPages = [
   ["innovation/new", InnovationEditor],
   ["innovation/:id/edit", InnovationEditor],
   ["innovation/:id/preview", () => <InnovationDetail preview />],
+  ["our-products", OurProductsAdmin],
+  ["our-products/new", OurProductEditor],
+  ["our-products/:id/edit", OurProductEditor],
   ["reports", AdminReportsView],
 ];
 
