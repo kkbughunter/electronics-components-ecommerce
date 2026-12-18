@@ -8,14 +8,16 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface OurProductRepository extends JpaRepository<OurProduct, Long> {
 
-    boolean existsByProductProductIdAndIdNot(Long productId, Long id);
+    boolean existsByProductProductId(Long productId);
 
-    @Query("select o from OurProduct o join fetch o.product p left join fetch p.category "
-            + "where o.published = true and p.isActive = true and p.productId = :productId")
-    Optional<OurProduct> findPublicByProductId(Long productId);
+    @Query("select o from OurProduct o join fetch o.product p left join fetch p.category where o.id = :id")
+    Optional<OurProduct> findWithProduct(Long id);
 
-    @Query("select o from OurProduct o join fetch o.product p left join fetch p.category "
-            + "where o.published = true and p.isActive = true")
+    @Query("select o from OurProduct o join fetch o.product p left join fetch p.category where p.productId = :productId")
+    Optional<OurProduct> findByAnchorProductId(Long productId);
+
+    /** Published pages; the service drops those without a sellable variant. */
+    @Query("select o from OurProduct o join fetch o.product p left join fetch p.category where o.published = true")
     List<OurProduct> findPublic();
 
     @Query("select o from OurProduct o join fetch o.product p left join fetch p.category order by o.updatedAt desc")

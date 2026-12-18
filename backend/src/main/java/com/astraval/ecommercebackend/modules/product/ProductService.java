@@ -108,7 +108,8 @@ public class ProductService {
     @Transactional(readOnly = true)
     public ProductPageResponse getRandomActiveProducts(int page, int size) {
         validatePageRequest(page, size);
-        List<Product> active = new ArrayList<>(productRepository.findByIsActiveTrue());
+        List<Product> active = new ArrayList<>(productRepository.findByIsActiveTrue().stream()
+                .filter(p -> !Boolean.TRUE.equals(p.getCatalogHidden())).toList());
         java.util.Collections.shuffle(active);
         int start = Math.min(page * size, active.size());
         int end = Math.min(start + size, active.size());
@@ -406,7 +407,8 @@ public class ProductService {
 
         List<Integer> categoryIds = categories.stream().map(Category::getCategoryId).toList();
         List<Product> products = activeOnly
-                ? productRepository.findByCategoryCategoryIdInAndIsActiveTrue(categoryIds)
+                ? productRepository.findByCategoryCategoryIdInAndIsActiveTrue(categoryIds).stream()
+                        .filter(p -> !Boolean.TRUE.equals(p.getCatalogHidden())).toList()
                 : productRepository.findByCategoryCategoryIdIn(categoryIds);
         Map<String, UploadResponse> imagesById = getMainImagesByUploadId(products);
         Map<Long, ProductReviewSummary> reviewsByProductId = productReviewService.getSummaries(

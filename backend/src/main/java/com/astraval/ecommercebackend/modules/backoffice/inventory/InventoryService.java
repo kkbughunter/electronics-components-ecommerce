@@ -30,6 +30,11 @@ public class InventoryService {
         if(pieces<=0 || unitCost==null || unitCost.signum()<0)throw new BadRequestException("Receipt quantity and purchase cost are required");
         return change(product,pieces,"PURCHASE_RECEIPT",key,actor,unitCost,purchaseOrderId,vendorId);
     }
+    /** In-house manufactured stock: a costed batch with no vendor or purchase order. */
+    public StockMovement produce(Product product,int pieces,BigDecimal unitCost,String key,Long actor) {
+        if(pieces<=0 || unitCost==null || unitCost.signum()<0)throw new BadRequestException("Produced quantity and manufacturing cost are required");
+        return change(product,pieces,"PRODUCTION",key,actor,unitCost,null,null);
+    }
     private StockMovement change(Product product,int pieces,String source,String operationKey,Long actor,BigDecimal unitCost,Long purchaseOrderId,Long vendorId) {
         String key=source+":"+operationKey+":"+product.getProductId();
         var prior=movements.findByOperationKey(key);
@@ -42,7 +47,7 @@ public class InventoryService {
         var batches=ensureOpening(product,actor);
         var movement=movement(product,pieces,(int)next,source,key,actor);
         if(pieces>0) {
-            boolean estimate=!Set.of("PURCHASE_RECEIPT","OPENING_STOCK").contains(source);
+            boolean estimate=!Set.of("PURCHASE_RECEIPT","OPENING_STOCK","PRODUCTION").contains(source);
             var lot=createLot(product,pieces,unitCost,source,estimate,key,actor);
             lot.setPurchaseOrderId(purchaseOrderId);lot.setVendorId(vendorId);
             allocate(movement,lot,pieces);

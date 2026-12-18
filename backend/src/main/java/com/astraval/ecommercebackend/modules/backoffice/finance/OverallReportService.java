@@ -48,7 +48,7 @@ public class OverallReportService {
         var batches=new LinkedHashMap<String,Batch>();
         for(var lot:lots.findAll()) if(!lot.isSuperseded()) {
             var p=productMap.get(lot.getProductId());
-            batches.put("lot-"+lot.getId(),new Batch(lot,p,vendorMap.getOrDefault(lot.getVendorId(),"Not recorded")));
+            batches.put("lot-"+lot.getId(),new Batch(lot,p,"PRODUCTION".equals(lot.getSource())?"In-house (manufactured)":vendorMap.getOrDefault(lot.getVendorId(),"Not recorded")));
         }
         var result=new ArrayList<OrderRow>();
         var allOrders=new ArrayList<>(orders.findAllForOverallReport());
@@ -156,7 +156,7 @@ public class OverallReportService {
         }
         static String category(Product p){return p==null || p.getCategory()==null?"Uncategorized":p.getCategory().getCategoryName();}
         BatchRow row() {
-            int received=lot!=null && "PURCHASE_RECEIPT".equals(source)?lot.getOriginalQuantity():0;
+            int received=lot!=null && ("PURCHASE_RECEIPT".equals(source)||"PRODUCTION".equals(source))?lot.getOriginalQuantity():0;
             var revenue=sales.stream().map(SaleSplit::revenue).reduce(BigDecimal.ZERO,BigDecimal::add);
             var cost=sumKnown(sales.stream().map(SaleSplit::cost).toList());
             int remaining=lot==null?unrecordedQuantity:lot.getRemainingQuantity();

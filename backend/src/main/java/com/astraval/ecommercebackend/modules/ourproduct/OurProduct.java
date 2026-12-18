@@ -21,7 +21,9 @@ import lombok.Data;
 
 /**
  * A product designed and manufactured in-house, presented with an app-store style page.
- * Commerce data (price, stock, reviews, purchases, category) stays on the linked {@link Product}.
+ * It is created here (not picked from the catalog) and sold through one or more
+ * {@link OurProductVariant}s, each backed by its own {@link Product} row that carries the commerce data.
+ * {@code product} is the default variant: it anchors photos, the public URL and the catalog listing.
  */
 @Data
 @Entity
@@ -38,6 +40,14 @@ public class OurProduct {
     @JoinColumn(name = "product_id", unique = true, nullable = false)
     private Product product;
 
+    /** Product name shown on the page; each variant's product is named "name (Red / XL)". Null on older pages. */
+    @Column(name = "name", length = 120)
+    private String name;
+
+    /** Option names, e.g. "Color" or "Color|Size"; empty for a product without options. */
+    @Column(name = "option_names", length = 200)
+    private String optionNames;
+
     /** Free text; names separated by commas. */
     @Column(name = "developed_by", length = 300)
     private String developedBy;
@@ -51,6 +61,14 @@ public class OurProduct {
     /** Ordered, comma-separated product image upload ids shown in the slider. */
     @Column(name = "gallery_image_ids", columnDefinition = "TEXT")
     private String galleryImageIds;
+
+    /** Heading of the rich banner section shown after "About this product" (like a marketplace's manufacturer section). */
+    @Column(name = "story_title", length = 80)
+    private String storyTitle;
+
+    /** JSON list of banner blocks: [{imageId, title, text, layout, theme}]. */
+    @Column(name = "story_blocks", columnDefinition = "TEXT")
+    private String storyBlocks;
 
     @Column(name = "youtube_url", length = 2000)
     private String youtubeUrl;

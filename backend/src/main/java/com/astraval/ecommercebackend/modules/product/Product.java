@@ -83,6 +83,13 @@ public class Product {
     @Column(name = "is_active", nullable = false)
     private Boolean isActive = true;
 
+    /**
+     * Hidden from storefront listings and search (still sellable and reachable by id).
+     * Set on Our Product variants other than the one that represents the product in the catalog.
+     */
+    @Column(name = "catalog_hidden")
+    private Boolean catalogHidden;
+
     @Column(name = "created_by")
     private Long createdBy;
 

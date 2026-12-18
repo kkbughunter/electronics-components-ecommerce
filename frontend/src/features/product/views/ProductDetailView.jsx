@@ -82,7 +82,8 @@ const ProductDetailView = ({ initialEditMode = false }) => {
     innovationApi.byProduct(productId).then(project => {
       if (active && project?.slug) navigate(`/innovation/${project.slug}`, { replace: true });
     }).catch(() => ourProductsApi.detail(productId).then(item => {
-      if (active && item?.productId) navigate(`/our-products/${item.productId}`, { replace: true });
+      // Every variant of an Our Product has its own product id; keep it so the page opens on that variant.
+      if (active && item?.productId) navigate(`/our-products/${item.productId}${String(item.productId) === String(productId) ? '' : `?variant=${productId}`}`, { replace: true });
     })).catch(() => {});
     return () => { active = false; };
   }, [productId, isAdmin, initialEditMode, navigate]);

@@ -94,7 +94,10 @@ public class ProductSearchRepositoryImpl implements ProductSearchRepository {
     private Predicate where(Search query, Fields fields, Root<Product> product, CriteriaBuilder cb,
             Integer categoryId, boolean activeOnly, boolean fuzzy) {
         List<Predicate> conditions = new ArrayList<>();
-        if (activeOnly) conditions.add(cb.isTrue(product.get("isActive")));
+        if (activeOnly) {
+            conditions.add(cb.isTrue(product.get("isActive")));
+            conditions.add(cb.or(cb.isNull(product.get("catalogHidden")), cb.isFalse(product.get("catalogHidden"))));
+        }
         if (categoryId != null) conditions.add(cb.equal(product.get("category").get("categoryId"), categoryId));
         if (!query.browse()) {
             Predicate compact = containsAny(fields.all(), query.compact(), cb);

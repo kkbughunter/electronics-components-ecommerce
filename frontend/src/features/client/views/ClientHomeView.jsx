@@ -21,8 +21,7 @@ import CardRail from "../components/CardRail";
 import innovationApi from "../../innovation/api";
 import { imageUrl, money, themeStyle } from "../../innovation/model";
 import ourProductsApi from "../../our-products/api";
-import { imageSrc } from "../../our-products/model";
-import "../../our-products/ourProducts.css";
+import OurProductTile from "../../our-products/OurProductTile";
 
 const normalizeBanners = (payload) =>
   Array.isArray(payload)
@@ -254,12 +253,7 @@ export default function ClientHomeView() {
         </CardRail>}
 
         {!filtered && !isSearchPage && ourProducts.length > 0 && <CardRail title="Our Products" eyebrow="DESIGNED & MANUFACTURED BY US" href="/our-products">
-          {ourProducts.map(item => <Link className="store-our-product-card" key={item.id} to={`/our-products/${item.productId}`}>
-            <div className="op-tile-image"><ProductImage src={imageSrc(item.mainImage, 'medium')} alt={item.product.name} width="300" height="300" /></div>
-            <strong>{item.product.name}</strong>
-            {item.developers?.length > 0 && <small>By {item.developers.join(', ')}</small>}
-            <span>{Number(item.product.reviewCount) ? `${Number(item.product.averageRating || 0).toFixed(1)} ★ · ` : ''}{money(item.product.price)}</span>
-          </Link>)}
+          {ourProducts.map(item => <OurProductTile key={item.id} item={item} />)}
         </CardRail>}
 
         {!isSearchPage && !filters.categoryId && <section id="categories" className="store-section store-categories">

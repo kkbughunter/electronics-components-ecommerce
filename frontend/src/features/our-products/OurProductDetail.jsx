@@ -1,15 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import ClientTopNav from '../client/components/ClientTopNav';
 import StoreFooter from '../client/components/StoreFooter';
 import ProductImage from '../client/components/ProductImage';
 import ProductCard from '../client/components/ProductCard';
+import CardRail from '../client/components/CardRail';
+import LowStockNotice from '../client/components/LowStockNotice';
+import StoreIcon from '../client/components/StoreIcon';
 import cartApi from '../../core/api/cartApi';
 import productApi from '../../core/api/productApi';
 import { getHomePathByRole, hasAnyRole, isAuthenticated } from '../../core/auth/session';
 import getApiErrorMessage from '../../core/utils/apiError';
 import api from './api';
-import { compactCount, imageSrc, mediaItems, money } from './model';
+import { chooseValue, compactCount, imageSrc, mediaItems, money, pickVariant, savePercent, swatchImage, valueState, variantGallery } from './model';
+import OurProductTile from './OurProductTile';
 import './ourProducts.css';
 
 function Stars({ value, size = 14 }) {
@@ -23,23 +27,17 @@ function Paragraphs({ text }) {
   return (text || '').split(/\n\s*\n/).filter(Boolean).map((para, i) => <p key={i}>{para}</p>);
 }
 
-function MediaSlider({ items, name }) {
-  const track = useRef(null);
-  const [viewer, setViewer] = useState(null);
-  const [playing, setPlaying] = useState(false);
-  const [edges, setEdges] = useState({ start: true, end: true });
+/** Large stage with arrows and a thumbnail strip, like the store's product gallery; the video is one of the thumbnails. */
+function ProductGallery({ items, name, resetKey, badge }) {
   const images = items.filter(item => item.type === 'image');
-
-  useEffect(() => {
-    const el = track.current;
-    if (!el) return undefined;
-    const update = () => setEdges({ start: el.scrollLeft <= 1, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 1 });
-    update();
-    el.addEventListener('scroll', update, { passive: true });
-    const observer = new ResizeObserver(update);
-    observer.observe(el);
-    return () => { el.removeEventListener('scroll', update); observer.disconnect(); };
-  }, [items.length]);
+  const firstPhoto = Math.max(0, items.findIndex(item => item.type === 'image'));
+  // Showing a new variant goes back to its first photo without an effect.
+  const [pick, setPick] = useState({ key: resetKey, index: null });
+  const [playing, setPlaying] = useState(null);
+  const [viewer, setViewer] = useState(null);
+  const index = pick.key === resetKey && pick.index != null && pick.index < items.length ? pick.index : firstPhoto;
+  const show = next => { setPick({ key: resetKey, index: (next + items.length) % items.length }); setPlaying(null); };
+  const current = items[index];
 
   useEffect(() => {
     if (viewer == null) return undefined;
@@ -54,26 +52,35 @@ function MediaSlider({ items, name }) {
     return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = previousOverflow; };
   }, [viewer, images.length]);
 
-  if (!items.length) return null;
-  const scroll = direction => track.current?.scrollBy({ left: direction * track.current.clientWidth * 0.8, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
-
-  return <section className="op-media" aria-label="Product photos and video">
-    {!edges.start && <button type="button" className="op-media-arrow is-left" aria-label="Previous photos" onClick={() => scroll(-1)}>‹</button>}
-    <div className="op-media-track" ref={track} tabIndex={0}>
-      {items.map(item => item.type === 'video'
-        ? <div key={item.key} className={`op-media-item op-video is-${item.orientation}`}>
-            {playing
-              ? <iframe src={`${item.embed}?autoplay=1`} title={`${name} video`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
-              : <button type="button" onClick={() => setPlaying(true)} aria-label={`Play ${name} video`}>
-                  {images[0] && <ProductImage src={imageSrc(images[0].image, 'medium')} alt="" />}
-                  <span className="op-play" aria-hidden="true">▶</span>
-                </button>}
-          </div>
-        : <button key={item.key} type="button" className="op-media-item op-photo" onClick={() => setViewer(images.indexOf(item))} aria-label={`View photo ${images.indexOf(item) + 1} of ${images.length}`}>
-            <ProductImage src={imageSrc(item.image, 'medium')} alt={`${name} photo ${images.indexOf(item) + 1}`} />
-          </button>)}
+  return <div className="op-gallery">
+    <div className={`op-stage ${current?.type === 'video' ? 'is-video' : ''}`}>
+      {!current && <div className="op-stage-empty"><ProductImage src={undefined} alt="" /></div>}
+      {current?.type === 'image' && <button type="button" className="op-stage-photo" onClick={() => setViewer(images.indexOf(current))} aria-label={`Enlarge photo ${images.indexOf(current) + 1} of ${images.length}`}>
+        <ProductImage src={imageSrc(current.image)} alt={`${name} photo ${images.indexOf(current) + 1}`} loading="eager" />
+      </button>}
+      {current?.type === 'video' && <div className={`op-video is-${current.orientation}`}>
+        {playing === current.key
+          ? <iframe src={`${current.embed}?autoplay=1`} title={`${name} video`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+          : <button type="button" onClick={() => setPlaying(current.key)} aria-label={`Play ${name} video`}>
+              {images[0] && <ProductImage src={imageSrc(images[0].image, 'medium')} alt="" />}
+              <span className="op-play" aria-hidden="true">▶</span>
+            </button>}
+      </div>}
+      {badge && <span className="op-stage-badge">{badge}</span>}
+      {items.length > 1 && <>
+        <button type="button" className="op-stage-arrow is-left" aria-label="Previous" onClick={() => show(index - 1)}>‹</button>
+        <button type="button" className="op-stage-arrow is-right" aria-label="Next" onClick={() => show(index + 1)}>›</button>
+        <p className="op-stage-count">{index + 1} / {items.length}</p>
+      </>}
     </div>
-    {!edges.end && <button type="button" className="op-media-arrow is-right" aria-label="Next photos" onClick={() => scroll(1)}>›</button>}
+    {items.length > 1 && <div className="op-thumbs" role="group" aria-label="Product photos and video">
+      {items.map((item, i) => <button key={item.key} type="button" aria-pressed={i === index} onClick={() => show(i)}
+        className={`op-thumb ${item.type === 'video' ? 'is-video' : ''}`}
+        aria-label={item.type === 'video' ? 'Show video' : `Show photo ${images.indexOf(item) + 1}`}>
+        <ProductImage src={imageSrc(item.type === 'video' ? images[0]?.image : item.image, 'thumb')} alt="" />
+        {item.type === 'video' && <span className="op-thumb-play" aria-hidden="true">▶</span>}
+      </button>)}
+    </div>}
 
     {viewer != null && images[viewer] && <div className="op-viewer" role="dialog" aria-modal="true" aria-label={`${name} photos`} onClick={() => setViewer(null)}>
       <button type="button" className="op-viewer-close" aria-label="Close" onClick={() => setViewer(null)}>✕</button>
@@ -82,10 +89,52 @@ function MediaSlider({ items, name }) {
       {images.length > 1 && <button type="button" className="op-viewer-nav is-right" aria-label="Next photo" onClick={e => { e.stopPropagation(); setViewer((viewer + 1) % images.length); }}>›</button>}
       <p className="op-viewer-count">{viewer + 1} / {images.length}</p>
     </div>}
+  </div>;
+}
+
+/** Marketplace-style banner section ("From the manufacturer"): wide photos with a heading and text. */
+function StorySection({ title, blocks, name }) {
+  if (!blocks?.length) return null;
+  return <section className="op-section op-story" aria-labelledby="op-story-heading">
+    <h2 id="op-story-heading">{title}</h2>
+    <div className="op-story-blocks">{blocks.map((block, i) => {
+      const photo = block.image && <div className="op-story-photo"><ProductImage src={imageSrc(block.image)} alt={block.title || `${name}, feature ${i + 1}`} /></div>;
+      const copy = (block.title || block.text) && <div className="op-story-copy">
+        {block.title && <h3>{block.title}</h3>}
+        {block.text && <p>{block.text}</p>}
+      </div>;
+      return <article key={i} className={`op-story-block is-${String(block.layout).toLowerCase()} is-${String(block.theme).toLowerCase()} ${photo ? '' : 'no-photo'}`}>
+        {photo}{copy}
+      </article>;
+    })}</div>
   </section>;
 }
 
-function Reviews({ product, onSaved }) {
+function VariantPicker({ options, variants, selected, onSelect }) {
+  if (!options?.length || !selected) return null;
+  return <div className="op-variants">{options.map((option, index) => {
+    // Values with photos (usually colours) show a picture swatch, like a marketplace.
+    const swatches = option.values.map(value => swatchImage(variants, selected, index, value));
+    const pictures = swatches.some(Boolean);
+    return <fieldset key={option.name} className="op-option">
+      <legend>{option.name}: <strong>{selected.values[index]}</strong></legend>
+      <div className={`op-option-values ${pictures ? 'has-pictures' : ''}`}>{option.values.map((value, i) => {
+        const state = value === selected.values[index] ? 'available' : valueState(variants, selected, index, value);
+        return <button key={value} type="button" aria-pressed={value === selected.values[index]}
+          className={`op-option-value ${pictures ? 'is-picture' : ''} ${state === 'available' ? '' : `is-${state}`}`}
+          title={state === 'soldout' ? 'Out of stock' : state === 'missing' ? `Not available with the current ${options.filter((_, j) => j !== index).map(o => o.name).join(' and ') || 'choice'}` : undefined}
+          onClick={() => onSelect(chooseValue(variants, selected, index, value))}>
+          {pictures && <span className="op-swatch-image" aria-hidden="true">
+            {swatches[i] ? <ProductImage src={imageSrc(swatches[i], 'thumb')} alt="" /> : <span className="op-swatch-none">{value.slice(0, 2)}</span>}
+          </span>}
+          <span className="op-swatch-label">{value}</span>
+        </button>;
+      })}</div>
+    </fieldset>;
+  })}</div>;
+}
+
+function Reviews({ product, variantName, onSaved }) {
   const customer = hasAnyRole(['USER']);
   const canRead = hasAnyRole(['USER', 'SUPER_ADMIN']);
   const [data, setData] = useState(null), [error, setError] = useState('');
@@ -120,40 +169,46 @@ function Reviews({ product, onSaved }) {
 
   const reviews = data?.reviews || [];
   const count = Number(product.reviewCount || 0);
-  const visible = showAll ? reviews : reviews.slice(0, 3);
-  return <section className="op-section" id="reviews" aria-labelledby="op-reviews-heading">
-    <h2 id="op-reviews-heading">Ratings and reviews</h2>
-    <div className="op-rating-summary">
-      <div className="op-rating-big"><strong>{count ? Number(product.averageRating || 0).toFixed(1) : '—'}</strong><Stars value={product.averageRating} /><small>{count.toLocaleString('en-IN')} {count === 1 ? 'review' : 'reviews'}</small></div>
+  const visible = showAll ? reviews : reviews.slice(0, 4);
+  return <section className="op-section op-reviews" id="reviews" aria-labelledby="op-reviews-heading">
+    <aside className="op-rating-summary">
+      <h2 id="op-reviews-heading">Customer reviews</h2>
+      {variantName && <p className="op-muted op-review-variant">For {variantName}</p>}
+      {count
+        ? <div className="op-rating-big"><strong>{Number(product.averageRating || 0).toFixed(1)}</strong><div><Stars value={product.averageRating} size={18} /><small>{count.toLocaleString('en-IN')} {count === 1 ? 'review' : 'reviews'}</small></div></div>
+        : <p className="op-muted op-no-rating">No ratings yet. Be the first to review after buying.</p>}
       {reviews.length > 0 && <div className="op-rating-bars">{[5, 4, 3, 2, 1].map(star => {
         const n = reviews.filter(r => Number(r.rating) === star).length;
         const pct = reviews.length ? Math.round(n / reviews.length * 100) : 0;
-        return <div key={star} className="op-rating-bar"><span>{star}</span><div><i style={{ width: `${pct}%` }} /></div></div>;
+        return <div key={star} className="op-rating-bar"><span>{star} ★</span><div><i style={{ width: `${pct}%` }} /></div><span>{pct}%</span></div>;
       })}</div>}
+    </aside>
+    <div className="op-review-body">
+      {!canRead && <p className="op-muted"><Link to={`/login?returnTo=${encodeURIComponent(`/our-products/${product.productId}`)}`} className="op-link">Sign in</Link> to read verified customer reviews.</p>}
+      {loading && <p role="status" className="op-muted">Loading reviews…</p>}
+      {error && <p role="alert" className="op-error">{error}</p>}
+      {message && <p role="status" className="op-success">{message}</p>}
+      {canRead && !loading && !reviews.length && !error && <p className="op-muted">No reviews yet.{customer && !data?.canReview && ' Reviews open to customers who bought this product.'}</p>}
+      <div className="op-review-list">{visible.map(review => <article key={review.reviewId} className="op-review">
+        <header><span className="op-avatar" aria-hidden="true">{(review.reviewerLabel || 'C').slice(0, 1).toUpperCase()}</span><strong>{review.reviewerLabel || 'Customer'}</strong><span className="op-verified">Verified purchase</span></header>
+        <div className="op-review-meta"><Stars value={review.rating} size={13} /><time>{review.createdDt ? new Date(review.createdDt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}</time></div>
+        <h3>{review.title}</h3><p>{review.description}</p>
+      </article>)}</div>
+      {reviews.length > 4 && <button type="button" className="op-link-button" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show fewer reviews' : `See all ${reviews.length} reviews`}</button>}
+      {data?.canReview && <form className="op-review-form" onSubmit={submit}>
+        <h3>{data.currentUserReview ? 'Update your review' : 'Rate this product'}</h3>
+        <div className="op-star-input" role="radiogroup" aria-label="Your rating">{[1, 2, 3, 4, 5].map(star => <label key={star} className={star <= Number(form.rating) ? 'is-on' : ''}><input type="radio" name="op-rating" value={star} checked={Number(form.rating) === star} onChange={() => setForm(f => ({ ...f, rating: star }))} /><span aria-hidden="true">★</span><span className="sr-only">{star} stars</span></label>)}</div>
+        <input required maxLength={120} placeholder="Review title" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} />
+        <textarea required maxLength={2000} rows={4} placeholder="Describe your experience" value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} />
+        <button type="submit" className="op-submit" disabled={saving}>{saving ? 'Saving…' : 'Post review'}</button>
+      </form>}
     </div>
-    {!canRead && <p className="op-muted"><Link to={`/login?returnTo=${encodeURIComponent(`/our-products/${product.productId}`)}`} className="op-link">Sign in</Link> to read verified customer reviews.</p>}
-    {loading && <p role="status" className="op-muted">Loading reviews…</p>}
-    {error && <p role="alert" className="op-error">{error}</p>}
-    {message && <p role="status" className="op-success">{message}</p>}
-    {canRead && !loading && !reviews.length && !error && <p className="op-muted">No reviews yet.{customer && !data?.canReview && ' Reviews open to customers who bought this product.'}</p>}
-    <div className="op-review-list">{visible.map(review => <article key={review.reviewId} className="op-review">
-      <header><span className="op-avatar" aria-hidden="true">{(review.reviewerLabel || 'C').slice(0, 1).toUpperCase()}</span><strong>{review.reviewerLabel || 'Customer'}</strong></header>
-      <div className="op-review-meta"><Stars value={review.rating} size={12} /><time>{review.createdDt ? new Date(review.createdDt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}</time></div>
-      <h3>{review.title}</h3><p>{review.description}</p>
-    </article>)}</div>
-    {reviews.length > 3 && <button type="button" className="op-link-button" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show fewer reviews' : `See all ${reviews.length} reviews`}</button>}
-    {data?.canReview && <form className="op-review-form" onSubmit={submit}>
-      <h3>{data.currentUserReview ? 'Update your review' : 'Rate this product'}</h3>
-      <div className="op-star-input" role="radiogroup" aria-label="Your rating">{[1, 2, 3, 4, 5].map(star => <label key={star} className={star <= Number(form.rating) ? 'is-on' : ''}><input type="radio" name="op-rating" value={star} checked={Number(form.rating) === star} onChange={() => setForm(f => ({ ...f, rating: star }))} /><span aria-hidden="true">★</span><span className="sr-only">{star} stars</span></label>)}</div>
-      <input required maxLength={120} placeholder="Review title" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} />
-      <textarea required maxLength={2000} rows={4} placeholder="Describe your experience" value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} />
-      <button type="submit" className="op-btn is-primary" disabled={saving}>{saving ? 'Saving…' : 'Post review'}</button>
-    </form>}
   </section>;
 }
 
 export default function OurProductDetail() {
   const { productId } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const [response, setResponse] = useState({ key: null, data: null, error: '' });
   const [others, setOthers] = useState([]), [relatedState, setRelatedState] = useState({ key: null, items: [] });
@@ -169,7 +224,7 @@ export default function OurProductDetail() {
     let active = true;
     api.detail(productId).then(result => { if (active) setResponse({ key: productId, data: result, error: '' }); })
       .catch(err => { if (active) setResponse({ key: productId, data: null, error: err.response?.status === 404 ? 'This product is not available.' : 'Unable to load this product. Please try again.' }); });
-    api.list({ limit: 13 }).then(list => { if (active) setOthers((list || []).filter(item => String(item.productId) !== String(productId)).slice(0, 12)); }).catch(() => { if (active) setOthers([]); });
+    api.list({ limit: 13 }).then(list => { if (active) setOthers(list || []); }).catch(() => { if (active) setOthers([]); });
     return () => { active = false; };
   }, [productId]);
 
@@ -182,7 +237,7 @@ export default function OurProductDetail() {
       .catch(() => { if (active) setRelatedState({ key: categoryId, items: [] }); });
     return () => { active = false; };
   }, [categoryId]);
-  const related = relatedState.key === categoryId ? relatedState.items.filter(p => String(p.productId) !== String(productId)).slice(0, 12) : [];
+  const related = relatedState.key === categoryId ? relatedState.items : [];
 
   useEffect(() => {
     if (!data) return undefined;
@@ -192,18 +247,29 @@ export default function OurProductDetail() {
   }, [data]);
 
   const product = data?.product;
-  const available = product?.isActive && Number(product?.stockQuantity) > 0;
+  const variants = data?.variants || [];
+  // A link to a specific variant (cart, catalog redirect) preselects it; the page's own link picks the first in stock.
+  const selected = pickVariant(variants, searchParams.get('variant'), data && productId !== String(data.productId) ? productId : null);
+  const selectVariant = variant => {
+    setCartError(''); setCartSuccess('');
+    setSearchParams(params => { const next = new URLSearchParams(params); next.set('variant', variant.productId); return next; }, { replace: true, preventScrollReset: true });
+  };
+  const hasOptions = (data?.options?.length || 0) > 0;
+  const stock = Number(selected ? selected.stockQuantity : product?.stockQuantity) || 0;
+  const available = (selected ? selected.isActive !== false : product?.isActive) && stock > 0;
+  const buyProductId = selected?.productId ?? product?.productId;
   const purchase = async buyNow => {
     if (busy || !available) return;
     if (!hasAnyRole(['USER'])) {
-      navigate(isAuthenticated() ? getHomePathByRole() : `/login?returnTo=${encodeURIComponent(`/our-products/${product.productId}`)}`);
+      const back = `/our-products/${product.productId}${hasOptions ? `?variant=${buyProductId}` : ''}`;
+      navigate(isAuthenticated() ? getHomePathByRole() : `/login?returnTo=${encodeURIComponent(back)}`);
       return;
     }
     setBusy(true); setCartError(''); setCartSuccess('');
     try {
-      await cartApi.addItem({ productId: product.productId, quantity: 1 });
-      if (buyNow) navigate(`/client/cart?buyNow=${product.productId}`);
-      else setCartSuccess('Added to your cart.');
+      await cartApi.addItem({ productId: buyProductId, quantity: 1 });
+      if (buyNow) navigate(`/client/cart?buyNow=${buyProductId}`);
+      else setCartSuccess(hasOptions ? `${selected.values.join(' / ')} added to your cart.` : 'Added to your cart.');
     } catch (err) { setCartError(getApiErrorMessage(err, 'Unable to add this product to your cart.')); }
     finally { setBusy(false); }
   };
@@ -214,31 +280,69 @@ export default function OurProductDetail() {
   else {
     const developers = data.developers || [];
     const about = data.about || product.description || '';
-    const longAbout = about.length > 420;
-    body = <article className="op-page">
-      <header className="op-head">
-        <div className="op-icon"><ProductImage src={imageSrc(data.mainImage)} alt={product.name} loading="eager" /></div>
-        <div className="op-title">
+    const longAbout = about.length > 600;
+    const price = selected?.price ?? product.price, maxPrice = selected?.maxPrice ?? product.maxPrice;
+    const save = savePercent(price, maxPrice);
+    const colourGallery = variantGallery(data, selected);
+    const gallery = colourGallery.length ? colourGallery : [data.mainImage].filter(Boolean);
+    const variantName = hasOptions && variants.length > 1 ? selected.values.join(' / ') : null;
+    const otherItems = others.filter(item => item.id !== data.id).slice(0, 12);
+    const relatedItems = related.filter(p => !variants.some(v => String(v.productId) === String(p.productId))).slice(0, 12);
+    const reviewProduct = selected ? { ...product, productId: selected.productId, averageRating: selected.averageRating, reviewCount: selected.reviewCount } : product;
+    const weight = Number(product.weightKg);
+    const reviewCount = Number(product.reviewCount || 0);
+
+    body = <>
+      <nav aria-label="Breadcrumb" className="op-breadcrumb">
+        <ol>
+          <li><Link to="/">Home</Link></li>
+          <li><span aria-hidden="true">›</span><Link to="/our-products">Our Products</Link></li>
+          <li><span aria-hidden="true">›</span><span aria-current="page">{product.name}</span></li>
+        </ol>
+      </nav>
+
+      <div className="op-main">
+        <ProductGallery items={mediaItems({ ...data, gallery })} name={product.name} resetKey={selected?.productId ?? 'main'} badge="Made in-house" />
+
+        <div className="op-info">
+          <p className="op-eyebrow">Our Products · Designed &amp; made in-house</p>
           <h1>{product.name}</h1>
-          {developers.length > 0 && <p className="op-developers"><span className="op-muted">Developed by </span>{developers.map((name, i) => <span key={name + i}><span className="op-dev-name">{name}</span>{i < developers.length - 1 ? ', ' : ''}</span>)}</p>}
-          <p className="op-price"><strong>{money(product.price)}</strong>{Number(product.maxPrice) > Number(product.price) && <del>{money(product.maxPrice)}</del>}<small>{available ? 'In stock' : 'Out of stock'} · Incl. GST</small></p>
+          {developers.length > 0 && <p className="op-developers">Developed by {developers.map((name, i) => <span key={name + i}><span className="op-dev-name">{name}</span>{i < developers.length - 1 ? ', ' : ''}</span>)}</p>}
+          <div className="op-proof">
+            <a href="#reviews" className="op-proof-rating"><Stars value={product.averageRating} /><strong>{reviewCount ? Number(product.averageRating || 0).toFixed(1) : 'New'}</strong><span>{reviewCount.toLocaleString('en-IN')} {reviewCount === 1 ? 'review' : 'reviews'}</span></a>
+            {Number(product.purchaserCount) > 0 && <span className="op-proof-bought"><strong>{compactCount(product.purchaserCount)}</strong> bought</span>}
+          </div>
+
+          <div className="store-purchase-panel op-panel">
+            <div className="op-price" aria-live="polite">
+              <div><strong>{money(price)}</strong>{Number(maxPrice) > Number(price) && <del>{money(maxPrice)}</del>}{save > 0 && <span className="op-save">Save {save}%</span>}</div>
+              <p className="op-tax">Inclusive of all taxes (GST {Number(product.gstPercentage || 0)}%)</p>
+              {available && stock <= 5
+                ? <div className="op-stock-low"><LowStockNotice quantity={stock} /></div>
+                : <p className={`op-stock ${available ? '' : 'is-out'}`}><span aria-hidden="true" />{available ? 'In stock' : 'Currently out of stock'}</p>}
+            </div>
+
+            <VariantPicker options={data.options} variants={variants} selected={selected} onSelect={selectVariant} />
+
+            <div className="op-actions">
+              <button type="button" className="store-detail-add" disabled={busy || !available} onClick={() => purchase(false)}><StoreIcon name="cart" />{busy ? 'Adding…' : available ? 'Add to Cart' : 'Out of Stock'}</button>
+              <button type="button" className="op-buy" disabled={busy || !available} onClick={() => purchase(true)}>Buy now</button>
+            </div>
+            {cartError && <p role="alert" className="op-error">{cartError}</p>}
+            {cartSuccess && <p role="status" className="op-success">{cartSuccess} <Link to="/client/cart" className="op-link">View cart →</Link></p>}
+            <p className="store-purchase-note">Shipping and order total calculated at checkout.</p>
+            <Link className="store-policy-link" to="/legal/returns">Returns &amp; support</Link>
+          </div>
+
+          <dl className="op-facts">
+            <div><dt>Made by</dt><dd>Villpo, in-house</dd></div>
+            {developers.length > 0 && <div><dt>Developed by</dt><dd>{developers.join(', ')}</dd></div>}
+            {product.categoryName && <div><dt>Category</dt><dd><Link to={`/search?category=${product.categoryId}`}>{product.categoryName}</Link></dd></div>}
+            {(data.options || []).map(option => <div key={option.name}><dt>{option.name}</dt><dd>{option.values.join(', ')}</dd></div>)}
+            {weight > 0 && <div><dt>Weight</dt><dd>{weight < 1 ? `${Math.round(weight * 1000)} g` : `${weight} kg`}</dd></div>}
+          </dl>
         </div>
-      </header>
-
-      <div className="op-actions">
-        <button type="button" className="op-btn" disabled={busy || !available} onClick={() => purchase(false)}>Add to Cart</button>
-        <button type="button" className="op-btn is-primary" disabled={busy || !available} onClick={() => purchase(true)}>{busy ? 'Adding…' : available ? 'Buy now' : 'Out of stock'}</button>
       </div>
-      {cartError && <p role="alert" className="op-error">{cartError}</p>}
-      {cartSuccess && <p role="status" className="op-success">{cartSuccess} <Link to="/client/cart" className="op-link">View cart →</Link></p>}
-
-      <dl className="op-stats">
-        <div><dt><a href="#reviews">{Number(product.reviewCount) ? <>{Number(product.averageRating || 0).toFixed(1)} <span aria-hidden="true">★</span></> : 'New'}</a></dt><dd>{Number(product.reviewCount || 0).toLocaleString('en-IN')} reviews</dd></div>
-        <div><dt>{compactCount(product.purchaserCount)}</dt><dd>Purchases</dd></div>
-        {product.categoryName && <div><dt><Link to={`/search?category=${product.categoryId}`} className="op-category">{product.categoryImageUrl ? <img src={product.categoryImageUrl} alt="" /> : <span aria-hidden="true">▦</span>}</Link></dt><dd><Link to={`/search?category=${product.categoryId}`}>{product.categoryName}</Link></dd></div>}
-      </dl>
-
-      <MediaSlider items={mediaItems(data)} name={product.name} />
 
       <section className="op-section" aria-labelledby="op-about-heading">
         <h2 id="op-about-heading">About this product</h2>
@@ -246,29 +350,25 @@ export default function OurProductDetail() {
         {longAbout && <button type="button" className="op-link-button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>{expanded ? 'Show less' : 'Read more'}</button>}
       </section>
 
-      <Reviews key={product.productId} product={product} onSaved={reload} />
+      <StorySection title={data.storyTitle} blocks={data.storyBlocks} name={product.name} />
 
-      {others.length > 0 && <section className="op-section" aria-labelledby="op-others-heading">
-        <div className="op-section-head"><h2 id="op-others-heading">More from us</h2><Link to="/our-products" className="op-link">See all →</Link></div>
-        <div className="op-rail">{others.map(item => <OurProductTile key={item.id} item={item} />)}</div>
-      </section>}
+      <Reviews key={reviewProduct.productId} product={reviewProduct} variantName={variantName} onSaved={reload} />
 
-      {related.length > 0 && <section className="op-section" aria-labelledby="op-related-heading">
-        <div className="op-section-head"><h2 id="op-related-heading">Related components</h2><Link to={`/search?category=${categoryId}`} className="op-link">See all →</Link></div>
-        <div className="op-rail is-cards">{related.map(p => <ProductCard key={p.productId} product={p} />)}</div>
-      </section>}
-    </article>;
+      {relatedItems.length > 0 && <div className="op-rail-section">
+        <CardRail title="Similar products" eyebrow={`MORE IN ${String(product.categoryName || 'THIS CATEGORY').toUpperCase()}`} href={`/search?category=${categoryId}`}>
+          {relatedItems.map(p => <ProductCard key={p.productId} product={p} />)}
+        </CardRail>
+      </div>}
+
+      {otherItems.length > 0 && <div className="op-rail-section">
+        <CardRail title="More from us" eyebrow="DESIGNED & MADE IN-HOUSE" href="/our-products">
+          {otherItems.map(item => <OurProductTile key={item.id} item={item} />)}
+        </CardRail>
+      </div>}
+    </>;
   }
 
-  return <div className="storefront op-root"><ClientTopNav /><main id="main-content">{body}</main><StoreFooter /></div>;
-}
-
-export function OurProductTile({ item }) {
-  const p = item.product;
-  return <Link to={`/our-products/${p.productId}`} className="op-tile">
-    <div className="op-tile-image"><ProductImage src={imageSrc(item.mainImage, 'medium')} alt={p.name} /></div>
-    <strong>{p.name}</strong>
-    {item.developers?.length > 0 && <small className="op-muted">{item.developers.join(', ')}</small>}
-    <span className="op-tile-meta">{Number(p.reviewCount) ? <>{Number(p.averageRating || 0).toFixed(1)} ★ · </> : ''}{money(p.price)}</span>
-  </Link>;
+  return <div className="storefront op-root"><ClientTopNav />
+    <main id="main-content" className="store-container store-page-content op-page">{body}</main>
+    <StoreFooter /></div>;
 }

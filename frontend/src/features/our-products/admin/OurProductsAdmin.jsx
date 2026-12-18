@@ -7,6 +7,13 @@ import api from '../api';
 import { imageSrc, money } from '../model';
 import './ourProductsAdmin.css';
 
+const variantSummary = item => {
+  const count = item.variants?.length || 1;
+  if (count === 1) return '1 variant';
+  const names = (item.options || []).map(o => o.name).join(' × ');
+  return `${count} variants${names ? ` (${names})` : ''}`;
+};
+
 export default function OurProductsAdmin() {
   const [items, setItems] = useState(null), [error, setError] = useState(''), [message, setMessage] = useState('');
   const [busy, setBusy] = useState(null);
@@ -22,13 +29,13 @@ export default function OurProductsAdmin() {
     try {
       const updated = await api.setStatus(item.id, !item.published);
       setItems(list => list.map(x => x.id === updated.id ? updated : x));
-      setMessage(updated.published ? `${updated.product.name} is now live.` : `${updated.product.name} is hidden from the store. The catalog product is unchanged.`);
+      setMessage(updated.published ? `${updated.product.name} is now live.` : `${updated.product.name} is hidden from the store.`);
     } catch (err) { setError(getApiErrorMessage(err, 'Unable to change the status.')); }
     finally { setBusy(null); }
   };
 
   const remove = async item => {
-    if (!window.confirm(`Remove "${item.product.name}" from Our Products? The catalog product and its photos are kept.`)) return;
+    if (!window.confirm(`Remove "${item.product.name}"? Its variants are taken off sale; past orders, stock records and photos are kept.`)) return;
     setBusy(item.id); setError(''); setMessage('');
     try {
       await api.remove(item.id);
@@ -43,14 +50,14 @@ export default function OurProductsAdmin() {
       {message && <p role="status" className="opa-success">{message}</p>}
       {error && <p role="alert" className="opa-error">{error}</p>}
       {!items && !error && <p role="status">Loading…</p>}
-      {items?.length === 0 && <div className="opa-empty"><h2>Showcase what you build.</h2><p>Pick a catalog product, add who developed it, a description, photos and an optional video.</p><Link to="/superadmin/our-products/new" className="opa-button">Add your first product</Link></div>}
+      {items?.length === 0 && <div className="opa-empty"><h2>Showcase what you build.</h2><p>Add a product you make, its options (such as Color) with price, manufacturing cost and stock, who developed it, photos and an optional video.</p><Link to="/superadmin/our-products/new" className="opa-button">Add your first product</Link></div>}
       <div className="opa-list">{items?.map(item => <article key={item.id} className="opa-row">
         <div className="opa-thumb"><ProductImage src={imageSrc(item.mainImage, 'thumb')} alt="" /></div>
         <div className="opa-row-main">
           <span className={`opa-status ${item.published ? 'is-live' : ''}`}>{item.published ? 'Published' : 'Draft'}</span>
           <h2>{item.product.name}</h2>
           <p>{item.developedBy ? `Developed by ${item.developedBy}` : 'Developers not added'}</p>
-          <small>{money(item.product.price)} · {item.product.stockQuantity} in stock · {item.gallery.length} photos{item.youtubeUrl ? ' · video' : ''}{!item.product.isActive ? ' · Product inactive' : ''}</small>
+          <small>{item.product.priceVaries ? 'From ' : ''}{money(item.product.price)} · {variantSummary(item)} · {item.product.stockQuantity} in stock · {item.gallery.length} photos{item.youtubeUrl ? ' · video' : ''}{!item.product.isActive ? ' · Nothing on sale' : ''}</small>
         </div>
         <div className="opa-row-actions">
           <Link to={`/superadmin/our-products/${item.id}/edit`}>Edit →</Link>
