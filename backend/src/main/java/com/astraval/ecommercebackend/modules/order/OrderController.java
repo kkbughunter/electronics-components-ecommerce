@@ -2,6 +2,9 @@ package com.astraval.ecommercebackend.modules.order;
 
 import java.util.List;
 
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -20,6 +23,7 @@ import com.astraval.ecommercebackend.modules.order.dto.OrderPageResponse;
 import com.astraval.ecommercebackend.modules.order.dto.OrderSummaryResponse;
 import com.astraval.ecommercebackend.modules.order.dto.OrderTrackingResponse;
 import com.astraval.ecommercebackend.modules.order.dto.PlaceOrderRequest;
+import com.astraval.ecommercebackend.modules.order.dto.ShippingLabelRequest;
 import com.astraval.ecommercebackend.modules.order.dto.UpdateOrderStatusRequest;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -32,9 +36,11 @@ import jakarta.validation.Valid;
 public class OrderController {
 
     private final OrderService orderService;
+    private final ShippingLabelService shippingLabels;
 
-    public OrderController(OrderService orderService) {
+    public OrderController(OrderService orderService, ShippingLabelService shippingLabels) {
         this.orderService = orderService;
+        this.shippingLabels = shippingLabels;
     }
 
     @PostMapping("/orders")
@@ -82,6 +88,16 @@ public class OrderController {
             @RequestParam(required = false) String source) {
         OrderPageResponse response = orderService.getAllOrdersForAdmin(page, size, source);
         return ResponseEntity.ok(ApiResponseFactory.ok(response, "All orders fetched successfully"));
+    }
+
+    @PostMapping("/admin/orders/shipping-labels")
+    @Operation(summary = "Admin: print A4 courier labels (five per page) for selected orders")
+    public ResponseEntity<byte[]> shippingLabels(@Valid @RequestBody ShippingLabelRequest request) {
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"shipping-labels.pdf\"")
+                .cacheControl(CacheControl.noStore())
+                .body(shippingLabels.render(request.orderIds()));
     }
 
     @PatchMapping({

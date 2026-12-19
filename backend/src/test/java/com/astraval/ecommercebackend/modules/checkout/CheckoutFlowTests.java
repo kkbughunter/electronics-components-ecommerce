@@ -82,7 +82,7 @@ class CheckoutFlowTests {
         shipping.setCountry("USA");
         shipping.setState("California");
         addresses.saveAndFlush(shipping);
-        var result = carts.checkout(new CheckoutCartRequest(List.of(product.getProductId()), PaymentGateway.RAZORPAY));
+        var result = carts.checkout(new CheckoutCartRequest(List.of(product.getProductId()), PaymentGateway.RAZORPAY, null, ShippingMethod.ST_PROFESSIONAL_COURIER));
         assertThat(result.status()).isEqualTo("PENDING");
     }
 
@@ -184,7 +184,7 @@ class CheckoutFlowTests {
                 anyString(), any(), any())).thenReturn(application);
 
         var checkout = carts.checkout(new CheckoutCartRequest(List.of(product.getProductId()),
-                PaymentGateway.RAZORPAY, "SHIP-FREE"));
+                PaymentGateway.RAZORPAY, "SHIP-FREE", ShippingMethod.ONLINE_COURIER));
         assertThat(checkout.baseTotalAmount()).isEqualByComparingTo("236.00");
         assertThat(checkout.totalAmount()).isEqualByComparingTo("241.57");
         verify(couponService).reserve(eq("SHIP-FREE"), eq(user.getUserId()), any(), any(),
@@ -193,6 +193,7 @@ class CheckoutFlowTests {
         paid();
         var completed = checkouts.verify(checkout.checkoutId());
         assertThat(orders.findById(completed.order().orderId()).orElseThrow().getCouponCode()).isEqualTo("SHIP-FREE");
+        assertThat(orders.findById(completed.order().orderId()).orElseThrow().getShippingMethod()).isEqualTo(ShippingMethod.ONLINE_COURIER);
         checkouts.verify(checkout.checkoutId());
         verify(couponService, times(1)).redeem(eq(checkout.checkoutId()),
                 eq(completed.order().orderId()), any());
@@ -202,10 +203,10 @@ class CheckoutFlowTests {
         var first = start(PaymentGateway.RAZORPAY);
 
         assertThatThrownBy(() -> carts.checkout(new CheckoutCartRequest(List.of(product.getProductId()),
-                PaymentGateway.CASHFREE, null)))
+                PaymentGateway.CASHFREE, null, ShippingMethod.ST_PROFESSIONAL_COURIER)))
                 .hasMessageContaining("Resume or close");
         assertThatThrownBy(() -> carts.checkout(new CheckoutCartRequest(List.of(product.getProductId()),
-                PaymentGateway.RAZORPAY, "SHIP-FREE")))
+                PaymentGateway.RAZORPAY, "SHIP-FREE", ShippingMethod.ST_PROFESSIONAL_COURIER)))
                 .hasMessageContaining("Resume or close");
         assertThat(checkouts.get(first.checkoutId()).status()).isEqualTo("PENDING");
     }
@@ -295,7 +296,7 @@ class CheckoutFlowTests {
         assertThat(orders.count()).isEqualTo(count+1); assertThat(stock()).isEqualTo(8);
     }
 
-    private CartCheckoutResponse start(PaymentGateway provider) { return carts.checkout(new CheckoutCartRequest(List.of(product.getProductId()),provider)); }
+    private CartCheckoutResponse start(PaymentGateway provider) { return carts.checkout(new CheckoutCartRequest(List.of(product.getProductId()),provider, null, ShippingMethod.ST_PROFESSIONAL_COURIER)); }
     private void paid() { when(gateway.capturedPayment(any())).thenReturn(Optional.of(new CheckoutGatewayClient.PaidPayment("pay_"+UUID.randomUUID(),BigDecimal.ONE,new BigDecimal("0.18")))); }
     private int stock() { return products.findById(product.getProductId()).orElseThrow().getStockQuantity(); }
     private static void auth(Long id,String role) {

@@ -52,6 +52,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/elite-shopper/events", "/api/elite-shopper/events/**", "/api/innovation", "/api/innovation/**", "/api/our-products", "/api/our-products/**").permitAll()
                         .requestMatchers("/api/products/**", "/api/categories/**").hasRole("SUPER_ADMIN")
                         .requestMatchers("/api/admin/orders", "/api/admin/orders/", "/api/admin/orders/*/status", "/api/admin/orders/*/status/",
+                                "/api/admin/orders/shipping-labels",
                                 "/api/orders/admin", "/api/orders/admin/", "/api/orders/admin/*/status", "/api/orders/admin/*/status/")
                         .hasAnyRole("ADMIN", "SUPER_ADMIN")
                         .requestMatchers("/api/admin/**").hasRole("SUPER_ADMIN")

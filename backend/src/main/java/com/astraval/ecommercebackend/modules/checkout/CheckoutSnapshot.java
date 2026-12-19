@@ -15,6 +15,7 @@ public class CheckoutSnapshot {
     private Long shippingAddressId, billingAddressId;
     private String contactPhone, currency;
     private BigDecimal subtotalAmount, shippingFee, taxAmount, discountAmount, totalAmount;
+    private ShippingMethod shippingMethod;
     private Long couponId;
     private String couponCode;
     private BigDecimal originalShippingFee;

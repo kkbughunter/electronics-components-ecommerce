@@ -26,6 +26,7 @@ const ENDPOINTS = {
     TRACKING: "/orders",
     ADMIN_LIST: "/admin/orders",
     ADMIN_UPDATE_STATUS: "/admin/orders",
+    ADMIN_SHIPPING_LABELS: "/admin/orders/shipping-labels",
   },
   ADMIN_DASHBOARD: {
     ROOT: "/admin/dashboard",

@@ -71,6 +71,10 @@ public class Order {
     @Column(name = "shipping_fee", precision = 12, scale = 2, nullable = false)
     private BigDecimal shippingFee = BigDecimal.ZERO;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "shipping_method", length = 40)
+    private com.astraval.ecommercebackend.modules.checkout.ShippingMethod shippingMethod;
+
     @Column(name = "tax_amount", precision = 12, scale = 2, nullable = false)
     private BigDecimal taxAmount = BigDecimal.ZERO;
 

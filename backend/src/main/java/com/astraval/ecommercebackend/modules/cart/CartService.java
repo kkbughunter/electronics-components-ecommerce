@@ -181,10 +181,12 @@ public class CartService {
         if (selectedCartItems.size() != selectedProductIds.size()) {
             throw new BadRequestException("Some selected cart items are no longer available. Refresh your cart.");
         }
+        if (request.shippingMethod() == null)
+            throw new BadRequestException("Please choose a shipping method before checkout");
         PaymentGateway gateway = request.gateway() == null ? PaymentGateway.RAZORPAY : request.gateway();
-        return request.couponCode() == null || request.couponCode().isBlank()
-                ? checkoutService.start(cart, selectedCartItems, gateway)
-                : checkoutService.start(cart, selectedCartItems, gateway, request.couponCode());
+        return checkoutService.start(cart, selectedCartItems, gateway,
+                request.couponCode() == null || request.couponCode().isBlank() ? null : request.couponCode(),
+                request.shippingMethod());
     }
 
     // Pricing acquires database locks so the quote matches the authoritative checkout calculation.

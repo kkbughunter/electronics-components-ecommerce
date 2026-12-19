@@ -38,5 +38,6 @@ public record OrderDetailResponse(
         List<OrderTrackingResponse> tracking, String invoiceNumber, String source, String buyerAddress, String deliveryAddressSnapshot,
         com.astraval.ecommercebackend.modules.backoffice.billing.TaxService.Quote taxBreakdown,
         Long couponId, String couponCode, Instant couponActiveFrom, Instant couponActiveUntil,
-        BigDecimal couponMinimumSubtotal, Integer couponGlobalUsageLimit, Integer couponPerCustomerUsageLimit) {
+        BigDecimal couponMinimumSubtotal, Integer couponGlobalUsageLimit, Integer couponPerCustomerUsageLimit,
+        com.astraval.ecommercebackend.modules.checkout.ShippingMethod shippingMethod) {
 }

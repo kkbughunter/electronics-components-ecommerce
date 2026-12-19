@@ -8,6 +8,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import com.astraval.ecommercebackend.common.util.SecurityUtil;
 import com.astraval.ecommercebackend.modules.cart.dto.CheckoutCartRequest;
+import com.astraval.ecommercebackend.modules.checkout.ShippingMethod;
 import com.astraval.ecommercebackend.modules.order.OrderService;
 import com.astraval.ecommercebackend.modules.order.dto.OrderDetailResponse;
 import com.astraval.ecommercebackend.modules.payment.*;
@@ -25,9 +26,9 @@ class CartCheckoutTests {
         when(carts.findForUpdate(1L)).thenReturn(Optional.of(cart));
         var checkouts = mock(com.astraval.ecommercebackend.modules.checkout.CheckoutService.class);
         var service = new CartService(carts, null, null, security, checkouts, null, null);
-        service.checkout(new CheckoutCartRequest(List.of(7L), PaymentGateway.RAZORPAY));
+        service.checkout(new CheckoutCartRequest(List.of(7L), PaymentGateway.RAZORPAY, null, ShippingMethod.ST_PROFESSIONAL_COURIER));
         assertThat(cart.getItems()).containsExactly(item);
-        verify(checkouts).start(cart, List.of(item), PaymentGateway.RAZORPAY);
+        verify(checkouts).start(cart, List.of(item), PaymentGateway.RAZORPAY, null, ShippingMethod.ST_PROFESSIONAL_COURIER);
         verify(carts, never()).save(any());
     }
 }

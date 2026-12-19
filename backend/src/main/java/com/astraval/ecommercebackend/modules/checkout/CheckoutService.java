@@ -61,6 +61,12 @@ public class CheckoutService {
 
     @Transactional
     public CartCheckoutResponse start(Cart cart, List<CartItem> selected, PaymentGateway provider, String couponCode) {
+        return start(cart, selected, provider, couponCode, null);
+    }
+
+    @Transactional
+    public CartCheckoutResponse start(Cart cart, List<CartItem> selected, PaymentGateway provider, String couponCode,
+            ShippingMethod shippingMethod) {
         Long userId = actor();
         if (cart.getUser() == null || !userId.equals(cart.getUser().getUserId())) throw new UnauthorizedException("This cart does not belong to you");
         // An existing payment can still succeed after a closed browser window. Reuse it, including across gateways.
@@ -75,8 +81,9 @@ public class CheckoutService {
             if (old.getItems().size() == selected.size() && old.getItems().stream().allMatch(line -> selected.stream()
                     .anyMatch(item -> Objects.equals(line.cartItemId(), item.getCartItemId()) && line.quantity() == item.getQuantity()))) {
                 String requestedCoupon = couponCode == null || couponCode.isBlank() ? null : couponCode.trim().toUpperCase(Locale.ROOT);
-                if (prior.getGateway() == provider && Objects.equals(old.getCouponCode(), requestedCoupon)) return view(prior);
-                throw new BadRequestException("A pending checkout exists for these items with a different payment gateway or coupon. Resume or close it before starting another checkout.");
+                if (prior.getGateway() == provider && Objects.equals(old.getCouponCode(), requestedCoupon)
+                        && Objects.equals(old.getShippingMethod(), shippingMethod)) return view(prior);
+                throw new BadRequestException("A pending checkout exists for these items with a different payment gateway, coupon or shipping method. Resume or close it before starting another checkout.");
             }
             throw new BadRequestException("An existing payment session includes these items. Resume or check that payment from your cart before starting another checkout.");
         }
@@ -93,6 +100,7 @@ public class CheckoutService {
         quote.setItems(quote.getItems().stream().map(line -> new CheckoutSnapshot.Item(line.productId(),
                 selected.stream().filter(item -> item.getProduct().getProductId().equals(line.productId())).findFirst().orElseThrow().getCartItemId(),
                 line.productName(), line.quantity(), line.unitPrice(), line.lineTotal(), line.purchaseCostAtSale())).toList());
+        quote.setShippingMethod(shippingMethod);
         var session = new CheckoutSession();
         session.setId(UUID.randomUUID().toString()); session.setUserId(userId); session.setCartId(cart.getCartId());
         Instant reservationExpiry = Instant.now().plusSeconds(12 * 60);

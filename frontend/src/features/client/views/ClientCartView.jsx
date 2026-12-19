@@ -6,6 +6,7 @@ import ClientTopNav from "../components/ClientTopNav";
 import useCart from "../hooks/useCart";
 import usePaymentGateways from "../hooks/usePaymentGateways";
 import PaymentGatewaySelector from "../components/PaymentGatewaySelector";
+import ShippingMethodSelector from "../components/ShippingMethodSelector";
 import ProductImage from "../components/ProductImage";
 import LowStockNotice from "../components/LowStockNotice";
 import StoreIcon from "../components/StoreIcon";
@@ -40,6 +41,7 @@ const ClientCartView = () => {
   const [localQuantities, setLocalQuantities] = useState({});
   const [couponInput, setCouponInput] = useState("");
   const [appliedCouponCode, setAppliedCouponCode] = useState("");
+  const [shippingMethod, setShippingMethod] = useState("");
   const showAddressSetupError = (error || "")
     .toLowerCase()
     .includes(
@@ -516,6 +518,11 @@ const ClientCartView = () => {
                 </div>
                 {appliedCouponCode && checkoutQuote.quote?.couponCode && <p className="mt-2 text-xs font-semibold text-emerald-700">{checkoutQuote.quote.couponCode} applied — delivery is free.</p>}
               </div> */}
+                          <ShippingMethodSelector
+                              selectedMethod={shippingMethod}
+                              setSelectedMethod={setShippingMethod}
+                              disabled={isMutatingCart}
+                          />
                           <PaymentGatewaySelector
                               {...paymentOptions}
                               disabled={isMutatingCart}
@@ -528,6 +535,7 @@ const ClientCartView = () => {
                                           selectedProductIds,
                                           paymentOptions.selectedGateway,
                                           appliedCouponCode,
+                                          shippingMethod,
                                       )
                                   }
                                   disabled={
@@ -535,6 +543,7 @@ const ClientCartView = () => {
                                       hasSelectedStockShortage ||
                                       !selectedProductIds.length ||
                                       !paymentOptions.selectedGateway ||
+                                      !shippingMethod ||
                                       checkoutQuote.isLoading ||
                                       !checkoutQuote.quote
                                   }

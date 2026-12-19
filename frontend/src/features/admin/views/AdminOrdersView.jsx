@@ -136,6 +136,9 @@ const AdminOrdersView = () => {
   const requestId = useRef(0);
   const [isLoadingOrders, setIsLoadingOrders] = useState(false);
   const [error, setError] = useState("");
+  const [selectedOrderIds, setSelectedOrderIds] = useState([]);
+  const [isPrintingLabels, setIsPrintingLabels] = useState(false);
+  const [labelError, setLabelError] = useState("");
   const [filters, setFilters] = useState({
     orderStatus: "ALL",
     paymentStatus: "ALL",
@@ -160,6 +163,32 @@ const AdminOrdersView = () => {
       return orderStatusPass && paymentStatusPass && datePass && searchPass;
     });
   }, [filters.dateRange, filters.orderStatus, filters.paymentStatus, orderSearch, ordersPage.content]);
+
+  const visibleOrderIds = filteredOrders.map((order) => order.orderId);
+  const allVisibleSelected = visibleOrderIds.length > 0 && visibleOrderIds.every((id) => selectedOrderIds.includes(id));
+
+  const toggleOrderSelected = (orderId) => {
+    setSelectedOrderIds((prev) => (prev.includes(orderId) ? prev.filter((id) => id !== orderId) : [...prev, orderId]));
+  };
+
+  const toggleAllVisibleSelected = () => {
+    setSelectedOrderIds((prev) => (allVisibleSelected
+      ? prev.filter((id) => !visibleOrderIds.includes(id))
+      : [...new Set([...prev, ...visibleOrderIds])]));
+  };
+
+  const printShippingLabels = async () => {
+    if (!selectedOrderIds.length || isPrintingLabels) return;
+    setIsPrintingLabels(true);
+    setLabelError("");
+    try {
+      await orderApi.downloadShippingLabels(selectedOrderIds);
+    } catch (err) {
+      setLabelError(getApiErrorMessage(err, "Unable to generate shipping labels."));
+    } finally {
+      setIsPrintingLabels(false);
+    }
+  };
 
   const loadAdminOrders = async (page = ordersPage.page, size = ordersPage.size) => {
     const id = ++requestId.current;
@@ -275,15 +304,44 @@ const AdminOrdersView = () => {
         <article className="rounded-2xl border border-[#e2e6ee] bg-white">
           <div className="flex items-center justify-between border-b border-[#edf0f3] px-4 py-3">
             <h2 className="text-sm font-semibold uppercase tracking-[0.08em] text-[#475569]">Orders Table</h2>
-            <p className="text-xs text-[#94a3b8]">
-              Showing {filteredOrders.length} of {ordersPage.totalElements}
-            </p>
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              <p className="text-xs text-[#94a3b8]">
+                Showing {filteredOrders.length} of {ordersPage.totalElements}
+              </p>
+              {selectedOrderIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedOrderIds([])}
+                  className="text-xs font-semibold text-[#64748b] underline"
+                >
+                  Clear selection
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={printShippingLabels}
+                disabled={!selectedOrderIds.length || isPrintingLabels}
+                className="h-9 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white disabled:opacity-50"
+              >
+                {isPrintingLabels ? "Generating labels..." : `Print shipping labels (${selectedOrderIds.length})`}
+              </button>
+            </div>
           </div>
+          {labelError ? <p role="alert" className="border-b border-[#edf0f3] px-4 py-2 text-xs text-red-600">{labelError}</p> : null}
 
           <div className="overflow-x-auto">
             <table className="min-w-full border-collapse">
               <thead>
                 <tr className="border-b border-[#edf0f3] text-left text-xs uppercase tracking-[0.08em] text-[#94a3b8]">
+                  <th className="px-4 py-2">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all orders on this view"
+                      checked={allVisibleSelected}
+                      disabled={!visibleOrderIds.length}
+                      onChange={toggleAllVisibleSelected}
+                    />
+                  </th>
                   <th className="px-4 py-2">Order ID</th>
                   <th className="px-4 py-2">Source</th>
                   <th className="px-4 py-2">Total</th>
@@ -298,7 +356,7 @@ const AdminOrdersView = () => {
               <tbody>
                 {isLoadingOrders ? (
                   <tr>
-                    <td colSpan={9} className="px-4 py-8 text-center text-sm text-[#64748b]">
+                    <td colSpan={10} className="px-4 py-8 text-center text-sm text-[#64748b]">
                       Loading orders...
                     </td>
                   </tr>
@@ -308,6 +366,14 @@ const AdminOrdersView = () => {
                       key={order.orderId}
                       className="border-b border-[#f1f5f9] text-sm text-[#334155] hover:bg-[#f8fafc]"
                     >
+                      <td className="px-4 py-3">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select order ${order.orderNumber}`}
+                          checked={selectedOrderIds.includes(order.orderId)}
+                          onChange={() => toggleOrderSelected(order.orderId)}
+                        />
+                      </td>
                       <td className="px-4 py-3 font-semibold text-[#111827]">{order.orderNumber}</td>
                       <td className="px-4 py-3"><OrderSourceBadge source={order.source} /></td>
                       <td className="px-4 py-3">{formatMoney(order.totalAmount, order.currency)}</td>
@@ -329,7 +395,7 @@ const AdminOrdersView = () => {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={9} className="px-4 py-8 text-center text-sm text-[#64748b]">
+                    <td colSpan={10} className="px-4 py-8 text-center text-sm text-[#64748b]">
                       No matching orders found.
                     </td>
                   </tr>
