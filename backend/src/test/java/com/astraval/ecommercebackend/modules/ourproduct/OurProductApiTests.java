@@ -239,6 +239,21 @@ class OurProductApiTests {
     }
 
     @Test
+    void ourProductVariantsAreNotListedOnTheAdminProductsPage() throws Exception {
+        JsonNode saved = create();
+        long anchor = saved.path("productId").asLong();
+        long redId = saved.path("variants").get(1).path("productId").asLong();
+
+        // The admin Products page searches by name; Our Products are managed on their own page instead.
+        mvc.perform(get("/api/products").param("q", name).with(user("1").roles(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[?(@.productId == " + anchor + ")]").isEmpty())
+                .andExpect(jsonPath("$.data.content[?(@.productId == " + redId + ")]").isEmpty());
+        assertThat(products.searchAllProducts(name, PageRequest.of(0, 50)).getContent())
+                .extracting(Product::getProductId).doesNotContain(anchor, redId);
+    }
+
+    @Test
     void bannerSectionShowsAfterAboutWithItsOwnHeading() throws Exception {
         JsonNode saved = create();
         long id = saved.path("id").asLong();
