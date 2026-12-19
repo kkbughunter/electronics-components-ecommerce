@@ -181,6 +181,7 @@ public class CartService {
         if (selectedCartItems.size() != selectedProductIds.size()) {
             throw new BadRequestException("Some selected cart items are no longer available. Refresh your cart.");
         }
+        selectedCartItems.forEach(item -> requireOrderable(item.getProduct()));
         if (request.shippingMethod() == null)
             throw new BadRequestException("Please choose a shipping method before checkout");
         PaymentGateway gateway = request.gateway() == null ? PaymentGateway.RAZORPAY : request.gateway();
@@ -203,6 +204,7 @@ public class CartService {
                 && selectedProductIds.contains(item.getProduct().getProductId())).toList();
         if (selected.size() != selectedProductIds.size())
             throw new BadRequestException("Some selected cart items are no longer available. Refresh your cart.");
+        selected.forEach(item -> requireOrderable(item.getProduct()));
         PaymentGateway provider = request.gateway() == null ? PaymentGateway.RAZORPAY : request.gateway();
         return checkoutService.quote(selected.stream().map(item -> new PlaceOrderItemRequest(
                 item.getProduct().getProductId(), item.getQuantity())).toList(), provider, request.couponCode());
@@ -236,7 +238,15 @@ public class CartService {
         if (!Boolean.TRUE.equals(product.getIsActive())) {
             throw new BadRequestException("Inactive product cannot be added to cart: " + productId);
         }
+        requireOrderable(product);
         return product;
+    }
+
+    /** Coming-soon products are shown on their page but cannot be bought yet. */
+    private static void requireOrderable(Product product) {
+        if (Boolean.TRUE.equals(product.getComingSoon())) {
+            throw new BadRequestException("\"" + product.getName() + "\" is coming soon and cannot be ordered yet. Remove it from your cart to continue.");
+        }
     }
 
     private CartItem findCartItem(Cart cart, Long productId) {

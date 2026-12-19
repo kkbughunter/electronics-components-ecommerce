@@ -108,7 +108,7 @@ public class OurProductService {
             List<String> optionNames, List<VariantInput> variants,
             String developedBy, String about, String mainImageId, List<String> galleryImageIds, String youtubeUrl,
             OurProduct.VideoOrientation videoOrientation, Integer displayOrder, Boolean published,
-            String storyTitle, List<StoryBlock> storyBlocks) {}
+            String storyTitle, List<StoryBlock> storyBlocks, Boolean comingSoon, Boolean showPriceWhenComingSoon) {}
 
     /**
      * A banner in the section after "About this product": a photo with a heading and text beside it
@@ -349,6 +349,8 @@ public class OurProductService {
                 ? OurProduct.VideoOrientation.HORIZONTAL : input.videoOrientation());
         item.setDisplayOrder(input.displayOrder());
         item.setPublished(published);
+        item.setComingSoon(Boolean.TRUE.equals(input.comingSoon()));
+        item.setShowPriceWhenComingSoon(Boolean.TRUE.equals(input.showPriceWhenComingSoon()));
         item.setUpdatedBy(security.getCurrentSub());
         item = ourProducts.saveAndFlush(item);
 
@@ -458,16 +460,25 @@ public class OurProductService {
      * the others are reachable through the page. Unpublished pages keep products they created out of the catalog.
      */
     private void applyCatalogVisibility(OurProduct item, List<OurProductVariant> list) {
-        OurProductVariant listed = item.isPublished()
+        boolean soon = isComingSoon(item);
+        OurProductVariant listed = item.isPublished() && !soon
                 ? list.stream().filter(OurProductService::sellable).findFirst().orElse(null) : null;
         for (OurProductVariant v : list) {
             Product p = v.getProduct();
-            Boolean hidden = v == listed ? null : (item.isPublished() || v.isOwnsProduct() ? Boolean.TRUE : null);
-            if (!Objects.equals(p.getCatalogHidden(), hidden)) {
+            // Coming-soon products stay out of the catalog and search; their page is the only way to see them.
+            Boolean hidden = soon ? Boolean.TRUE
+                    : v == listed ? null : (item.isPublished() || v.isOwnsProduct() ? Boolean.TRUE : null);
+            Boolean comingSoon = soon ? Boolean.TRUE : null;
+            if (!Objects.equals(p.getCatalogHidden(), hidden) || !Objects.equals(p.getComingSoon(), comingSoon)) {
                 p.setCatalogHidden(hidden);
+                p.setComingSoon(comingSoon);
                 products.save(p);
             }
         }
+    }
+
+    static boolean isComingSoon(OurProduct item) {
+        return Boolean.TRUE.equals(item.getComingSoon());
     }
 
     private static boolean sellable(OurProductVariant v) {
@@ -642,6 +653,10 @@ public class OurProductService {
     private Map<String, Object> view(OurProduct item, List<OurProductVariant> all, Map<String, UploadResponse> images,
             Map<Long, ProductReviewSummary> summaries, boolean admin) {
         Product anchor = item.getProduct();
+        boolean soon = isComingSoon(item);
+        boolean showPrice = Boolean.TRUE.equals(item.getShowPriceWhenComingSoon());
+        // Customers never see the price of a coming-soon page unless it was switched on for display.
+        boolean hidePrice = !admin && soon && !showPrice;
         List<String> galleryIds = gallery(item);
         String mainId = item.getMainImageId() != null ? item.getMainImageId()
                 : anchor.getMainImageUploadId() != null ? anchor.getMainImageUploadId()
@@ -669,8 +684,8 @@ public class OurProductService {
             m.put("productId", p.getProductId());
             m.put("values", values(v, names.size()));
             m.put("name", p.getName());
-            m.put("price", p.getPrice());
-            m.put("maxPrice", p.getMaxPrice());
+            m.put("price", hidePrice ? null : p.getPrice());
+            m.put("maxPrice", hidePrice ? null : p.getMaxPrice());
             m.put("stockQuantity", p.getStockQuantity());
             m.put("isActive", p.getIsActive());
             List<Map<String, Object>> own = v.imageIdList().stream().map(images::get).filter(Objects::nonNull).map(this::image).toList();
@@ -699,9 +714,9 @@ public class OurProductService {
         product.put("productId", anchor.getProductId());
         product.put("name", item.getName() != null ? item.getName() : anchor.getName());
         product.put("description", anchor.getDescription());
-        product.put("price", face.getPrice());
-        product.put("maxPrice", face.getMaxPrice());
-        product.put("priceVaries", shown.stream().filter(OurProductService::sellable)
+        product.put("price", hidePrice ? null : face.getPrice());
+        product.put("maxPrice", hidePrice ? null : face.getMaxPrice());
+        product.put("priceVaries", !hidePrice && shown.stream().filter(OurProductService::sellable)
                 .map(v -> v.getProduct().getPrice()).filter(Objects::nonNull).map(BigDecimal::stripTrailingZeros).distinct().count() > 1);
         product.put("gstPercentage", anchor.getGstPercentage());
         product.put("hsnCode", anchor.getHsnCode());
@@ -733,6 +748,8 @@ public class OurProductService {
                 ? OurProduct.VideoOrientation.HORIZONTAL : item.getVideoOrientation());
         result.put("displayOrder", item.getDisplayOrder());
         result.put("published", item.isPublished());
+        result.put("comingSoon", soon);
+        result.put("showPriceWhenComingSoon", showPrice);
         result.put("updatedAt", item.getUpdatedAt());
         List<Map<String, Object>> story = new ArrayList<>();
         for (StoryBlock b : readStory(item.getStoryBlocks())) {

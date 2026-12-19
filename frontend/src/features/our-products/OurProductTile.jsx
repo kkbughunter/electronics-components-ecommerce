@@ -8,6 +8,7 @@ import './ourProducts.css';
 export default function OurProductTile({ item }) {
   const p = item.product;
   const url = `/our-products/${p.productId}`;
+  const comingSoon = Boolean(item.comingSoon);
   const inStock = Boolean(p.isActive) && Number(p.stockQuantity) > 0;
   const rating = Number(p.averageRating || 0), reviewCount = Number(p.reviewCount || 0);
   const save = savePercent(p.price, p.maxPrice);
@@ -16,7 +17,7 @@ export default function OurProductTile({ item }) {
     <Link to={url} className="store-card-image relative" aria-label={`View ${p.name}${inStock ? '' : ', no stock'}`}>
       <ProductImage src={imageSrc(item.mainImage, 'medium')} alt={p.name} width="400" height="400" className={inStock ? '' : 'opacity-40 grayscale'} />
       {save > 0 && <span className="store-discount">−{save}%</span>}
-      <span className="op-card-badge">In-house</span>
+      <span className="op-card-badge">{comingSoon ? 'Coming soon' : 'In-house'}</span>
     </Link>
     <div className="store-card-body">
       <p className="store-card-category">Our product{item.developers?.length ? ` · by ${item.developers[0]}` : ''}</p>
@@ -29,10 +30,12 @@ export default function OurProductTile({ item }) {
       <p className="store-card-purchases">{choices || `${Number(p.purchaserCount || 0)} purchased`}</p>
       <div className="store-card-bottom">
         <div className="store-card-price">
-          <strong>{p.priceVaries ? <small className="op-from">From </small> : null}{money(p.price)}</strong>
-          {Number(p.maxPrice) > Number(p.price) && <del>{money(p.maxPrice)}</del>}
+          {p.price != null
+            ? <strong>{p.priceVaries ? <small className="op-from">From </small> : null}{money(p.price)}</strong>
+            : <strong>Price to be announced</strong>}
+          {p.price != null && Number(p.maxPrice) > Number(p.price) && <del>{money(p.maxPrice)}</del>}
         </div>
-        <p className={`store-stock ${inStock ? '' : 'is-unavailable'}`}><span />{inStock ? 'In stock' : 'Out of stock'}</p>
+        <p className={`store-stock ${inStock && !comingSoon ? '' : 'is-unavailable'}`}><span />{comingSoon ? 'Coming soon' : inStock ? 'In stock' : 'Out of stock'}</p>
         <Link to={url} className="store-add-button">{choices ? 'Choose options' : 'View product'} <StoreIcon name="arrow" /></Link>
       </div>
     </div>

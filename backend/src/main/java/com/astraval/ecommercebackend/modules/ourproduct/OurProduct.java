@@ -83,6 +83,14 @@ public class OurProduct {
     @Column(name = "published", nullable = false)
     private boolean published;
 
+    /** Visible on the store page but not orderable until switched off. */
+    @Column(name = "coming_soon")
+    private Boolean comingSoon;
+
+    /** While coming soon, show the price on the page (otherwise it is hidden from everyone but admins). */
+    @Column(name = "show_price_when_coming_soon")
+    private Boolean showPriceWhenComingSoon;
+
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private String updatedBy;

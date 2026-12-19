@@ -257,9 +257,11 @@ export default function OurProductDetail() {
   const hasOptions = (data?.options?.length || 0) > 0;
   const stock = Number(selected ? selected.stockQuantity : product?.stockQuantity) || 0;
   const available = (selected ? selected.isActive !== false : product?.isActive) && stock > 0;
+  const comingSoon = Boolean(data?.comingSoon);
+  const orderable = available && !comingSoon;
   const buyProductId = selected?.productId ?? product?.productId;
   const purchase = async buyNow => {
-    if (busy || !available) return;
+    if (busy || !orderable) return;
     if (!hasAnyRole(['USER'])) {
       const back = `/our-products/${product.productId}${hasOptions ? `?variant=${buyProductId}` : ''}`;
       navigate(isAuthenticated() ? getHomePathByRole() : `/login?returnTo=${encodeURIComponent(back)}`);
@@ -302,7 +304,7 @@ export default function OurProductDetail() {
       </nav>
 
       <div className="op-main">
-        <ProductGallery items={mediaItems({ ...data, gallery })} name={product.name} resetKey={selected?.productId ?? 'main'} badge="Made in-house" />
+        <ProductGallery items={mediaItems({ ...data, gallery })} name={product.name} resetKey={selected?.productId ?? 'main'} badge={comingSoon ? 'Coming soon' : 'Made in-house'} />
 
         <div className="op-info">
           <p className="op-eyebrow">Our Products · Designed &amp; made in-house</p>
@@ -315,18 +317,22 @@ export default function OurProductDetail() {
 
           <div className="store-purchase-panel op-panel">
             <div className="op-price" aria-live="polite">
-              <div><strong>{money(price)}</strong>{Number(maxPrice) > Number(price) && <del>{money(maxPrice)}</del>}{save > 0 && <span className="op-save">Save {save}%</span>}</div>
+              {price != null
+                ? <div><strong>{money(price)}</strong>{Number(maxPrice) > Number(price) && <del>{money(maxPrice)}</del>}{save > 0 && <span className="op-save">Save {save}%</span>}</div>
+                : <div><strong>Price to be announced</strong></div>}
               <p className="op-tax">Inclusive of all taxes (GST {Number(product.gstPercentage || 0)}%)</p>
-              {available && stock <= 5
-                ? <div className="op-stock-low"><LowStockNotice quantity={stock} /></div>
-                : <p className={`op-stock ${available ? '' : 'is-out'}`}><span aria-hidden="true" />{available ? 'In stock' : 'Currently out of stock'}</p>}
+              {comingSoon
+                ? <p className="op-stock is-out"><span aria-hidden="true" />Coming soon. You can't order it yet.</p>
+                : available && stock <= 5
+                  ? <div className="op-stock-low"><LowStockNotice quantity={stock} /></div>
+                  : <p className={`op-stock ${available ? '' : 'is-out'}`}><span aria-hidden="true" />{available ? 'In stock' : 'Currently out of stock'}</p>}
             </div>
 
             <VariantPicker options={data.options} variants={variants} selected={selected} onSelect={selectVariant} />
 
             <div className="op-actions">
-              <button type="button" className="store-detail-add" disabled={busy || !available} onClick={() => purchase(false)}><StoreIcon name="cart" />{busy ? 'Adding…' : available ? 'Add to Cart' : 'Out of Stock'}</button>
-              <button type="button" className="op-buy" disabled={busy || !available} onClick={() => purchase(true)}>Buy now</button>
+              <button type="button" className="store-detail-add" disabled={busy || !orderable} onClick={() => purchase(false)}><StoreIcon name="cart" />{busy ? 'Adding…' : comingSoon ? 'Coming Soon' : available ? 'Add to Cart' : 'Out of Stock'}</button>
+              <button type="button" className="op-buy" disabled={busy || !orderable} onClick={() => purchase(true)}>Buy now</button>
             </div>
             {cartError && <p role="alert" className="op-error">{cartError}</p>}
             {cartSuccess && <p role="status" className="op-success">{cartSuccess} <Link to="/client/cart" className="op-link">View cart →</Link></p>}

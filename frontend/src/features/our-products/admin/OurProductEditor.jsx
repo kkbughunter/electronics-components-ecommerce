@@ -354,6 +354,8 @@ export default function OurProductEditor() {
         <div className="opa-grid">
           <label className="opa-field">Display order<input type="number" min="0" max="9999" value={form.displayOrder} onChange={e => set('displayOrder', e.target.value)} placeholder="Lower shows first" /></label>
           <label className="opa-check"><input type="checkbox" checked={form.published} disabled={!photoProductId} onChange={e => set('published', e.target.checked)} /> Published: show on the home screen, the Our Products page and in search</label>
+          <label className="opa-check"><input type="checkbox" checked={form.comingSoon} disabled={!photoProductId} onChange={e => set('comingSoon', e.target.checked)} /> Coming soon: visible on its page but customers cannot add it to the cart or buy it</label>
+          {form.comingSoon && <label className="opa-check"><input type="checkbox" checked={form.showPriceWhenComingSoon} onChange={e => set('showPriceWhenComingSoon', e.target.checked)} /> Show the price while it is coming soon</label>}
         </div>
         {!photoProductId && <p className="opa-hint">You can publish after saving and adding photos.</p>}
       </fieldset>

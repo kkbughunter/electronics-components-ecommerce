@@ -202,6 +202,43 @@ class OurProductApiTests {
     }
 
     @Test
+    void comingSoonPageIsVisibleButHidesPriceAndStaysOutOfTheCatalog() throws Exception {
+        JsonNode saved = create();
+        long id = saved.path("id").asLong();
+        long anchor = saved.path("productId").asLong();
+        long redId = saved.path("variants").get(1).path("productId").asLong();
+        String photo = image(anchor);
+
+        String soon = update(saved, variantsOf(saved, 5, 3), true, photo)
+                .replace("\"published\":true", "\"published\":true,\"comingSoon\":true,\"showPriceWhenComingSoon\":false");
+        send("PUT", "/api/admin/our-products/" + id, soon, ADMIN).andExpect(status().isOk());
+
+        // Visible on its page, with no price for customers, and kept out of the catalog and search.
+        mvc.perform(get("/api/our-products/" + anchor)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.comingSoon").value(true))
+                .andExpect(jsonPath("$.data.showPriceWhenComingSoon").value(false))
+                .andExpect(jsonPath("$.data.product.price").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.data.variants[1].price").value(org.hamcrest.Matchers.nullValue()));
+        mvc.perform(get("/api/our-products")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.id == " + id + ")].name").value(name));
+        assertThat(products.findById(redId).orElseThrow().getComingSoon()).isTrue();
+        assertThat(catalogIds()).doesNotContain(anchor, redId);
+
+        // Showing the price while coming soon.
+        String priced = soon.replace("\"showPriceWhenComingSoon\":false", "\"showPriceWhenComingSoon\":true");
+        send("PUT", "/api/admin/our-products/" + id, priced, ADMIN).andExpect(status().isOk());
+        mvc.perform(get("/api/our-products/" + anchor)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.product.price").value(899))
+                .andExpect(jsonPath("$.data.variants[1].price").value(949));
+
+        // Going live again lifts the flags and returns the page to the catalog.
+        send("PUT", "/api/admin/our-products/" + id, update(saved, variantsOf(saved, 5, 3), true, photo), ADMIN)
+                .andExpect(status().isOk());
+        assertThat(products.findById(redId).orElseThrow().getComingSoon()).isNull();
+        assertThat(catalogIds()).contains(anchor);
+    }
+
+    @Test
     void bannerSectionShowsAfterAboutWithItsOwnHeading() throws Exception {
         JsonNode saved = create();
         long id = saved.path("id").asLong();

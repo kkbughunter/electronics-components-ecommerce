@@ -90,6 +90,10 @@ public class Product {
     @Column(name = "catalog_hidden")
     private Boolean catalogHidden;
 
+    /** Set on the variant products of an Our Product that is announced but not orderable yet. */
+    @Column(name = "coming_soon")
+    private Boolean comingSoon;
+
     @Column(name = "created_by")
     private Long createdBy;
 

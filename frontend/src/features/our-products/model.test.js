@@ -170,3 +170,14 @@ test('banner blocks alternate sides and are sent trimmed and in order', () => {
     { imageId: 'p1', title: 'Warm light', text: null, layout: 'IMAGE_LEFT', theme: 'LIGHT' },
   ]);
 });
+
+test('coming-soon flags are saved and read back with the page', () => {
+  const form = { ...emptyForm(), name: 'Lamp', comingSoon: true, showPriceWhenComingSoon: true };
+  const payload = toPayload(form);
+  assert.equal(payload.comingSoon, true);
+  assert.equal(payload.showPriceWhenComingSoon, true);
+  const back = formFromRecord({ ...payload, options: [], variants: [], gallery: [] });
+  assert.equal(back.comingSoon, true);
+  assert.equal(back.showPriceWhenComingSoon, true);
+  assert.equal(toPayload(emptyForm()).comingSoon, false);
+});

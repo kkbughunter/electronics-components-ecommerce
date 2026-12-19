@@ -54,7 +54,7 @@ export default function OurProductsAdmin() {
       <div className="opa-list">{items?.map(item => <article key={item.id} className="opa-row">
         <div className="opa-thumb"><ProductImage src={imageSrc(item.mainImage, 'thumb')} alt="" /></div>
         <div className="opa-row-main">
-          <span className={`opa-status ${item.published ? 'is-live' : ''}`}>{item.published ? 'Published' : 'Draft'}</span>
+          <span className={`opa-status ${item.published ? 'is-live' : ''}`}>{item.published ? (item.comingSoon ? 'Coming soon' : 'Published') : 'Draft'}</span>
           <h2>{item.product.name}</h2>
           <p>{item.developedBy ? `Developed by ${item.developedBy}` : 'Developers not added'}</p>
           <small>{item.product.priceVaries ? 'From ' : ''}{money(item.product.price)} · {variantSummary(item)} · {item.product.stockQuantity} in stock · {item.gallery.length} photos{item.youtubeUrl ? ' · video' : ''}{!item.product.isActive ? ' · Nothing on sale' : ''}</small>

@@ -67,7 +67,7 @@ export const newVariant = (template = {}) => ({
 export const emptyForm = () => ({
   name: '', categoryId: '', gstPercentage: '18', hsnCode: '', weightKg: '', widthCm: '', heightCm: '',
   options: [], variants: [newVariant()],
-  developedBy: '', about: '', mainImageId: '', galleryImageIds: [], youtubeUrl: '', videoOrientation: 'HORIZONTAL', displayOrder: '', published: false,
+  developedBy: '', about: '', mainImageId: '', galleryImageIds: [], youtubeUrl: '', videoOrientation: 'HORIZONTAL', displayOrder: '', published: false, comingSoon: false, showPriceWhenComingSoon: false,
   storyTitle: DEFAULT_STORY_TITLE, storyBlocks: [],
 });
 
@@ -216,6 +216,7 @@ export function formFromRecord(record) {
     defaultProductId: anchor?.productId ?? null,
     developedBy: record.developedBy || '', about: record.about || '', mainImageId: record.mainImageId || '', galleryImageIds: record.galleryImageIds || [],
     youtubeUrl: record.youtubeUrl || '', videoOrientation: record.videoOrientation || 'HORIZONTAL', displayOrder: record.displayOrder ?? '', published: Boolean(record.published),
+    comingSoon: Boolean(record.comingSoon), showPriceWhenComingSoon: Boolean(record.showPriceWhenComingSoon),
     storyTitle: record.storyTitle || DEFAULT_STORY_TITLE,
     storyBlocks: (record.storyBlocks || []).map((b, i) => ({ key: `story${i}`, imageId: b.imageId || '', title: b.title || '', text: b.text || '', layout: b.layout || 'IMAGE_LEFT', theme: b.theme || 'LIGHT' })),
   };
@@ -247,6 +248,8 @@ export function toPayload(form) {
     videoOrientation: form.videoOrientation,
     displayOrder: form.displayOrder === '' || form.displayOrder == null ? null : Number(form.displayOrder),
     published: Boolean(form.published),
+    comingSoon: Boolean(form.comingSoon),
+    showPriceWhenComingSoon: Boolean(form.showPriceWhenComingSoon),
     storyTitle: form.storyTitle?.trim() || DEFAULT_STORY_TITLE,
     storyBlocks: (form.storyBlocks || []).map(b => ({ imageId: b.imageId || null, title: b.title.trim() || null, text: b.text.trim() || null, layout: b.layout, theme: b.theme })),
   };
