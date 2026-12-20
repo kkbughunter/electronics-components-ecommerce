@@ -2,6 +2,8 @@ import { Link, useLocation } from "react-router-dom";
 import ProductImage from "./ProductImage";
 import StoreIcon from "./StoreIcon";
 import { useInnovationLinks } from "../../innovation/InnovationLinks";
+import OurProductTile from "../../our-products/OurProductTile";
+import useOurProductLinks from "../../our-products/useOurProductLinks";
 
 const money = (value) =>
   new Intl.NumberFormat("en-IN", {
@@ -18,6 +20,9 @@ export default function ProductCard({
   const location = useLocation();
   const innovationLinks = useInnovationLinks();
   const innovationSlug = innovationLinks[product.productId];
+  // An in-house product shows as one item (its name, "From" price and options), linking to its own page.
+  const ourProduct = useOurProductLinks()[product.productId];
+  if (ourProduct && !innovationSlug) return <OurProductTile item={ourProduct} />;
   const price = Number(product?.price || 0);
   const maxPrice = Number(product?.maxPrice || price);
   const discount =
