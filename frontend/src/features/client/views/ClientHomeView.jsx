@@ -22,6 +22,7 @@ import innovationApi from "../../innovation/api";
 import { imageUrl, money, themeStyle } from "../../innovation/model";
 import ourProductsApi from "../../our-products/api";
 import OurProductTile from "../../our-products/OurProductTile";
+import useSeo from "../../../core/seo/useSeo";
 
 const normalizeBanners = (payload) =>
   Array.isArray(payload)
@@ -77,6 +78,24 @@ export default function ClientHomeView() {
   );
   const rootCategories = categories.filter(item => item.parentCategoryId == null);
   const hasSubcategories = Boolean(category && categories.some(item => String(item.parentCategoryId) === String(category.categoryId)));
+
+  // Home and category pages are indexed; search results and the signed-in home are not.
+  const pageSuffix = filters.page ? `&page=${filters.page}` : "";
+  useSeo(
+    location.pathname.startsWith("/client") || filters.q
+      ? { noindex: true, ...(filters.q ? { title: `Search results for “${filters.q}” | Villpo Store` } : {}) }
+      : filters.categoryId
+        ? category
+          ? {
+            title: `Buy ${category.categoryName} Online in India at Best Price | Villpo Store`,
+            description: `Shop ${category.categoryName} online at the best prices from Villpo Store. Genuine parts for makers, students and industries with delivery across India.`,
+            path: `/search?category=${category.categoryId}${pageSuffix}`,
+          }
+          : null
+        : location.pathname === "/search"
+          ? { title: "All Electronic Components – Buy Online in India | Villpo Store", path: `/search${pageSuffix ? `?${pageSuffix.slice(1)}` : ""}` }
+          : { path: "/" },
+  );
 
   useEffect(() => {
     if (filtered || isSearchPage) return;

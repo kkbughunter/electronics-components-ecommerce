@@ -27,3 +27,7 @@ Run `node tests/admin.browser.mjs` with the same setup to check nine console pag
 ## Admin and super-admin on phones
 
 `node tests/admin-mobile.browser.mjs` opens 27 admin and super-admin console pages at 390px and fails if any page or content area overflows sideways or throws. It also checks the phone menu drawer (opens on the current page's group, takes focus, closes on Escape and after navigating), the bottom tab bar, tablet width, and that desktop keeps the sidebar without phone chrome. Requests are mocked. Screenshots go to `villpo-admin-mobile` in the OS temporary directory.
+
+## SEO and link previews
+
+`node tests/seo.browser.mjs` checks readable product URLs and what Google and link previews read: old `/products/<id>` and `/our-products/<variant id>` links move to `/products/<name>-<id>` (keeping the chosen colour), each product page sets one canonical URL, title, description, Open Graph price and photo, and schema.org `Product` / `ProductGroup` JSON-LD with every colour's price; switching colour updates the price tags, leaving a page restores the site defaults, search results are `noindex`, and category pages share one canonical URL. Requests are mocked.

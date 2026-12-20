@@ -7,6 +7,7 @@ import productApi from '../../../core/api/productApi';
 import getApiErrorMessage from '../../../core/utils/apiError';
 import { videoEmbed } from '../../innovation/model';
 import api from '../api';
+import { ourProductPath } from '../../../core/utils/slug';
 import {
   MAX_OPTIONS, activeOptions, addOption, addValues, assignPhoto, developerNames, emptyForm, formFromRecord, imageSrc, margin, money,
   moveItem, photoOption, photoValue, removeOption, removeValue, renameOption, renameValue, toPayload, updateVariant, variantLabel,
@@ -362,7 +363,7 @@ export default function OurProductEditor() {
 
       <div className="opa-footer">
         <button type="submit" className="opa-button" disabled={busy || !videoValid}>{busy ? 'Saving…' : 'Save'}</button>
-        {record?.published && <Link to={`/our-products/${record.productId}`} target="_blank" rel="noopener noreferrer" className="opa-link">View live ↗</Link>}
+        {record?.published && <Link to={ourProductPath(record)} target="_blank" rel="noopener noreferrer" className="opa-link">View live ↗</Link>}
       </div>
     </form>}
   </AdminConsoleLayout>;

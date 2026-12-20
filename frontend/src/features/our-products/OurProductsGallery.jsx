@@ -2,11 +2,19 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import ClientTopNav from '../client/components/ClientTopNav';
 import StoreFooter from '../client/components/StoreFooter';
+import useSeo from '../../core/seo/useSeo';
 import api from './api';
 import OurProductTile from './OurProductTile';
 import './ourProducts.css';
 
+const SEO = {
+  title: 'Our Products – Electronics Designed & Made In-House | Villpo Store',
+  description: 'Gadgets and electronics designed, built and tested in-house by Villpo in Tamil Nadu. Buy online with delivery across India.',
+  path: '/our-products',
+};
+
 export default function OurProductsGallery() {
+  useSeo(SEO);
   const [items, setItems] = useState(null), [error, setError] = useState('');
   useEffect(() => {
     let active = true;

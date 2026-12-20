@@ -21,6 +21,9 @@ import ProductExternalOffers from "../components/ProductExternalOffers";
 import ProductImageZoom from "../components/ProductImageZoom";
 import innovationApi from "../../innovation/api";
 import ourProductsApi from "../../our-products/api";
+import useSeo, { absoluteUrl, clip, sentences, summary } from "../../../core/seo/useSeo";
+import { breadcrumbJsonLd, graph, productJsonLd } from "../../../core/seo/structuredData";
+import { idFromSlug, ourProductPath, productPath } from "../../../core/utils/slug";
 
 const formatMoney = (value) =>
   new Intl.NumberFormat("en-IN", {
@@ -72,7 +75,9 @@ const RatingStars = ({ rating, size = "text-base" }) => (
 const ProductDetailView = ({ initialEditMode = false }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { productId } = useParams();
+  // The URL is "/products/<name>-<id>" (older links are just "/products/<id>"); the id is what loads the product.
+  const { productId: productParam } = useParams();
+  const productId = idFromSlug(productParam) ?? productParam;
   const authenticated = isAuthenticated();
   const isAdmin = authenticated && hasAnyRole(["ADMIN", "SUPER_ADMIN"]);
   const isCustomer = authenticated && hasAnyRole(["USER"]);
@@ -83,7 +88,7 @@ const ProductDetailView = ({ initialEditMode = false }) => {
       if (active && project?.slug) navigate(`/innovation/${project.slug}`, { replace: true });
     }).catch(() => ourProductsApi.detail(productId).then(item => {
       // Every variant of an Our Product has its own product id; keep it so the page opens on that variant.
-      if (active && item?.productId) navigate(`/our-products/${item.productId}${String(item.productId) === String(productId) ? '' : `?variant=${productId}`}`, { replace: true });
+      if (active && item?.productId) navigate(ourProductPath(item, productId), { replace: true });
     })).catch(() => {});
     return () => { active = false; };
   }, [productId, isAdmin, initialEditMode, navigate]);
@@ -534,6 +539,56 @@ const ProductDetailView = ({ initialEditMode = false }) => {
   const isInStock = Number(product?.stockQuantity || 0) > 0;
   const isLowStock = isInStock && Number(product.stockQuantity) <= 5;
   const tagLabel = getTagLabel(product?.productTag);
+
+  // Search engines and link previews: title, description, canonical "/products/<name>-<id>" and product JSON-LD.
+  const seoReady = Boolean(product) && !isEditMode && String(product.productId) === String(productId);
+  const canonicalPath = seoReady ? productPath(product) : null;
+  const priceLabel = formatMoney(price).replace(/\.00$/, "");
+  const seoImages = [...galleryImages]
+    .sort((a, b) => (b.uploadId === product?.mainImageUploadId) - (a.uploadId === product?.mainImageUploadId))
+    .map((image) => image.url)
+    .slice(0, 6);
+  useSeo(seoReady ? {
+    title: `${product.name} – Buy Online at ${priceLabel} | Villpo Store`,
+    description: clip(sentences(
+      `Buy ${product.name} online in India at ${priceLabel}${isInStock ? "" : " (currently out of stock)"}`,
+      summary(product.description, 220),
+      "Delivery across India from Villpo Store",
+    ), 160),
+    path: canonicalPath,
+    type: "product",
+    image: seoImages[0],
+    imageAlt: product.name,
+    price: price > 0 ? price.toFixed(2) : null,
+    availability: isInStock ? "in stock" : "out of stock",
+    noindex: product.isActive === false,
+    jsonLd: graph(
+      productJsonLd({
+        origin: window.location.origin,
+        url: absoluteUrl(canonicalPath),
+        name: product.name,
+        description: summary(product.description, 5000) || product.name,
+        images: seoImages,
+        sku: product.productId,
+        category: product.categoryName,
+        price,
+        inStock: isInStock && product.isActive !== false,
+        averageRating: product.averageRating,
+        reviewCount: product.reviewCount,
+      }),
+      breadcrumbJsonLd(window.location.origin, [
+        { name: "Home", path: "/" },
+        ...categoryTrail.map((category) => ({ name: category.categoryName, path: `/search?category=${category.categoryId}` })),
+        { name: product.name, path: canonicalPath },
+      ]),
+    ),
+  } : null);
+
+  // Old "/products/<id>" links (and renamed products) move to the current readable URL.
+  useEffect(() => {
+    if (!canonicalPath || !location.pathname.startsWith("/products/") || location.pathname === canonicalPath) return;
+    navigate(`${canonicalPath}${location.search}${location.hash}`, { replace: true, state: location.state });
+  }, [canonicalPath, location.pathname, location.search, location.hash, location.state, navigate]);
 
   const purchasePanel = product && (
 <div className="store-purchase-panel lg:rounded-2xl! lg:p-5! lg:shadow-none!">

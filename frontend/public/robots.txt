@@ -1,0 +1,15 @@
+# Villpo Store
+User-agent: *
+Allow: /
+
+# Accounts, checkout and the admin console are private.
+Disallow: /login
+Disallow: /client
+Disallow: /admin
+Disallow: /superadmin
+Disallow: /api/admin/
+Disallow: /api/cart
+Disallow: /api/orders
+Disallow: /api/auth/
+
+Sitemap: https://villpo.com/api/seo/sitemap.xml

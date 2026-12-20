@@ -14,7 +14,8 @@ export function videoEmbed(value) {
 }
 export function safeReturnPath(value) {
   if (typeof value !== 'string') return null;
-  if (/^\/our-products\/\d{1,18}$/.test(value)) return value;
+  // "/our-products/<name>-<id>" (or a bare id), optionally with the chosen variant.
+  if (/^\/our-products\/(?:[a-z0-9]+-)*\d{1,18}(?:\?variant=\d{1,18})?$/.test(value)) return value;
   if (!/^\/innovation\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\?quantity=\d{1,5})?$/.test(value)) return null;
   return value;
 }

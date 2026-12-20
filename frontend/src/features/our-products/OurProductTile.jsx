@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import ProductImage from '../client/components/ProductImage';
 import StoreIcon from '../client/components/StoreIcon';
 import { imageSrc, money, savePercent } from './model';
+import { ourProductPath } from '../../core/utils/slug';
 import './ourProducts.css';
 
 /** A store product card for an Our Product, used in the gallery, on the home page and in "More from us". */
@@ -11,7 +12,7 @@ export default function OurProductTile({ item, variant }) {
   const label = variant?.values?.length ? variant.values.join(' / ') : '';
   const p = variant ? { ...base, ...variant, name: label ? `${base.name} – ${label}` : base.name, priceVaries: false,
     isActive: variant.isActive !== false } : base;
-  const url = `/our-products/${base.productId}${variant ? `?variant=${variant.productId}` : ''}`;
+  const url = `${ourProductPath(item)}${variant ? `?variant=${variant.productId}` : ''}`;
   const comingSoon = Boolean(item.comingSoon);
   const inStock = Boolean(p.isActive) && Number(p.stockQuantity) > 0;
   const rating = Number(p.averageRating || 0), reviewCount = Number(p.reviewCount || 0);

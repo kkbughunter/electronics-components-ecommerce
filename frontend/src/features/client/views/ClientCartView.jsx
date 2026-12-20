@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { productPath } from "../../../core/utils/slug";
 import { selectedCartIds } from "../../innovation/model";
 import StoreFooter from "../components/StoreFooter";
 import ClientTopNav from "../components/ClientTopNav";
@@ -238,7 +239,7 @@ const ClientCartView = () => {
                                                   className="h-4 w-4 shrink-0 accent-emerald-700"
                                               />
                                               <Link
-                                                  to={`/products/${item.productId}`}
+                                                  to={productPath({ productId: item.productId, name: item.productName })}
                                                   className="store-cart-picture relative"
                                                   aria-label={`View ${item.productName}`}
                                               >
@@ -258,7 +259,7 @@ const ClientCartView = () => {
                                               </Link>
                                               <div>
                                                   <Link
-                                                      to={`/products/${item.productId}`}
+                                                      to={productPath({ productId: item.productId, name: item.productName })}
                                                       className="store-cart-name"
                                                       title={item.productName}
                                                   >

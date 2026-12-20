@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { productPath } from "../../../core/utils/slug";
 import OrderItemImage from "./OrderItemImage";
 
 const formatMoney = (value) =>
@@ -75,7 +76,8 @@ const ProductTable = ({
     if (!productId || !isRowNavigationEnabled) {
       return;
     }
-    navigate(readOnly ? `/superadmin/products/${productId}/edit` : `/products/${productId}`);
+    const product = products.find((item) => item.productId === productId);
+    navigate(readOnly ? `/superadmin/products/${productId}/edit` : productPath({ productId, name: product?.name }));
   };
 
   const buildImageUrl = (product) => {

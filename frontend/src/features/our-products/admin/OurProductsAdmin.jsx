@@ -5,6 +5,7 @@ import ProductImage from '../../client/components/ProductImage';
 import getApiErrorMessage from '../../../core/utils/apiError';
 import api from '../api';
 import { imageSrc, money } from '../model';
+import { ourProductPath } from '../../../core/utils/slug';
 import './ourProductsAdmin.css';
 
 const variantSummary = item => {
@@ -61,7 +62,7 @@ export default function OurProductsAdmin() {
         </div>
         <div className="opa-row-actions">
           <Link to={`/superadmin/our-products/${item.id}/edit`}>Edit →</Link>
-          {item.published && <Link to={`/our-products/${item.productId}`} target="_blank" rel="noopener noreferrer">View live ↗</Link>}
+          {item.published && <Link to={ourProductPath(item)} target="_blank" rel="noopener noreferrer">View live ↗</Link>}
           <button type="button" className="opa-small" disabled={busy !== null} onClick={() => toggle(item)}>{busy === item.id ? '…' : item.published ? 'Unpublish' : 'Publish'}</button>
           <button type="button" className="opa-small is-danger" disabled={busy !== null} onClick={() => remove(item)}>Remove</button>
         </div>

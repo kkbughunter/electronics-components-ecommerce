@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -122,6 +123,15 @@ public class OurProductService {
 
     public List<Map<String, Object>> list(Integer limit) {
         int max = limit == null ? 48 : Math.max(1, Math.min(limit, 48));
+        return publicViews(max);
+    }
+
+    /** Every published page with something on sale (same views as the store), for the sitemap and shopping feed. */
+    public List<Map<String, Object>> publicPages() {
+        return publicViews(Long.MAX_VALUE);
+    }
+
+    private List<Map<String, Object>> publicViews(long max) {
         List<OurProduct> items = ourProducts.findPublic();
         Map<Long, List<OurProductVariant>> byItem = variantsOf(items);
         List<OurProduct> visible = items.stream()
@@ -134,14 +144,20 @@ public class OurProductService {
 
     /** Accepts the product id of any variant, so catalog links and carts lead to the right page. */
     public Map<String, Object> detail(Long productId) {
-        OurProduct item = variants.findByProductId(productId).map(OurProductVariant::getOurProduct)
-                .or(() -> ourProducts.findByAnchorProductId(productId))
-                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+        return publicPage(productId).orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+    }
+
+    /** The public page a product id (of any variant) belongs to; empty when it has none or the page is not live. */
+    public Optional<Map<String, Object>> publicPage(Long productId) {
+        Optional<OurProduct> found = variants.findByProductId(productId).map(OurProductVariant::getOurProduct)
+                .or(() -> ourProducts.findByAnchorProductId(productId));
+        if (found.isEmpty()) return Optional.empty();
+        OurProduct item = found.get();
         Map<Long, List<OurProductVariant>> byItem = variantsOf(List.of(item));
         if (!item.isPublished() || byItem.get(item.getId()).stream().noneMatch(OurProductService::sellable)) {
-            throw new ResourceNotFoundException("Product not found");
+            return Optional.empty();
         }
-        return views(List.of(item), byItem, false).get(0);
+        return Optional.of(views(List.of(item), byItem, false).get(0));
     }
 
     // ---- admin ----

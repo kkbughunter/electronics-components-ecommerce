@@ -9,7 +9,8 @@ test('video links only embed approved providers and real video identifiers', () 
 test('login return accepts only local Innovation pages', () => {
   assert.equal(safeReturnPath('/innovation/gadget?quantity=2'), '/innovation/gadget?quantity=2');
   assert.equal(safeReturnPath('/our-products/42'), '/our-products/42');
-  for (const path of ['//evil.org', '/superadmin', 'https://evil.org', '/innovation/../admin', '/innovation/%2e%2e/admin', '/our-products/42/../admin', '/our-products/abc']) assert.equal(safeReturnPath(path), null);
+  assert.equal(safeReturnPath('/our-products/orbi-desk-buddy-106?variant=107'), '/our-products/orbi-desk-buddy-106?variant=107');
+  for (const path of ['//evil.org', '/superadmin', 'https://evil.org', '/innovation/../admin', '/innovation/%2e%2e/admin', '/our-products/42/../admin', '/our-products/abc', '/our-products/orbi-106?next=//evil.org', '/our-products/Orbi-106']) assert.equal(safeReturnPath(path), null);
 });
 test('buy now selects one product while keeping all cart items intact', () => {
   const ids = [1, 2, 3];

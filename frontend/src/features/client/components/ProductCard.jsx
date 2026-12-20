@@ -4,6 +4,7 @@ import StoreIcon from "./StoreIcon";
 import { useInnovationLinks } from "../../innovation/InnovationLinks";
 import OurProductTile from "../../our-products/OurProductTile";
 import useOurProductLinks from "../../our-products/useOurProductLinks";
+import { productPath } from "../../../core/utils/slug";
 
 const money = (value) =>
   new Intl.NumberFormat("en-IN", {
@@ -31,7 +32,7 @@ export default function ProductCard({
   const rating = Number(product?.averageRating || 0);
   const reviewCount = Number(product?.reviewCount || 0);
   const purchaserCount = Number(product?.purchaserCount || 0);
-  const url = innovationSlug ? `/innovation/${innovationSlug}` : `/products/${product.productId}`;
+  const url = innovationSlug ? `/innovation/${innovationSlug}` : productPath(product);
   const productListLocation = `${location.pathname}${location.search}#products`;
   const linkState = { productListLocation };
   return (

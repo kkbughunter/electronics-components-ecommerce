@@ -44,7 +44,7 @@ public class EliteShopperQueryService {
                 .map(a->standing(a,event.isShowAmounts()||admin||Objects.equals(a.getUserId(),viewerUserId),admin||Objects.equals(a.getUserId(),viewerUserId))).toList();
         MyStanding mine=viewerUserId==null?null:rows.stream().filter(a->Objects.equals(a.getUserId(),viewerUserId)).findFirst()
                 .map(a->mine(a,prizeRows)).orElseGet(()->mine(BigDecimal.ZERO,0,null,prizeRows));
-        var publicPrizes=prizeRows.stream().map(p->new Prize(p.getPosition(),p.getQualifyingAmount(),p.getPrizeText(),p.getProduct().getProductId(),p.getProduct().getName(),"/products/"+p.getProduct().getProductId())).toList();
+        var publicPrizes=prizeRows.stream().map(p->new Prize(p.getPosition(),p.getQualifyingAmount(),p.getPrizeText(),p.getProduct().getProductId(),p.getProduct().getName(),com.astraval.ecommercebackend.common.util.Slugs.productPath(p.getProduct().getName(),p.getProduct().getProductId()))).toList();
         return new EventDetail(event.getSlug(),event.getName(),event.getDescription(),event.getStartAt(),event.getEndAt(),event.getStatus(),event.isShowAmounts(),publicPrizes,winners,leaderboard,mine);
     }
     private boolean isPublic(EliteShopperEvent e){return e.getStatus()!=EliteShopperEventStatus.DRAFT && e.getPublishedAt()!=null;}

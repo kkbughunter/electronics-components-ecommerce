@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import useSeo, { absoluteUrl, clip, sentences, summary } from '../../core/seo/useSeo';
+import { IN_HOUSE_BRAND, breadcrumbJsonLd, graph, productGroupJsonLd, productJsonLd } from '../../core/seo/structuredData';
+import { idFromSlug, ourProductPath } from '../../core/utils/slug';
 import ClientTopNav from '../client/components/ClientTopNav';
 import StoreFooter from '../client/components/StoreFooter';
 import ProductImage from '../client/components/ProductImage';
@@ -134,7 +137,7 @@ function VariantPicker({ options, variants, selected, onSelect }) {
   })}</div>;
 }
 
-function Reviews({ product, variantName, onSaved }) {
+function Reviews({ product, variantName, returnPath, onSaved }) {
   const customer = hasAnyRole(['USER']);
   const canRead = hasAnyRole(['USER', 'SUPER_ADMIN']);
   const [data, setData] = useState(null), [error, setError] = useState('');
@@ -184,7 +187,7 @@ function Reviews({ product, variantName, onSaved }) {
       })}</div>}
     </aside>
     <div className="op-review-body">
-      {!canRead && <p className="op-muted"><Link to={`/login?returnTo=${encodeURIComponent(`/our-products/${product.productId}`)}`} className="op-link">Sign in</Link> to read verified customer reviews.</p>}
+      {!canRead && <p className="op-muted"><Link to={`/login?returnTo=${encodeURIComponent(returnPath)}`} className="op-link">Sign in</Link> to read verified customer reviews.</p>}
       {loading && <p role="status" className="op-muted">Loading reviews…</p>}
       {error && <p role="alert" className="op-error">{error}</p>}
       {message && <p role="status" className="op-success">{message}</p>}
@@ -207,9 +210,13 @@ function Reviews({ product, variantName, onSaved }) {
 }
 
 export default function OurProductDetail() {
-  const { productId } = useParams();
+  // The URL is "/our-products/<name>-<id>" (older links are just the id); the id may be any variant's product id.
+  const { productId: productParam } = useParams();
+  const productId = idFromSlug(productParam) ?? productParam;
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [shareNote, setShareNote] = useState('');
   const [response, setResponse] = useState({ key: null, data: null, error: '' });
   const [others, setOthers] = useState([]), [relatedState, setRelatedState] = useState({ key: null, items: [] });
   const [busy, setBusy] = useState(false), [cartError, setCartError] = useState(''), [cartSuccess, setCartSuccess] = useState('');
@@ -239,13 +246,6 @@ export default function OurProductDetail() {
   }, [categoryId]);
   const related = relatedState.key === categoryId ? relatedState.items : [];
 
-  useEffect(() => {
-    if (!data) return undefined;
-    const previous = document.title;
-    document.title = `${data.product.name} | Villpo`;
-    return () => { document.title = previous; };
-  }, [data]);
-
   const product = data?.product;
   const variants = data?.variants || [];
   // A link to a specific variant (cart, catalog redirect) preselects it; the page's own link picks the first in stock.
@@ -260,11 +260,77 @@ export default function OurProductDetail() {
   const comingSoon = Boolean(data?.comingSoon);
   const orderable = available && !comingSoon;
   const buyProductId = selected?.productId ?? product?.productId;
+  const canonicalPath = data ? ourProductPath(data) : null;
+  const returnPath = canonicalPath ? `${canonicalPath}${hasOptions && buyProductId != null ? `?variant=${buyProductId}` : ''}` : '';
+  const anchorId = data?.productId;
+
+  // Old "/our-products/<id>" links (and renamed products) move to the readable URL, keeping the chosen variant.
+  useEffect(() => {
+    if (!canonicalPath || location.pathname === canonicalPath) return;
+    const params = new URLSearchParams(location.search);
+    if (String(productId) !== String(anchorId) && !params.has('variant')) params.set('variant', productId);
+    const query = params.toString();
+    navigate(`${canonicalPath}${query ? `?${query}` : ''}${location.hash}`, { replace: true, preventScrollReset: true });
+  }, [canonicalPath, location.pathname, location.search, location.hash, productId, anchorId, navigate]);
+
+  // Search engines and link previews: the shown variant's price and photo, plus every variant in the JSON-LD.
+  let seo = null;
+  if (data && canonicalPath) {
+    const origin = window.location.origin;
+    const url = absoluteUrl(canonicalPath);
+    const name = product.name;
+    const shownPrice = comingSoon ? null : selected?.price ?? product.price;
+    const priceLabel = shownPrice != null ? money(shownPrice).replace(/\.00$/, '') : null;
+    const photos = variantGallery(data, selected);
+    const images = (photos.length ? photos : [data.mainImage]).map(img => imageSrc(img)).filter(Boolean).slice(0, 6);
+    const about = data.about || product.description || '';
+    const longDescription = summary(about, 5000) || name;
+    const crumbs = breadcrumbJsonLd(origin, [{ name: 'Home', path: '/' }, { name: 'Our Products', path: '/our-products' }, { name, path: canonicalPath }]);
+    const productNode = variants.length > 1
+      ? productGroupJsonLd({
+        origin, url, name, description: longDescription, images, groupId: data.productId, category: product.categoryName,
+        brand: IN_HOUSE_BRAND, options: data.options, averageRating: product.averageRating, reviewCount: product.reviewCount,
+        variants: variants.map(v => ({ ...v, price: comingSoon ? null : v.price, image: imageSrc(v.image) })),
+        variantUrl: v => absoluteUrl(`${canonicalPath}?variant=${v.productId}`),
+      })
+      : productJsonLd({
+        origin, url, name, description: longDescription, images, sku: buyProductId, category: product.categoryName,
+        brand: IN_HOUSE_BRAND, price: shownPrice, inStock: orderable, averageRating: product.averageRating, reviewCount: product.reviewCount,
+      });
+    seo = {
+      title: `${name}${comingSoon ? ' – Coming Soon' : priceLabel ? ` – Buy Online at ${priceLabel}` : ''} | Villpo Store`,
+      description: clip(sentences(
+        `${name}${priceLabel ? ` – buy online in India at ${priceLabel}` : ''}`,
+        'Designed and made in-house by Villpo',
+        summary(about, 220),
+      ), 160),
+      path: canonicalPath,
+      type: 'product',
+      image: images[0],
+      imageAlt: name,
+      price: shownPrice != null ? Number(shownPrice).toFixed(2) : null,
+      availability: comingSoon ? null : orderable ? 'in stock' : 'out of stock',
+      jsonLd: graph(productNode, crumbs),
+    };
+  }
+  useSeo(seo);
+
+  // One share link for every product: /api/products/<id>/share gives WhatsApp & co. the photo, name and price.
+  const share = async () => {
+    const url = `${window.location.origin}/api/products/${buyProductId}/share`;
+    setShareNote('');
+    try {
+      if (navigator.share) await navigator.share({ title: product.name, url });
+      else { await navigator.clipboard.writeText(url); setShareNote('Link copied. Paste it in WhatsApp or any app.'); }
+    } catch (err) {
+      if (err?.name !== 'AbortError') setShareNote('Unable to share this product.');
+    }
+  };
+
   const purchase = async buyNow => {
     if (busy || !orderable) return;
     if (!hasAnyRole(['USER'])) {
-      const back = `/our-products/${product.productId}${hasOptions ? `?variant=${buyProductId}` : ''}`;
-      navigate(isAuthenticated() ? getHomePathByRole() : `/login?returnTo=${encodeURIComponent(back)}`);
+      navigate(isAuthenticated() ? getHomePathByRole() : `/login?returnTo=${encodeURIComponent(returnPath)}`);
       return;
     }
     setBusy(true); setCartError(''); setCartSuccess('');
@@ -313,7 +379,12 @@ export default function OurProductDetail() {
           <div className="op-proof">
             <a href="#reviews" className="op-proof-rating"><Stars value={product.averageRating} /><strong>{reviewCount ? Number(product.averageRating || 0).toFixed(1) : 'New'}</strong><span>{reviewCount.toLocaleString('en-IN')} {reviewCount === 1 ? 'review' : 'reviews'}</span></a>
             {Number(product.purchaserCount) > 0 && <span className="op-proof-bought"><strong>{compactCount(product.purchaserCount)}</strong> bought</span>}
+            <button type="button" className="op-share" onClick={share} aria-label={`Share ${product.name}`}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a3 3 0 1 0-2.83-4 3 3 0 0 0 .08.68L8.91 8.35a3 3 0 1 0 0 7.3l6.34 3.67A3 3 0 1 0 16.25 18l-6.34-3.67a3.04 3.04 0 0 0 0-4.66l6.34-3.67A3 3 0 0 0 18 8z" /></svg>
+              Share
+            </button>
           </div>
+          {shareNote && <p role="status" className="op-muted op-share-note">{shareNote}</p>}
 
           <div className="store-purchase-panel op-panel">
             <div className="op-price" aria-live="polite">
@@ -358,7 +429,7 @@ export default function OurProductDetail() {
 
       <StorySection title={data.storyTitle} blocks={data.storyBlocks} name={product.name} />
 
-      <Reviews key={reviewProduct.productId} product={reviewProduct} variantName={variantName} onSaved={reload} />
+      <Reviews key={reviewProduct.productId} product={reviewProduct} variantName={variantName} returnPath={returnPath} onSaved={reload} />
 
       {relatedItems.length > 0 && <div className="op-rail-section">
         <CardRail title="Similar products" eyebrow={`MORE IN ${String(product.categoryName || 'THIS CATEGORY').toUpperCase()}`} href={`/search?category=${categoryId}`}>

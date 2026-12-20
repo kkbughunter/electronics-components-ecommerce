@@ -255,3 +255,10 @@
   .op-card, .op-stage { animation: none; box-shadow: 0 0 14px rgba(124, 58, 237, .22); }
   .op-card:hover { transform: none; }
 }
+
+/* Share button next to the rating; the link it shares shows the photo, name and price in WhatsApp & co. */
+.op-share { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 6px 12px; border: 1px solid var(--op-line); border-radius: 999px; background: #fff; color: var(--op-navy); font: inherit; font-weight: 600; cursor: pointer; }
+.op-share svg { width: 15px; height: 15px; fill: currentColor; }
+.op-share:hover { background: var(--op-soft); }
+.op-share:focus-visible { outline: 2px solid var(--op-accent); outline-offset: 2px; }
+.op-share-note { margin: 6px 0 0; font-size: 13px; }

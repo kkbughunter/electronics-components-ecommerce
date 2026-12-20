@@ -6,6 +6,7 @@ import cartApi from '../../core/api/cartApi';
 import getApiErrorMessage from '../../core/utils/apiError';
 import ProductImage from '../client/components/ProductImage';
 import { imageUrl, money, videoEmbed, themeStyle } from './model';
+import { productPath } from '../../core/utils/slug';
 import './innovation.css';
 
 function StoryText({ text }) {
@@ -26,7 +27,7 @@ function StorySection({ section: s, media, components }) {
     case 'features': return <section><h2>{s.heading || 'Made to do more.'}</h2><div className="innovation-features">{(s.items || []).map((item, i) => <article key={i}>{item.imageId && <ProductImage src={imageUrl(media, item.imageId)} alt={item.alt || item.title} />}<span className="innovation-feature-number">{String(i + 1).padStart(2, '0')}</span><h3>{item.title}</h3><StoryText text={item.body} /></article>)}</div></section>;
     case 'video': return <Video section={s} media={media} />;
     case 'specifications': return <section className="innovation-specs"><h2>{s.heading || 'The details.'}</h2><dl>{(s.items || []).map((item, i) => <div key={i}><dt>{item.title}</dt><dd>{item.body}</dd></div>)}</dl></section>;
-    case 'components': return <section><h2>{s.heading || 'Inside the innovation.'}</h2><div className="innovation-component-list">{(s.items || []).map((item, i) => { const product = components?.find(p => p.productId === item.productId); return product ? <Link key={i} to={`/products/${product.productId}`}><span>{product.name}<small>Quantity used: {item.quantity || 1}</small></span><strong>{money(product.price)} ↗</strong></Link> : null; })}</div></section>;
+    case 'components': return <section><h2>{s.heading || 'Inside the innovation.'}</h2><div className="innovation-component-list">{(s.items || []).map((item, i) => { const product = components?.find(p => p.productId === item.productId); return product ? <Link key={i} to={productPath(product)}><span>{product.name}<small>Quantity used: {item.quantity || 1}</small></span><strong>{money(product.price)} ↗</strong></Link> : null; })}</div></section>;
     default: return null;
   }
 }
