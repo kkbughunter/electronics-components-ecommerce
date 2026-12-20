@@ -253,7 +253,9 @@ export default function ClientHomeView() {
         </CardRail>}
 
         {!filtered && !isSearchPage && ourProducts.length > 0 && <CardRail title="Our Products" eyebrow="DESIGNED & MANUFACTURED BY US" href="/our-products">
-          {ourProducts.map(item => <OurProductTile key={item.id} item={item} />)}
+          {ourProducts.flatMap(item => (item.variants?.length > 1
+            ? item.variants.map(v => <OurProductTile key={`${item.id}-${v.productId}`} item={item} variant={v} />)
+            : [<OurProductTile key={item.id} item={item} />]))}
         </CardRail>}
 
         {!isSearchPage && !filters.categoryId && <section id="categories" className="store-section store-categories">
