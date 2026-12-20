@@ -21,6 +21,7 @@ import InnovationDetail from "./features/innovation/InnovationDetail";
 import { InnovationLinksProvider } from "./features/innovation/InnovationLinks";
 import OurProductsGallery from "./features/our-products/OurProductsGallery";
 import OurProductDetail from "./features/our-products/OurProductDetail";
+import SiteThemeLayer from "./features/site-theme/SiteThemeLayer";
 
 function AppRoot() {
   const navigate = useNavigate();
@@ -29,7 +30,7 @@ function AppRoot() {
     window.addEventListener(AUTH_SESSION_EXPIRED_EVENT, expire);
     return () => window.removeEventListener(AUTH_SESSION_EXPIRED_EVENT, expire);
   }, [navigate]);
-  return <InnovationLinksProvider><Outlet /><ScrollRestoration /></InnovationLinksProvider>;
+  return <InnovationLinksProvider><Outlet /><ScrollRestoration /><SiteThemeLayer /></InnovationLinksProvider>;
 }
 
 const router = createBrowserRouter([

@@ -31,3 +31,7 @@ Run `node tests/admin.browser.mjs` with the same setup to check nine console pag
 ## SEO and link previews
 
 `node tests/seo.browser.mjs` checks readable product URLs and what Google and link previews read: old `/products/<id>` and `/our-products/<variant id>` links move to `/products/<name>-<id>` (keeping the chosen colour), each product page sets one canonical URL, title, description, Open Graph price and photo, and schema.org `Product` / `ProductGroup` JSON-LD with every colour's price; switching colour updates the price tags, leaving a page restores the site defaults, search results are `noindex`, and category pages share one canonical URL. Requests are mocked.
+
+## Seasonal theme
+
+`node tests/site-theme.browser.mjs` checks the Christmas theme on the store at desktop and phone widths: falling snow that never blocks clicks, snow caps on cards, buttons, the logo, the search bar and the main banner image, Santa with a gift in the bottom-right corner (above the phone tab bar and the innovation Buy Now bar, no close button), no sideways overflow, reduced motion (caps only, no falling snow), and the default look when the theme is off, unknown, expired or its request fails. It also switches the theme from `/superadmin/site-theme` and checks that the admin console itself is never themed. Requests are mocked. Screenshots go to `villpo-site-theme` in the OS temporary directory.

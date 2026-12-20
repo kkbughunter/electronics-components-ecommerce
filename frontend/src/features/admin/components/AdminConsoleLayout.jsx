@@ -64,6 +64,12 @@ const NAV_GROUPS = [
         path: "/superadmin/main-banners",
         icon: "M3 4h18v15H3V4zm2 2v8l4-4 3 3 3-4 4 5V6H5zm4 11h6v2H9v-2z",
       },
+      {
+        key: "siteTheme",
+        label: "Seasonal theme",
+        path: "/superadmin/site-theme",
+        icon: "M11 2h2v20h-2zM2.84 7.87l1-1.74 17.32 10-1 1.74zM3.84 17.87l-1-1.74 17.32-10 1 1.74z",
+      },
     ],
   },
   {

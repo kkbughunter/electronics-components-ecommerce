@@ -31,6 +31,7 @@ import InnovationEditor from "../innovation/admin/InnovationEditor";
 import InnovationDetail from "../innovation/InnovationDetail";
 import OurProductsAdmin from "../our-products/admin/OurProductsAdmin";
 import OurProductEditor from "../our-products/admin/OurProductEditor";
+import SiteThemeAdmin from "../site-theme/admin/SiteThemeAdmin";
 
 const superAdminPages = [
   ["", AdminHomeView],
@@ -53,6 +54,7 @@ const superAdminPages = [
   ["categories", AdminCategoriesView],
   ["sliders", AdminSlidersView],
   ["main-banners", AdminMainBannersView],
+  ["site-theme", SiteThemeAdmin],
   ["customers", CustomersView],
   ["payment-gateways", AdminPaymentGatewaysView],
   ["coupons", AdminCouponsView],

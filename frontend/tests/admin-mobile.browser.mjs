@@ -21,7 +21,7 @@ const pages = [
   ['SUPER_ADMIN', '/superadmin/categories'], ['SUPER_ADMIN', '/superadmin/customers'], ['SUPER_ADMIN', '/superadmin/sales/new'], ['SUPER_ADMIN', '/superadmin/company'],
   ['SUPER_ADMIN', '/superadmin/finance'], ['SUPER_ADMIN', '/superadmin/overall-report'], ['SUPER_ADMIN', '/superadmin/order-profit'], ['SUPER_ADMIN', '/superadmin/vendors'],
   ['SUPER_ADMIN', '/superadmin/vendor-items'], ['SUPER_ADMIN', '/superadmin/purchases'], ['SUPER_ADMIN', '/superadmin/purchases/new'], ['SUPER_ADMIN', '/superadmin/price-changes'],
-  ['SUPER_ADMIN', '/superadmin/sliders'], ['SUPER_ADMIN', '/superadmin/main-banners'], ['SUPER_ADMIN', '/superadmin/payment-gateways'], ['SUPER_ADMIN', '/superadmin/coupons'],
+  ['SUPER_ADMIN', '/superadmin/sliders'], ['SUPER_ADMIN', '/superadmin/main-banners'], ['SUPER_ADMIN', '/superadmin/site-theme'], ['SUPER_ADMIN', '/superadmin/payment-gateways'], ['SUPER_ADMIN', '/superadmin/coupons'],
   ['SUPER_ADMIN', '/superadmin/elite-shopper'], ['SUPER_ADMIN', '/superadmin/innovation'], ['SUPER_ADMIN', '/superadmin/our-products'], ['SUPER_ADMIN', '/superadmin/reports'],
   ['ADMIN', '/admin/orders'], ['ADMIN', '/admin/customers'], ['ADMIN', '/admin/sales/new'],
 ];

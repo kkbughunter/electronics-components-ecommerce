@@ -63,3 +63,8 @@ Storefront:
 - Product pages are `features/product/views/ProductDetailView.jsx` (also used, with `initialEditMode`, as the super-admin product editor).
 - That page redirects to `/innovation/:slug` or `/our-products/:productId` when the product has a published showcase.
 - Login can return customers to a page via `?returnTo=`, but only paths allowed by `safeReturnPath` in `features/innovation/model.js`.
+
+Seasonal themes (`features/site-theme/`, backend `sitetheme`):
+- Each festival is its own folder, `themes/<key>/`, listed in `registry.js` and lazy-loaded only while it is on. It imports its own CSS, with every rule scoped to `:root[data-site-theme="<key>"]`, and default-exports a component for any extra layer (Christmas: the snowfall canvas and Santa with a gift in the bottom-right corner). Adding one needs no backend change; switching back to Default removes everything.
+- Themes dress the customer store only: `SiteThemeLayer` (mounted in `router.jsx`) never applies them on `/admin` or `/superadmin` pages.
+- The super admin picks the theme and an optional last day at `/superadmin/site-theme` (`GET/PUT /api/admin/site-theme`). The public `GET /api/site-theme` returns `default` once that day has passed (Asia/Kolkata), so the store reverts on its own.
