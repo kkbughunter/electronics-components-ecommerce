@@ -12,6 +12,13 @@ export const SITE_THEMES = [
     preview: "linear-gradient(160deg, #19365c 0%, #2b5383 55%, #dbe8f5 100%)",
     load: () => import("./themes/christmas/index.js"),
   },
+  {
+    key: "pongal",
+    label: "Pongal",
+    description: "Marigold petals drift down, mango-leaf thoranams hang from the header and cards, and a pongal pot boils over in the corner.",
+    preview: "linear-gradient(160deg, #fde047 0%, #f97316 50%, #15803d 100%)",
+    load: () => import("./themes/pongal/index.js"),
+  },
 ];
 
 export const SITE_THEME_KEYS = SITE_THEMES.map((theme) => theme.key);
