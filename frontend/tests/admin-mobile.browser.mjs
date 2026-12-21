@@ -45,6 +45,7 @@ for (const role of ['SUPER_ADMIN', 'ADMIN']) {
     else if (p.match(/^\/(admin\/)?orders\/1$/)) data = order;
     else if (p === '/customers' || p === '/admin/customers') data = [customer];
     else if (p.endsWith('/tracking')) data = [];
+    else if (p === '/admin/delivery-charges') data = { defaultCharge: 85, maxOrderWeightKg: 3, stateCharges: [{ stateCode: '33', stateName: 'Tamil Nadu', amount: 65 }, { stateCode: '29', stateName: 'Karnataka', amount: 75 }] };
     return route.fulfill({ json: { data } });
   });
   for (const [r, path] of pages.filter(([x]) => x === role)) {

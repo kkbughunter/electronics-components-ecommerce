@@ -25,7 +25,7 @@ class CartCheckoutTests {
         cart.getItems().add(item);
         when(carts.findForUpdate(1L)).thenReturn(Optional.of(cart));
         var checkouts = mock(com.astraval.ecommercebackend.modules.checkout.CheckoutService.class);
-        var service = new CartService(carts, null, null, security, checkouts, null, null);
+        var service = new CartService(carts, null, null, security, checkouts, null, null, null, null);
         service.checkout(new CheckoutCartRequest(List.of(7L), PaymentGateway.RAZORPAY, null, ShippingMethod.ST_PROFESSIONAL_COURIER));
         assertThat(cart.getItems()).containsExactly(item);
         verify(checkouts).start(cart, List.of(item), PaymentGateway.RAZORPAY, null, ShippingMethod.ST_PROFESSIONAL_COURIER);
@@ -43,7 +43,7 @@ class CartCheckoutTests {
         cart.getItems().add(item);
         when(carts.findForUpdate(1L)).thenReturn(Optional.of(cart));
         var checkouts = mock(com.astraval.ecommercebackend.modules.checkout.CheckoutService.class);
-        var service = new CartService(carts, null, null, security, checkouts, null, null);
+        var service = new CartService(carts, null, null, security, checkouts, null, null, null, null);
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.checkout(
                 new CheckoutCartRequest(List.of(7L), PaymentGateway.RAZORPAY, null, ShippingMethod.ONLINE_COURIER)))
                 .hasMessageContaining("coming soon");

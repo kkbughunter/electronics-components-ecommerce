@@ -197,7 +197,7 @@ class SeoApiTests {
                 .contains("<link>" + SITE + "/products/gas-sensor-" + p.getProductId() + "</link>")
                 .contains("<g:price>39.00 INR</g:price>")
                 .contains("<g:availability>in_stock</g:availability>")
-                .contains("<g:shipping><g:country>IN</g:country><g:price>50.00 INR</g:price></g:shipping>");
+                .contains("<g:shipping><g:country>IN</g:country><g:price>85.00 INR</g:price></g:shipping>");
         String redItem = xml.substring(xml.indexOf("<g:id>" + red + "</g:id>"));
         redItem = redItem.substring(0, redItem.indexOf("</item>"));
         assertThat(redItem)

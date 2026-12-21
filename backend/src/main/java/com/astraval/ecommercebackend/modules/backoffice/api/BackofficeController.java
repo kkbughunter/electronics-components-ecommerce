@@ -47,8 +47,8 @@ public class BackofficeController {
     @PostMapping("/api/admin/purchase-orders/{id}/close") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object close(@PathVariable Long id,@RequestBody Map<String,String> input){return ok(purchasing.close(id,input.get("reason")));}
     @GetMapping("/api/admin/company-detail") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object company(){return ok(company.get());}
     @PutMapping("/api/admin/company-detail") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object company(@RequestBody CompanyService.Settings input){return ok(company.update(input));}
-    @GetMapping("/api/admin/delivery-rates") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object deliveryRates(){return ok(delivery.list());}
-    @PutMapping("/api/admin/delivery-rates") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object deliveryRates(@RequestBody List<DeliveryPricingService.RateInput> input){return ok(delivery.replace(input));}
+    @GetMapping("/api/admin/delivery-charges") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object deliveryCharges(){return ok(delivery.get());}
+    @PutMapping("/api/admin/delivery-charges") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object deliveryCharges(@RequestBody DeliveryPricingService.Settings input){return ok(delivery.update(input));}
     @GetMapping("/api/backoffice/states") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')") public Object states(){return ok(States.ALL);}
     @GetMapping("/api/backoffice/customers") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')") public Object customers(@RequestParam(required=false) String q){return ok(customers.list(q));}
     @PostMapping("/api/backoffice/customers") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')") public Object customer(@Valid @RequestBody CustomerInput input){return ok(customers.save(null,input));}

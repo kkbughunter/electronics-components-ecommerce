@@ -17,17 +17,23 @@ let po = null;
 let receipts = [];
 let sales = [];
 let requests = [];
+const stateNames = { "33": "Tamil Nadu", "29": "Karnataka" };
+let deliveryCharges = { defaultCharge: 85, maxOrderWeightKg: 3, stateCharges: [{ stateCode: "33", stateName: "Tamil Nadu", amount: 65 }] };
 const paginate = content => ({ content, number: 0, totalPages: 1, totalElements: content.length, first: true, last: true });
 async function pageFor(role) {
   const context = await browser.newContext();
   const token = Buffer.from(JSON.stringify({ sub: "1", roles: [role], exp: Math.floor(Date.now()/1000) + 3600 })).toString("base64url");
-  await context.addInitScript(token => localStorage.setItem("accessToken", token), `test.${token}.test`);
+  await context.addInitScript(token => { localStorage.setItem("accessToken", token); localStorage.setItem("rememberMe", "true"); }, `test.${token}.test`);
   await context.route("**/api/**", async route => {
     const req = route.request(); const path = new URL(req.url()).pathname.replace(/^\/api/, ""); const method = req.method();
     if (!["xhr", "fetch"].includes(req.resourceType())) return route.continue();
     const body = method === "GET" ? null : req.postDataJSON(); requests.push({ method, path, body });
     let data;
-    if (path === "/backoffice/states") data = { "33": "Tamil Nadu", "29": "Karnataka" };
+    if (path === "/backoffice/states") data = stateNames;
+    else if (path === "/admin/delivery-charges") {
+      if (body) deliveryCharges = { ...body, stateCharges: body.stateCharges.map(s => ({ ...s, stateName: stateNames[s.stateCode] })) };
+      data = deliveryCharges;
+    }
     else if (path.startsWith("/backoffice/products")) data = [product];
     else if (path === "/backoffice/customers") data = method === "GET" ? [buyer] : { ...body, id: 2 };
     else if (path === "/admin/vendors") { if (body) vendor = { ...body, id: 1 }; data = method === "GET" ? [vendor] : vendor; }

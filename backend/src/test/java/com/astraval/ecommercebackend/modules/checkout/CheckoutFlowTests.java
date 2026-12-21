@@ -142,32 +142,53 @@ class CheckoutFlowTests {
         assertThat(quote.subtotalAmount()).isEqualByComparingTo("200.00");
         assertThat(quote.taxAmount()).isEqualByComparingTo("36.00");
         assertThat(quote.paymentFeePercentage()).isEqualByComparingTo("2.00");
-        assertThat(quote.paymentFeeAmount()).isEqualByComparingTo("5.72");
+        assertThat(quote.shippingFee()).isEqualByComparingTo("85.00");
+        assertThat(quote.paymentFeeAmount()).isEqualByComparingTo("6.42");
         assertThat(quote.paymentFeeGstPercentage()).isEqualByComparingTo("18.00");
-        assertThat(quote.paymentFeeGstAmount()).isEqualByComparingTo("1.03");
-        assertThat(quote.totalAmount()).isEqualByComparingTo("292.75");
+        assertThat(quote.paymentFeeGstAmount()).isEqualByComparingTo("1.16");
+        assertThat(quote.totalAmount()).isEqualByComparingTo("328.58");
 
         var checkout = start(PaymentGateway.RAZORPAY);
-        assertThat(checkout.baseTotalAmount()).isEqualByComparingTo("286.00");
-        assertThat(checkout.paymentFeeAmount()).isEqualByComparingTo("5.72");
-        assertThat(checkout.paymentFeeGstAmount()).isEqualByComparingTo("1.03");
-        assertThat(checkout.totalAmount()).isEqualByComparingTo("292.75");
-        verify(gateway).create(argThat(session -> session.getAmount().compareTo(new BigDecimal("292.75")) == 0), anyString());
+        assertThat(checkout.baseTotalAmount()).isEqualByComparingTo("321.00");
+        assertThat(checkout.paymentFeeAmount()).isEqualByComparingTo("6.42");
+        assertThat(checkout.paymentFeeGstAmount()).isEqualByComparingTo("1.16");
+        assertThat(checkout.totalAmount()).isEqualByComparingTo("328.58");
+        verify(gateway).create(argThat(session -> session.getAmount().compareTo(new BigDecimal("328.58")) == 0), anyString());
+    }
+
+    @Test void cartAndCheckoutChargeTheShippingStatesFixedDeliveryPrice() {
+        var request = new CheckoutCartRequest(List.of(product.getProductId()), PaymentGateway.RAZORPAY, null);
+        assertThat(carts.getMyCart().shippingFee()).isEqualByComparingTo("85.00");
+        assertThat(carts.quote(request).shippingFee()).isEqualByComparingTo("85.00");
+
+        var shipping = addresses.findById(user.getDefaultShippingAddressId()).orElseThrow();
+        shipping.setState("Tamilnadu"); // Typed freely by the customer; still Tamil Nadu.
+        addresses.saveAndFlush(shipping);
+        carts.updateItemQuantity(product.getProductId(), new UpdateCartItemRequest(5));
+        assertThat(carts.getMyCart().shippingFee()).isEqualByComparingTo("65.00");
+        assertThat(carts.quote(request).shippingFee()).isEqualByComparingTo("65.00");
+        assertThat(carts.quote(request).taxAmount()).isEqualByComparingTo("90.00");
+    }
+
+    @Test void checkoutRejectsCartsAboveTheDeliveryWeightLimit() {
+        product.setWeightKg(new BigDecimal("2.000")); products.saveAndFlush(product); // Two pieces weigh 4 kg.
+        assertThat(carts.getMyCart().shippingFee()).isEqualByComparingTo("85.00");
+        assertThatThrownBy(this::startDefault).hasMessageContaining("above 3 kg");
     }
 
     @Test void freeDeliveryCouponDiscountsShippingBeforeProviderFeeAndFeeGst() {
         when(couponService.validateForQuote(eq("SHIP-FREE"), eq(user.getUserId()),
                 argThat(value -> value.compareTo(new BigDecimal("200.00")) == 0),
-                argThat(value -> value.compareTo(new BigDecimal("50.00")) == 0), any()))
+                argThat(value -> value.compareTo(new BigDecimal("85.00")) == 0), any()))
                 .thenReturn(new CouponService.CouponApplication(11L, "SHIP-FREE",
-                        new BigDecimal("50.00"), new BigDecimal("50.00")));
+                        new BigDecimal("85.00"), new BigDecimal("85.00")));
 
         var quote = carts.quote(new CheckoutCartRequest(List.of(product.getProductId()),
                 PaymentGateway.RAZORPAY, "SHIP-FREE"));
 
         assertThat(quote.couponCode()).isEqualTo("SHIP-FREE");
-        assertThat(quote.shippingFee()).isEqualByComparingTo("50.00");
-        assertThat(quote.discountAmount()).isEqualByComparingTo("50.00");
+        assertThat(quote.shippingFee()).isEqualByComparingTo("85.00");
+        assertThat(quote.discountAmount()).isEqualByComparingTo("85.00");
         assertThat(quote.taxAmount()).isEqualByComparingTo("36.00");
         assertThat(quote.baseTotalAmount()).isEqualByComparingTo("236.00");
         assertThat(quote.paymentFeeAmount()).isEqualByComparingTo("4.72");
@@ -177,10 +198,10 @@ class CheckoutFlowTests {
 
     @Test void checkoutReservesCouponAndRedeemsItOnceAfterPayment() {
         var application = new CouponService.CouponApplication(11L, "SHIP-FREE",
-                new BigDecimal("50.00"), new BigDecimal("50.00"));
+                new BigDecimal("85.00"), new BigDecimal("85.00"));
         when(couponService.reserve(eq("SHIP-FREE"), eq(user.getUserId()),
                 argThat(value -> value.compareTo(new BigDecimal("200.00")) == 0),
-                argThat(value -> value.compareTo(new BigDecimal("50.00")) == 0),
+                argThat(value -> value.compareTo(new BigDecimal("85.00")) == 0),
                 anyString(), any(), any())).thenReturn(application);
 
         var checkout = carts.checkout(new CheckoutCartRequest(List.of(product.getProductId()),
@@ -296,6 +317,7 @@ class CheckoutFlowTests {
         assertThat(orders.count()).isEqualTo(count+1); assertThat(stock()).isEqualTo(8);
     }
 
+    private CartCheckoutResponse startDefault() { return start(PaymentGateway.RAZORPAY); }
     private CartCheckoutResponse start(PaymentGateway provider) { return carts.checkout(new CheckoutCartRequest(List.of(product.getProductId()),provider, null, ShippingMethod.ST_PROFESSIONAL_COURIER)); }
     private void paid() { when(gateway.capturedPayment(any())).thenReturn(Optional.of(new CheckoutGatewayClient.PaidPayment("pay_"+UUID.randomUUID(),BigDecimal.ONE,new BigDecimal("0.18")))); }
     private int stock() { return products.findById(product.getProductId()).orElseThrow().getStockQuantity(); }

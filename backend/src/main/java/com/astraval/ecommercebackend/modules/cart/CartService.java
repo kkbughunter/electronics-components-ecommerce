@@ -15,8 +15,9 @@ import org.springframework.transaction.annotation.Transactional;
 import com.astraval.ecommercebackend.common.exception.BadRequestException;
 import com.astraval.ecommercebackend.common.exception.ResourceNotFoundException;
 import com.astraval.ecommercebackend.common.exception.UnauthorizedException;
-import com.astraval.ecommercebackend.common.util.DeliveryFeeCalculator;
 import com.astraval.ecommercebackend.common.util.SecurityUtil;
+import com.astraval.ecommercebackend.modules.address.AddressRepository;
+import com.astraval.ecommercebackend.modules.backoffice.company.DeliveryPricingService;
 import com.astraval.ecommercebackend.modules.cart.dto.AddCartItemRequest;
 import com.astraval.ecommercebackend.modules.cart.dto.CartCheckoutResponse;
 import com.astraval.ecommercebackend.modules.cart.dto.CartItemResponse;
@@ -46,14 +47,18 @@ public class CartService {
     private final SecurityUtil securityUtil;
     private final com.astraval.ecommercebackend.modules.checkout.CheckoutService checkoutService;
     private final UploadService uploadService;
+    private final DeliveryPricingService deliveryPricing;
+    private final AddressRepository addressRepository;
 
     public CartService(CartRepository cartRepository, ProductRepository productRepository,
             UserRepository userRepository, SecurityUtil securityUtil,
             com.astraval.ecommercebackend.modules.checkout.CheckoutService checkoutService,
-            UploadService uploadService, com.astraval.ecommercebackend.modules.backoffice.company.CompanyService company) {
+            UploadService uploadService, com.astraval.ecommercebackend.modules.backoffice.company.CompanyService company,
+            DeliveryPricingService deliveryPricing, AddressRepository addressRepository) {
         this.cartRepository=cartRepository; this.productRepository=productRepository;
         this.userRepository=userRepository; this.securityUtil=securityUtil;
         this.checkoutService=checkoutService; this.uploadService=uploadService; this.company=company;
+        this.deliveryPricing=deliveryPricing; this.addressRepository=addressRepository;
     }
 
     @Transactional(readOnly = true)
@@ -260,7 +265,6 @@ public class CartService {
         List<CartItemResponse> itemResponses = new ArrayList<>();
         BigDecimal subtotal = ZERO;
         BigDecimal taxAmount = ZERO;
-        BigDecimal totalWeightKg = BigDecimal.ZERO;
         int totalItems = 0;
 
         for (CartItem item : cart.getItems()) {
@@ -275,8 +279,6 @@ public class CartService {
             BigDecimal gstPercentage = company.get().isGstRegistered() ? safeMoney(product.getGstPercentage()) : ZERO;
             BigDecimal lineTax = com.astraval.ecommercebackend.modules.backoffice.billing.TaxService.taxAmount(lineSubtotal,gstPercentage);
             BigDecimal lineTotal = lineSubtotal.add(lineTax).setScale(2, RoundingMode.HALF_UP);
-            BigDecimal unitWeightKg = safeWeightKg(product);
-            BigDecimal lineWeightKg = unitWeightKg.multiply(BigDecimal.valueOf(quantity));
 
             int availableStock = product.getStockQuantity() != null ? product.getStockQuantity() : 0;
             boolean available = Boolean.TRUE.equals(product.getIsActive()) && availableStock >= quantity;
@@ -284,7 +286,6 @@ public class CartService {
 
             subtotal = subtotal.add(lineSubtotal).setScale(2, RoundingMode.HALF_UP);
             taxAmount = taxAmount.add(lineTax).setScale(2, RoundingMode.HALF_UP);
-            totalWeightKg = totalWeightKg.add(lineWeightKg);
             totalItems += quantity;
 
             itemResponses.add(new CartItemResponse(
@@ -301,7 +302,7 @@ public class CartService {
                     available));
         }
 
-        BigDecimal shippingFee = DeliveryFeeCalculator.calculateShippingFee(totalWeightKg, totalItems);
+        BigDecimal shippingFee = deliveryPricing.charge(shippingState(cart.getUser()), totalItems);
         BigDecimal totalAmount = subtotal.add(shippingFee).add(taxAmount).subtract(DISCOUNT_AMOUNT)
                 .setScale(2, RoundingMode.HALF_UP);
 
@@ -346,15 +347,14 @@ public class CartService {
         return value.setScale(2, RoundingMode.HALF_UP);
     }
 
-    private BigDecimal safeWeightKg(Product product) {
-        BigDecimal weightKg = product != null ? product.getWeightKg() : null;
-        if (weightKg == null) {
-            return BigDecimal.ZERO;
+    /** State of the customer's default shipping address, so the cart shows the charge checkout will use. */
+    private String shippingState(User user) {
+        if (user == null || user.getDefaultShippingAddressId() == null) {
+            return null;
         }
-        if (weightKg.compareTo(BigDecimal.ZERO) < 0) {
-            throw new BadRequestException("Product weight cannot be negative: " + product.getProductId());
-        }
-        return weightKg.setScale(3, RoundingMode.HALF_UP);
+        return addressRepository.findByAddressIdAndUserUserIdAndIsActiveTrue(user.getDefaultShippingAddressId(), user.getUserId())
+                .map(com.astraval.ecommercebackend.modules.address.Address::getState)
+                .orElse(null);
     }
 
     private String normalizeCurrency(String currency) {

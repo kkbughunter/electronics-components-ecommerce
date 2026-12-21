@@ -4,25 +4,63 @@ import AdminConsoleLayout from "../../admin/components/AdminConsoleLayout";
 import AdminRightPanel from "../../admin/components/AdminRightPanel";
 import { save } from "../shared/api";
 import { Button, Check, Feedback, Field, Panel, StateField, Table } from "../shared/ui";
-import { useAction, useData } from "../shared/hooks";
+import { money, useAction, useData } from "../shared/hooks";
 import productApi from "../../../core/api/productApi";
 
-const DELIVERY_SLABS=[0.5,1,1.5,2,2.5,3];
-function CheckoutDeliverySettings({ refresh }) {
-  const rates=useData("/admin/delivery-rates"),action=useAction();
-  const [rows,setRows]=useState([]);
-  useEffect(()=>{
-    // The API response becomes the editable draft whenever it is refreshed.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if(rates.data)setRows(rates.data.map(r=>({...r,amount:String(r.amount)})));
-  },[rates.data]);
-  const codes=[...new Set(rows.map(r=>r.stateCode))];
-  const update=(code,slab,amount)=>setRows(all=>all.map(r=>r.stateCode===code&&Number(r.maxWeightKg)===slab?{...r,amount}:r));
-  return <Panel title="India delivery"><form className="space-y-5" onSubmit={async e=>{e.preventDefault();if(await action.run(async()=>{await save("/admin/delivery-rates",rows.map(r=>({stateCode:r.stateCode,maxWeightKg:Number(r.maxWeightKg),amount:Number(r.amount)})),"put");return true;})){refresh();rates.reload();}}}>
-    <Feedback {...action}/><p className="text-sm text-slate-600">Payment provider charges are fixed per gateway and shown separately at checkout.</p>
-    <div className="max-h-[32rem] overflow-auto"><table className="min-w-full text-sm"><thead className="sticky top-0 bg-white"><tr><th className="p-2 text-left">State code</th>{DELIVERY_SLABS.map(s=><th key={s} className="p-2">{s} kg</th>)}</tr></thead><tbody>{codes.map(code=><tr key={code} className="border-t"><td className="p-2 font-semibold">{code}{code==="33"?" · Tamil Nadu":""}</td>{DELIVERY_SLABS.map(s=>{const row=rows.find(r=>r.stateCode===code&&Number(r.maxWeightKg)===s);return <td key={s} className="p-1"><input aria-label={`${code} ${s} kg delivery price`} className="w-24 rounded border p-2" type="number" min="0" step="0.01" required value={row?.amount??""} onChange={e=>update(code,s,e.target.value)}/></td>;})}</tr>)}</tbody></table></div>
-    <Button primary type="submit" disabled={!rows.length}>Save delivery settings</Button>
-  </form></Panel>;
+const draftRows = stateCharges => stateCharges.map(r => ({ id: r.stateCode, stateCode: r.stateCode, amount: String(r.amount) }));
+function DeliveryChargesForm({ initial, states }) {
+  const [standard, setStandard] = useState(String(initial.defaultCharge));
+  const [maxWeight, setMaxWeight] = useState(String(initial.maxOrderWeightKg));
+  const [rows, setRows] = useState(() => draftRows(initial.stateCharges));
+  const action = useAction();
+  const stateName = code => states[code] || code;
+  const allStates = Object.entries(states).sort((a, b) => a[1].localeCompare(b[1]));
+  const used = new Set(rows.map(r => r.stateCode).filter(Boolean));
+  const change = (id, key, value) => setRows(all => all.map(r => r.id === id ? { ...r, [key]: value } : r));
+  const listed = rows.filter(r => r.stateCode && r.amount !== "");
+  const submit = async e => {
+    e.preventDefault();
+    const saved = await action.run(() => save("/admin/delivery-charges", {
+      defaultCharge: Number(standard), maxOrderWeightKg: Number(maxWeight),
+      stateCharges: rows.map(r => ({ stateCode: r.stateCode, amount: Number(r.amount) })),
+    }, "put"), "Delivery charges saved");
+    if (saved) { setStandard(String(saved.defaultCharge)); setMaxWeight(String(saved.maxOrderWeightKg)); setRows(draftRows(saved.stateCharges)); }
+  };
+  return <form className="space-y-5" onSubmit={submit}><fieldset disabled={action.busy} className="space-y-5">
+    <p className="text-sm text-slate-600">Each order pays one fixed delivery charge for its shipping state, whatever the number of items. Payment provider charges are shown separately at checkout.</p>
+    <div className="grid gap-4 sm:grid-cols-2">
+      <div><Field label="Standard delivery charge (₹)" type="number" min="0" max="99999.99" step="0.01" required value={standard} onChange={setStandard} />
+        <p className="mt-1 text-xs text-slate-500">For every state without its own charge below, and for addresses whose state is not recognised.</p></div>
+      <div><Field label="Maximum order weight (kg)" type="number" min="0.01" max="1000" step="0.01" required value={maxWeight} onChange={setMaxWeight} />
+        <p className="mt-1 text-xs text-slate-500">Heavier carts must be split into separate orders at checkout.</p></div>
+    </div>
+    <div className="space-y-3">
+      <div><h3 className="text-sm font-semibold text-slate-900">State charges</h3><p className="text-xs text-slate-500">These states pay their own charge instead of the standard one.</p></div>
+      {rows.map(row => <div key={row.id} className="grid gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto] sm:items-end">
+        <Field label="State" required emptyLabel="Choose a state" value={row.stateCode} onChange={v => change(row.id, "stateCode", v)}
+          options={allStates.filter(([code]) => code === row.stateCode || !used.has(code)).map(([value, label]) => ({ value, label }))} />
+        <Field label={`${row.stateCode ? stateName(row.stateCode) : "New state"} charge (₹)`} type="number" min="0" max="99999.99" step="0.01" required value={row.amount} onChange={v => change(row.id, "amount", v)} />
+        <Button onClick={() => setRows(all => all.filter(r => r.id !== row.id))}>Remove</Button>
+      </div>)}
+      {!rows.length && <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">No state has its own charge: every order pays the standard charge.</p>}
+      <Button disabled={used.size >= allStates.length} onClick={() => setRows(all => [...all, { id: crypto.randomUUID(), stateCode: "", amount: standard }])}>Add state charge</Button>
+    </div>
+    <div className="rounded-lg bg-slate-50 p-3 text-sm"><p className="font-medium text-slate-900">Customers pay</p>
+      <ul className="mt-2 flex flex-wrap gap-2">{listed.map(r => <li key={r.id} className="rounded-full bg-white px-3 py-1 ring-1 ring-slate-200">{stateName(r.stateCode)}: {money(r.amount)}</li>)}
+        <li className="rounded-full bg-white px-3 py-1 ring-1 ring-slate-200">{listed.length ? "All other states" : "Every state"}: {money(standard)}</li></ul></div>
+    <Feedback {...action} />
+    <Button primary type="submit">Save delivery charges</Button>
+  </fieldset></form>;
+}
+function DeliveryChargeSettings() {
+  const charges = useData("/admin/delivery-charges");
+  const states = useData("/backoffice/states");
+  const loaded = charges.data && states.data;
+  const valid = loaded && Array.isArray(charges.data.stateCharges);
+  return <Panel id="delivery-charges" title="Delivery charges">
+    <Feedback error={charges.error || states.error || (loaded && !valid ? "Delivery charges could not be read. Reload the page to try again." : "")} />
+    {valid ? <DeliveryChargesForm initial={charges.data} states={states.data} /> : !loaded && !charges.error && !states.error && <p className="text-sm text-slate-500">Loading delivery charges…</p>}
+  </Panel>;
 }
 
 function Settings({ initial, refresh }) {
@@ -73,7 +111,7 @@ export default function CompanyView() {
     <Feedback error={company.error || products.error} />
     {company.data && <div className="mb-5 grid gap-4 lg:grid-cols-3"><Panel id="business-identity" title="Business identity"><p className="text-lg font-semibold">{company.data.businessName || "Business name not set"}</p><p className="mt-3 whitespace-pre-line text-sm text-slate-500">{company.data.address || "Add your business address"}</p><p className="mt-3 text-sm">{company.data.email || "No email"}<br />{company.data.phone || "No phone"}</p></Panel><Panel id="tax-invoicing" title="Tax & invoicing"><span className={`rounded-full px-3 py-1 text-xs font-semibold ${company.data.billingEnabled ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{company.data.billingEnabled ? "Live billing enabled" : "Development billing"}</span><p className="mt-4 text-sm">GST: {company.data.gstRegistered ? "Registered" : "Unregistered"}</p><p className="mt-2 text-sm text-slate-500">GSTIN: {company.data.gstin || "Not provided"}<br />Invoice prefix: {company.data.invoicePrefix || "Not set"}</p></Panel><Panel id="purchase-cost-policy" title="Purchase-cost policy"><p className="font-semibold">{{ HIGHEST: "Highest known purchase cost", LATEST: "Latest received purchase cost", AVERAGE: "Weighted average stock cost" }[company.data.costPolicy] || company.data.costPolicy}</p><p className="mt-3 text-sm leading-6 text-slate-500">Sales prices must exceed this cost after discounts.</p><p className="mt-3 text-sm">{products.data?.filter(p => !p.hsnCode).length || 0} products need an HSN code.</p></Panel></div>}
     <Panel title="Billing settings">{company.data ? <Settings initial={company.data} refresh={company.reload} /> : <p>Loading settings…</p>}</Panel>
-    {company.data && <CheckoutDeliverySettings refresh={company.reload} />}
+    <DeliveryChargeSettings />
     <Panel title="Product billing details"><p className="mb-4 text-sm text-slate-600">Set each product’s combined GST rate in Products. Bills split it into CGST + SGST/UTGST or IGST using the place of supply. Product prices exclude GST.</p>
       <Table headers={["Product", "GST rate", "HSN", "Unit", "Action"]}>{products.data?.filter(p => `${p.name} ${p.hsnCode || ""}`.toLowerCase().includes(search.toLowerCase())).map(p => <Metadata key={p.productId} product={p} onEdit={setEditingProduct} />)}</Table>
     </Panel>

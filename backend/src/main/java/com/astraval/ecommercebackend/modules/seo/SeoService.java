@@ -17,7 +17,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.astraval.ecommercebackend.common.util.DeliveryFeeCalculator;
+import com.astraval.ecommercebackend.modules.backoffice.company.DeliveryPricingService;
 import com.astraval.ecommercebackend.common.util.Slugs;
 import com.astraval.ecommercebackend.modules.innovation.InnovationService;
 import com.astraval.ecommercebackend.modules.ourproduct.OurProductService;
@@ -49,14 +49,16 @@ public class SeoService {
     private final OurProductService ourProducts;
     private final InnovationService innovations;
     private final UploadService uploads;
+    private final DeliveryPricingService delivery;
     private final String site;
 
     public SeoService(ProductRepository products, OurProductService ourProducts, InnovationService innovations,
-            UploadService uploads, @Value("${frontend.url}") String site) {
+            UploadService uploads, DeliveryPricingService delivery, @Value("${frontend.url}") String site) {
         this.products = products;
         this.ourProducts = ourProducts;
         this.innovations = innovations;
         this.uploads = uploads;
+        this.delivery = delivery;
         this.site = site.replaceAll("/+$", "");
     }
 
@@ -286,6 +288,8 @@ public class SeoService {
                 .append("<rss version=\"2.0\" xmlns:g=\"http://base.google.com/ns/1.0\"><channel>\n")
                 .append("<title>").append(STORE).append("</title><link>").append(esc(site + "/")).append("</link>")
                 .append("<description>Electronic components and in-house electronics from ").append(STORE).append(", India.</description>\n");
+        // Delivery is a flat charge per state; advertise the standard one (states with their own price pay that instead).
+        String shippingPrice = money(delivery.standardCharge()) + " INR";
         for (Listing l : listings()) {
             if (!l.orderable() || l.price() == null || l.price().signum() <= 0 || l.image() == null) continue;
             x.append("<item>")
@@ -307,7 +311,7 @@ public class SeoService {
                 x.append(tag("g:shipping_weight", l.weightKg().stripTrailingZeros().toPlainString() + " kg"));
             }
             x.append("<g:shipping><g:country>IN</g:country>")
-                    .append(tag("g:price", money(DeliveryFeeCalculator.calculateShippingFee(l.weightKg(), 1)) + " INR"))
+                    .append(tag("g:price", shippingPrice))
                     .append("</g:shipping>");
             x.append("</item>\n");
         }

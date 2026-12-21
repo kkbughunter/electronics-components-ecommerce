@@ -7,6 +7,7 @@ const SETUP_ITEMS = [
   { key: "purchaseCostPolicy", label: "Purchase-cost policy", path: "/superadmin/company#purchase-cost-policy" },
   { key: "businessIdentity", label: "Business identity", path: "/superadmin/company#business-identity" },
   { key: "taxInvoicing", label: "Tax & invoicing", path: "/superadmin/company#tax-invoicing" },
+  { key: "deliveryCharges", label: "Delivery charges", path: "/superadmin/company#delivery-charges" },
 ];
 const NAV_GROUPS = [
   {

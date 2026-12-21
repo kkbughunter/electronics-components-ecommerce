@@ -42,6 +42,18 @@ If vendor mapping fails with `LongJavaType.next` / `current is null`, legacy pro
 
 Each posted receipt atomically updates stock, purchase-cost baselines and fulfilled quantities. Retry protection prevents double receipt. Stale versions require reloading the purchase order. Partial receipts remain open; close an unreceived balance with a reason. Posted receipts preserve their original details and cannot be edited or reversed through this release. Inspect receipt history before making any operational correction. Product stock adjustments are separately audited.
 
+## Delivery charges
+
+Online orders pay one fixed delivery charge for their shipping state, whatever the number of items or weight. Set it in Setup → Delivery charges (`/superadmin/company#delivery-charges`, `GET/PUT /api/admin/delivery-charges`, SUPER_ADMIN only):
+
+- **Standard delivery charge**: paid by every state without its own charge, and by addresses whose state is not recognised (default ₹85).
+- **State charges**: states that pay their own price instead (default: Tamil Nadu ₹65). Add, change or remove them freely; each state appears at most once.
+- **Maximum order weight**: carts heavier than this cannot be checked out as one order (default 3 kg). The cart still shows its delivery charge; checkout explains the limit.
+
+Customers type their state freely, so matching ignores case, spaces and punctuation and accepts common abbreviations and older names (`TN`, `Tamilnadu`, `Orissa`, `Pondicherry`, `J&K`). The same matching sets the GST place of supply. The cart, the checkout quote and the paid order all use the default shipping address's state. The Google Merchant feed advertises the standard charge.
+
+The settings live in `delivery_setting` and `delivery_state_charge` and are seeded on first start. For deployments with Hibernate schema updates disabled, apply `src/main/resources/db/manual/V20261221__fixed_delivery_charges.sql` before deploying. The old weight-slab table `delivery_rate` is no longer read; the script shows how to drop it.
+
 ## Direct sales and bills
 
 Create/select a business customer, then add items and quantities in Create sale. Change per-piece prices or apply an order discount with a reason. Review the server-calculated tax totals, then create the order. Stock deduction and bill issuance happen together; a bill validation failure rolls back the entire sale. Admin price changes notify superadmins immediately and **do not wait for approval**.
