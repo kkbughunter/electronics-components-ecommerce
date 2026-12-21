@@ -76,6 +76,13 @@
   0%, 100% { opacity: 0.2; transform: scale(0.6); }
   50% { opacity: 1; transform: scale(1.1); }
 }
+/*
+ * Held still for a moment after each page change (SiteThemeLayer): these animations run on the main
+ * thread, which the new page needs. The corner's own slide-in keeps playing.
+ */
+.christmas-santa.is-paused * {
+  animation-play-state: paused;
+}
 @media (min-width: 1440px) {
   .christmas-santa {
     width: 170px;

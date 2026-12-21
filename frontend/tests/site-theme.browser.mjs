@@ -331,6 +331,23 @@ try {
     await page.evaluate(() => window.scrollTo(0, 900));
     await page.waitForTimeout(400);
     await page.screenshot({ path: join(out, "pongal-home-desktop-cards.png") });
+    // Opening pages stays quick: the petals are drawn by a worker, and the scene holds still while a page opens.
+    assert.ok(await page.locator(".site-theme-petals").evaluate((canvas) => {
+      try {
+        canvas.getContext("2d");
+        return false;
+      } catch {
+        return true;
+      }
+    }), "petals are drawn off the main thread");
+    const whileOpening = await page.evaluate(async () => {
+      const head = document.querySelector(".pongal-cow-head");
+      document.querySelector(".store-product-card a[href]").click();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      return head.getAnimations()[0]?.playState;
+    });
+    assert.equal(whileOpening, "paused", "the scene holds still while a page opens");
+    await page.waitForFunction(() => document.querySelector(".pongal-cow-head")?.getAnimations()[0]?.playState === "running", null, { timeout: 5000 });
     await page.goto(`${base}/products/1`);
     await page.locator(".store-purchase-panel, .store-detail-add").first().waitFor();
     await page.waitForTimeout(800);

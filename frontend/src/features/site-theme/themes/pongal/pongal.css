@@ -148,6 +148,13 @@
   30% { opacity: 0.85; }
   100% { opacity: 0; transform: translateY(-16px); }
 }
+/*
+ * Held still for a moment after each page change (SiteThemeLayer): these animations run on the main
+ * thread, which the new page needs. The corner's own slide-in keeps playing.
+ */
+.pongal-corner.is-paused * {
+  animation-play-state: paused;
+}
 @media (min-width: 1440px) {
   .pongal-corner {
     width: 210px;
