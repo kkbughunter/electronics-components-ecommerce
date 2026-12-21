@@ -12,9 +12,9 @@ class OrderRoleTests {
         var repository = mock(OrderRepository.class);
         var service = new OrderService(repository, null, null, null, null, null, security, null, null, null, null, null, null);
         assertThrows(UnauthorizedException.class, () -> service.updateOrderStatusForAdmin(1L,
-                new UpdateOrderStatusRequest(OrderStatus.CONFIRMED, PaymentStatus.PAID, null, null, null)));
+                new UpdateOrderStatusRequest(OrderStatus.CONFIRMED, PaymentStatus.PAID, null, null, null, null, null)));
         assertThrows(UnauthorizedException.class, () -> service.updateOrderStatusForAdmin(1L,
-                new UpdateOrderStatusRequest(OrderStatus.REFUNDED, null, null, null, null)));
+                new UpdateOrderStatusRequest(OrderStatus.REFUNDED, null, null, null, null, null, null)));
         verifyNoInteractions(repository);
     }
 }

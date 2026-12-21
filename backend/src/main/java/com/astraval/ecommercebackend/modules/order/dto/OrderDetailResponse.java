@@ -39,5 +39,7 @@ public record OrderDetailResponse(
         com.astraval.ecommercebackend.modules.backoffice.billing.TaxService.Quote taxBreakdown,
         Long couponId, String couponCode, Instant couponActiveFrom, Instant couponActiveUntil,
         BigDecimal couponMinimumSubtotal, Integer couponGlobalUsageLimit, Integer couponPerCustomerUsageLimit,
-        com.astraval.ecommercebackend.modules.checkout.ShippingMethod shippingMethod) {
+        com.astraval.ecommercebackend.modules.checkout.ShippingMethod shippingMethod,
+        /** Shipment details, null until the order is handed to a courier. */
+        com.astraval.ecommercebackend.modules.order.Courier courier, String courierName, String awbNumber, String trackingUrl) {
 }

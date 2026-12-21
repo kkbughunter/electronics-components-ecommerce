@@ -111,6 +111,15 @@ public class Order {
     @Column(name = "expected_delivery_date")
     private LocalDate expectedDeliveryDate;
 
+    /** Courier the parcel was handed to; set with awbNumber when the order ships. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "courier", length = 30)
+    private Courier courier;
+
+    /** Air waybill (consignment) number the courier tracks the parcel by. */
+    @Column(name = "awb_number", length = 40)
+    private String awbNumber;
+
     @Column(name = "created_by")
     private Long createdBy;
 

@@ -156,6 +156,7 @@ const AdminOrdersView = () => {
         item?.customerLastName,
         item?.customerEmail,
         item?.orderId,
+        item?.awbNumber,
       ]
         .map((value) => String(value || "").toLowerCase())
         .join(" ");
@@ -234,7 +235,7 @@ const AdminOrdersView = () => {
       subtitle="Review, track, and manage customer orders."
       searchValue={orderSearch}
       onSearchChange={setOrderSearch}
-      searchPlaceholder="Search order id, customer, email..."
+      searchPlaceholder="Search order id, customer, email, AWB..."
       topActions={
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" onClick={() => navigate(`${isSuperAdmin ? "/superadmin" : "/admin"}/sales/new`)} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">Create offline order</button>
@@ -374,7 +375,7 @@ const AdminOrdersView = () => {
                           onChange={() => toggleOrderSelected(order.orderId)}
                         />
                       </td>
-                      <td className="px-4 py-3 font-semibold text-[#111827]">{order.orderNumber}</td>
+                      <td className="px-4 py-3"><p className="font-semibold text-[#111827]">{order.orderNumber}</p>{order.awbNumber ? <p className="whitespace-nowrap text-xs text-[#64748b]">{order.courierName} · AWB <span className="font-mono">{order.awbNumber}</span></p> : null}</td>
                       <td className="px-4 py-3"><OrderSourceBadge source={order.source} /></td>
                       <td className="px-4 py-3">{formatMoney(order.totalAmount, order.currency)}</td>
                       <td className="px-4 py-3">

@@ -15,5 +15,6 @@ public record OrderSummaryResponse(
         String currency,
         LocalDateTime createdDt, String invoiceNumber, String source,
         Long couponId, String couponCode,
-        Long customerId, String customerFirstName, String customerLastName, String customerEmail) {
+        Long customerId, String customerFirstName, String customerLastName, String customerEmail,
+        String courierName, String awbNumber) {
 }

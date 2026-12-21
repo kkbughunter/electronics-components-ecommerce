@@ -378,6 +378,19 @@ public class OrderService {
             throw new BadRequestException(
                     "Invalid order status transition: " + order.getStatus() + " -> " + request.status());
         }
+        Courier courier = request.courier();
+        String awbNumber = normalizeAwbNumber(request.awbNumber());
+        if ((courier == null) != (awbNumber == null)) {
+            throw new BadRequestException("Select the courier and enter its AWB number together");
+        }
+        // Online customers track their parcel by AWB; offline sales may be handed over in person.
+        boolean shipping = request.status() == OrderStatus.SHIPPED && order.getStatus() != OrderStatus.SHIPPED;
+        if (shipping && !"BACKOFFICE".equals(order.getSource()) && courier == null
+                && (order.getCourier() == null || order.getAwbNumber() == null)) {
+            throw new BadRequestException("Select the courier and enter its AWB number when shipping an online order");
+        }
+        boolean shipmentChanged = courier != null
+                && (courier != order.getCourier() || !awbNumber.equals(order.getAwbNumber()));
 
         if ((request.status() == OrderStatus.CANCELLED || request.status() == OrderStatus.RETURNED) && order.getStatus() != request.status()) {
             if(request.status()==OrderStatus.RETURNED && (request.note()==null||request.note().isBlank()))
@@ -395,14 +408,33 @@ public class OrderService {
         if (request.paymentStatus() != null) {
             order.setPaymentStatus(request.paymentStatus());
         }
+        if (shipmentChanged) {
+            order.setCourier(courier);
+            order.setAwbNumber(awbNumber);
+        }
         order.setModifiedBy(actorUserId);
 
         String note = trimToNull(request.note());
+        String shipmentNote = shipmentChanged ? "Shipped via " + courier.label() + ", AWB " + awbNumber : null;
         if (note == null) {
-            note = "Status updated to " + request.status();
+            note = shipmentNote != null ? shipmentNote : "Status updated to " + request.status();
+        } else if (shipmentNote != null) {
+            note = note + " (" + shipmentNote + ")";
         }
         addTrackingEvent(order, request.status(), trimToNull(request.location()), note, actorUserId);
         return toOrderDetailResponse(orderRepository.save(order));
+    }
+
+    /** AWB numbers are pasted from courier receipts: drop spaces, upper-case letters, then check the format. */
+    static String normalizeAwbNumber(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String awb = value.replaceAll("\\s+", "").toUpperCase(java.util.Locale.ROOT);
+        if (!awb.matches("[A-Z0-9-]{4,40}")) {
+            throw new BadRequestException("AWB number must be 4 to 40 letters, digits or hyphens");
+        }
+        return awb;
     }
 
     private Order loadOrderForUpdate(Long id) {
@@ -540,7 +572,8 @@ public class OrderService {
                 order.getCustomerId() != null ? order.getCustomerId() : customer == null ? null : customer.getCustomerId(),
                 order.getBuyerName() != null ? order.getBuyerName() : customer == null ? null : customer.getFirstName(),
                 order.getBuyerName() != null || customer == null ? null : customer.getLastName(),
-                order.getBuyerEmail() != null ? order.getBuyerEmail() : order.getUser() == null ? null : order.getUser().getEmail());
+                order.getBuyerEmail() != null ? order.getBuyerEmail() : order.getUser() == null ? null : order.getUser().getEmail(),
+                order.getCourier() == null ? null : order.getCourier().label(), order.getAwbNumber());
     }
 
     private OrderDetailResponse toOrderDetailResponse(Order order) {
@@ -586,7 +619,9 @@ public class OrderService {
                 order.getDeliveryAddressSnapshot(), taxSnapshot(order), order.getCouponId(), order.getCouponCode(),
                 order.getCouponActiveFrom(), order.getCouponActiveUntil(), order.getCouponMinimumSubtotal(),
                 order.getCouponGlobalUsageLimit(), order.getCouponPerCustomerUsageLimit(),
-                order.getShippingMethod());
+                order.getShippingMethod(), order.getCourier(),
+                order.getCourier() == null ? null : order.getCourier().label(), order.getAwbNumber(),
+                order.getCourier() == null ? null : order.getCourier().trackingUrl());
     }
 
     private TaxService.Quote taxSnapshot(Order order) {

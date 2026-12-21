@@ -1,4 +1,5 @@
 import OrderProgress from "../../../core/components/OrderProgress";
+import ShipmentTracking from "../../../core/components/ShipmentTracking";
 import { orderStatusLabel } from "../../../core/utils/orderProgress";
 import { productPath } from "../../../core/utils/slug";
 import TaxBreakdown from "../../backoffice/billing/TaxBreakdown";
@@ -209,6 +210,7 @@ const ClientOrdersView = () => {
               <div className="space-y-4">
                 <section className="flex flex-wrap items-end justify-between gap-3"><div><h3 className="text-xl font-bold text-[#111827] sm:text-2xl">{selectedOrder?.orderNumber || selectedOrderSummary?.orderNumber}</h3><p className="text-xs text-[#64748b]">Placed {formatDate(selectedOrder?.createdDt)}</p></div></section>
                 <section className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-4"><div className="mb-3 flex items-center justify-between gap-3"><div><h4 className="text-sm font-semibold text-[#111827]">Order progress</h4><p className="text-xs text-[#64748b]">{orderStatusLabel(selectedOrder || selectedOrderSummary)}</p></div></div><OrderProgress order={selectedOrder || selectedOrderSummary} /></section>
+                <ShipmentTracking courierName={selectedOrder?.courierName} awbNumber={selectedOrder?.awbNumber} trackingUrl={selectedOrder?.trackingUrl} />
                 <section className="grid gap-4 xl:grid-cols-[2fr_1fr]">
                   <BillDownloadButton orderId={selectedOrder?.orderId} /><TaxBreakdown quote={selectedOrder?.taxBreakdown} />
                   <article className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3"><h4 className="mb-2 text-sm font-semibold text-[#111827]">Payment</h4><div className="space-y-1 text-sm text-[#334155]"><p className="flex justify-between"><span>Subtotal</span><span>{formatMoney(selectedOrder?.subtotalAmount, selectedOrder?.currency || "INR")}</span></p><p className="flex justify-between"><span>Discount</span><span>-{formatMoney(selectedOrder?.discountAmount, selectedOrder?.currency || "INR")}</span></p><p className="flex justify-between"><span>Shipping Cost</span><span>{formatMoney(selectedOrder?.shippingFee, selectedOrder?.currency || "INR")}</span></p><p className="flex justify-between"><span>Tax (GST)</span><span>{formatMoney(selectedOrder?.taxAmount, selectedOrder?.currency || "INR")}</span></p><p className="mt-2 flex justify-between border-t border-[#dbe2ea] pt-2 font-semibold text-[#111827]"><span>Total</span><span>{formatMoney(selectedOrder?.totalAmount, selectedOrder?.currency || "INR")}</span></p></div></article>

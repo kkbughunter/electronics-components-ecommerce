@@ -136,7 +136,7 @@ class FinanceInventoryTests {
         var online=orderService.finalizePaidCheckout(u.getUserId(),snapshot,UUID.randomUUID().toString());
         assertThat(orders.findById(online.orderId()).orElseThrow().getItems().getFirst().getInventoryCostTotal()).isEqualByComparingTo("450");
         sale.setStatus(com.astraval.ecommercebackend.modules.order.OrderStatus.DELIVERED);
-        var returned=new com.astraval.ecommercebackend.modules.order.dto.UpdateOrderStatusRequest(com.astraval.ecommercebackend.modules.order.OrderStatus.RETURNED,null,null,null,"Two units inspected and returned to stock");
+        var returned=new com.astraval.ecommercebackend.modules.order.dto.UpdateOrderStatusRequest(com.astraval.ecommercebackend.modules.order.OrderStatus.RETURNED,null,null,null,"Two units inspected and returned to stock",null,null);
         orderService.updateOrderStatusForAdmin(sale.getOrderId(),returned);
         orderService.updateOrderStatusForAdmin(sale.getOrderId(),returned);
         assertThat(p.getStockQuantity()).isEqualTo(29);
