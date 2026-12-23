@@ -2,14 +2,25 @@ package com.astraval.ecommercebackend.modules.backoffice.billing;
 import com.astraval.ecommercebackend.modules.backoffice.company.States;
 import java.io.*;
 import java.math.*;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import org.springframework.stereotype.Service;
 import org.apache.pdfbox.pdmodel.*;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.*;
+import org.apache.pdfbox.pdmodel.graphics.state.RenderingMode;
 
+/**
+ * A4 GST bill in the familiar Tally layout: one continuous frame holding the shop and invoice details,
+ * the bill-to and ship-to parties, an item table with narrow HSN/SAC and GST columns, the amount in words,
+ * an HSN-wise tax summary showing only the tax heads that apply, and the declaration.
+ */
 @Service
 public class InvoicePdfRenderer {
+    /** Shipment details, read from the order when the bill is printed: the courier is assigned after the bill is issued. */
+    public record Dispatch(String courier,String awbNumber) {}
+
     public void validateLiveText(InvoiceService.Snapshot bill) {
         // Reject unsupported identity text before committing a live invoice rather than
         // silently replacing a registered name/address with question marks in the PDF.
@@ -17,7 +28,7 @@ public class InvoicePdfRenderer {
             var font=PDType0Font.load(document,stream);
             var values=new ArrayList<String>(Arrays.asList(bill.seller().name(),bill.seller().address(),bill.seller().gstin(),
                 bill.seller().phone(),bill.seller().email(),bill.seller().declaration(),bill.buyerName(),bill.buyerAddress(),
-                bill.buyerGstin(),bill.deliveryAddress()));
+                bill.buyerGstin(),bill.deliveryAddress(),bill.buyerPhone(),bill.buyerEmail(),bill.shipToName(),bill.shipToPhone()));
             for(var line:bill.quote().lines()){values.add(line.name());values.add(line.unit());values.add(line.hsn());}
             for(String value:values) {
                 if(value==null)continue;
@@ -30,31 +41,22 @@ public class InvoicePdfRenderer {
             }
         }catch(IOException ex){throw new IllegalStateException("Unable to validate bill font",ex);}
     }
-    public byte[] render(InvoiceService.Snapshot bill) {
+
+    public byte[] render(InvoiceService.Snapshot bill){return render(bill,null);}
+
+    public byte[] render(InvoiceService.Snapshot bill,Dispatch dispatch) {
         try(var document=new PDDocument();var fontStream=getClass().getResourceAsStream("/fonts/NotoSans-Regular.ttf");var bytes=new ByteArrayOutputStream()) {
-            var writer=new Writer(document,PDType0Font.load(document,fontStream),bill);
-            writer.start();writer.parties();writer.headers();
-            int serial=1;
-            for(var item:bill.quote().lines()) writer.row(new String[]{""+serial++,item.name(),value(item.hsn()),""+item.quantity(),amount(item.unitPrice()),item.unit(),amount(item.taxable())},true);
-            writer.row(new String[]{"","Taxable value","","","","",amount(bill.quote().taxable())},false);
-            if(bill.quote().discount().signum()>0)writer.note("Discount included above: INR "+amount(bill.quote().discount()));
-            writer.tax("CGST",bill.quote().cgst());writer.tax("SGST",bill.quote().sgst());writer.tax("UTGST",bill.quote().utgst());writer.tax("IGST",bill.quote().igst());
-            if("ESTIMATED".equals(bill.quote().jurisdiction()))writer.tax("GST estimate",bill.quote().tax());
-            writer.tax("Delivery charge (existing shipping policy)",bill.shipping());
-            writer.row(new String[]{"","Total","","","INR","",amount(bill.total())},false);
-            writer.amountWords(bill.total());
-            Map<String,BigDecimal[]> groups=new LinkedHashMap<>();
-            for(var line:bill.quote().lines()) {
-                var group=groups.computeIfAbsent(value(line.hsn())+" / "+line.gstRate()+"%",key->new BigDecimal[]{BigDecimal.ZERO,BigDecimal.ZERO,BigDecimal.ZERO,BigDecimal.ZERO,BigDecimal.ZERO});
-                group[0]=group[0].add(line.taxable());group[1]=group[1].add(line.cgst());group[2]=group[2].add(line.sgst().add(line.utgst()));group[3]=group[3].add(line.igst());group[4]=group[4].add(line.tax());
-            }
-            writer.taxSummary(groups);
-            writer.footer();
-            writer.close();document.save(bytes);return bytes.toByteArray();
+            var writer=new Writer(document,PDType0Font.load(document,fontStream),bill,dispatch==null?new Dispatch(null,null):dispatch);
+            writer.start();writer.header();writer.parties();writer.items();writer.amountWords();writer.taxSummary();writer.footer();
+            writer.close();writer.pageNumbers();
+            document.save(bytes);return bytes.toByteArray();
         }catch(IOException ex){throw new IllegalStateException("Unable to render bill PDF",ex);}
     }
-    private static String value(String value){return value==null||value.isBlank()?"-":value;}
+
+    private static String value(String value){return value==null||value.isBlank()?"-":value.trim();}
+    private static boolean blank(String value){return value==null||value.isBlank();}
     private static String amount(BigDecimal value){return value==null?"0.00":value.setScale(2,RoundingMode.HALF_UP).toPlainString();}
+    private static String percent(BigDecimal rate){return rate==null?"":rate.stripTrailingZeros().toPlainString()+"%";}
     static String words(BigDecimal amount) {
         BigDecimal value=amount.setScale(2,RoundingMode.HALF_UP);
         long whole=value.longValue();int paise=value.remainder(BigDecimal.ONE).movePointRight(2).intValue();
@@ -68,86 +70,298 @@ public class InvoicePdfRenderer {
         for(int i=0;i<divisors.length;i++)if(n>=divisors[i])return number(n/divisors[i])+units[i]+(n%divisors[i]==0?"":" "+number(n%divisors[i]));
         return "";
     }
+    private static String date(String iso) {
+        try{return LocalDate.parse(iso).format(DateTimeFormatter.ofPattern("dd-MMM-yyyy",Locale.ENGLISH));}catch(Exception ex){return value(iso);}
+    }
+    private static String status(String status) {
+        if(blank(status))return "-";String text=status.trim().replace('_',' ').toLowerCase(Locale.ROOT);
+        return Character.toUpperCase(text.charAt(0))+text.substring(1);
+    }
+    private static String state(String code){return blank(code)?"-":value(States.ALL.get(code))+", Code: "+code;}
+
     private static class Writer {
-        private final PDDocument document;private final PDFont font;private final InvoiceService.Snapshot bill;
-        private PDPageContentStream out;private float y;private int page;private int itemRows;
-        private final float[] widths={24,167,55,42,70,38,135};
-        Writer(PDDocument document,PDFont font,InvoiceService.Snapshot bill){this.document=document;this.font=font;this.bill=bill;}
+        private static final float LEFT=32,RIGHT=563,WIDTH=RIGHT-LEFT,TOP=812,BOTTOM=40,PAD=5,LINE=0.6f,MUTED=0.38f,FILL=0.92f;
+        private static final int L=0,C=1,R=2;
+        // Item table: Sl | Description | HSN/SAC | GST | Quantity | Rate | per | Amount (531pt wide).
+        private static final float[] ITEM_COLS={20,201,48,36,52,58,30,86};
+        private static final String[] ITEM_HEAD={"Sl","Description of goods","HSN/SAC","GST","Quantity","Rate","per","Amount"};
+        private static final int[] ITEM_ALIGN={C,L,C,C,R,R,C,R};
+        private static final int[] TOTAL_ALIGN={C,R,C,C,R,R,C,R};
+
+        private final PDDocument document;private final PDFont font;private final InvoiceService.Snapshot bill;private final Dispatch dispatch;
+        private final String currency;
+        private PDPageContentStream out;private float y;private int page;
+
+        Writer(PDDocument document,PDFont font,InvoiceService.Snapshot bill,Dispatch dispatch) {
+            this.document=document;this.font=font;this.bill=bill;this.dispatch=dispatch;
+            currency=encodable("\u20B9")?"\u20B9 ":"INR ";
+        }
+
+        /** One wrapped line of a text block. */
+        private record Ln(String text,float size,boolean bold,boolean muted) {float lead(){return size*1.3f;}}
+
         void start()throws IOException {
-            if(out!=null)close();var sheet=new PDPage(PDRectangle.A4);document.addPage(sheet);out=new PDPageContentStream(document,sheet);y=805;page++;itemRows=0;
-            String title=bill.development()?"DEVELOPMENT BILL - NOT A TAX INVOICE":bill.seller().gstin()==null||bill.seller().gstin().isBlank()?"Bill of Supply":"Tax Invoice";
-            centered(32,563,y,title,13);y-=22;
-            if(page>1){right(32,563,y,"Invoice No. "+bill.number()+"    Page "+page,8);y-=16;}
+            if(out!=null)out.close();
+            var sheet=new PDPage(PDRectangle.A4);document.addPage(sheet);out=new PDPageContentStream(document,sheet);out.setLineWidth(LINE);
+            y=TOP;page++;
+            String title=bill.development()?"DEVELOPMENT BILL - NOT A TAX INVOICE":blank(bill.seller().gstin())?"Bill of Supply":"Tax Invoice";
+            centered(LEFT,RIGHT,y-12,title,12,true,false);y-=19;
+            if(page>1){right(LEFT,RIGHT,y-2,"Invoice No. "+bill.number()+" (continued)",7,false,true);y-=8;}
         }
-        void parties()throws IOException {
-            String seller=value(bill.seller().name())+"\n"+value(bill.seller().address())+"\nGSTIN/UIN: "+value(bill.seller().gstin())+"\nState Name: "+value(States.ALL.get(bill.seller().state()))+", Code: "+value(bill.seller().state())+"\nPhone: "+value(bill.seller().phone())+"   E-Mail: "+value(bill.seller().email());
-            String metadata="Invoice No.: "+bill.number()+"\nDated: "+bill.date()+"\nBuyer's Order No.: "+bill.orderNumber()+"\nMode/Terms of Payment: "+bill.paymentStatus();
-            panelPair(seller,metadata);
-            String buyer="Buyer (Bill to)\n"+value(bill.buyerName())+"\n"+value(bill.buyerAddress())+"\nGSTIN/UIN: "+value(bill.buyerGstin())+"\nPlace of Supply: "+value(States.ALL.get(bill.placeOfSupply()))+", Code: "+value(bill.placeOfSupply());
-            String delivery="Dispatch Document No.: -\nDispatched through: -\nDestination: "+value(bill.deliveryAddress())+"\nTerms of Delivery: -";
-            panelPair(buyer,delivery);y-=8;
-        }
-        void panelPair(String left,String right)throws IOException {
-            var a=panelLines(left,307);var b=panelLines(right,208);int count=Math.max(a.size(),b.size());float height=count*12+14;
-            if(y-height<45)start();out.addRect(32,y-height,315,height);out.addRect(347,y-height,216,height);out.stroke();
-            for(int i=0;i<a.size();i++)text(36,y-14-i*12,a.get(i),8);
-            for(int i=0;i<b.size();i++)text(351,y-14-i*12,b.get(i),8);
+
+        /** Shop details on the left, invoice and dispatch details in a grid on the right. */
+        void header()throws IOException {
+            var seller=bill.seller();float split=LEFT+300,leftWidth=300-2*PAD;
+            List<Ln> shop=new ArrayList<>();
+            add(shop,seller.name(),11.5f,true,false,leftWidth);
+            add(shop,seller.address(),8,false,false,leftWidth);
+            contact(shop,seller.phone(),seller.email(),leftWidth);
+            if(!blank(seller.gstin()))add(shop,"GSTIN/UIN: "+seller.gstin().trim(),8,false,false,leftWidth);
+            if(!blank(seller.state()))add(shop,"State Name: "+state(seller.state()),8,false,false,leftWidth);
+            String[][] cells={{"Invoice No.",bill.number()},{"Dated",date(bill.date())},
+                {"Buyer's Order No.",value(bill.orderNumber())},{"Mode/Terms of Payment",status(bill.paymentStatus())},
+                {"Dispatched through",value(dispatch.courier())},{"AWB / Tracking No.",value(dispatch.awbNumber())}};
+            float height=Math.max(height(shop),72),cellHeight=height/3,cellWidth=(RIGHT-split)/2;
+            ensure(height);
+            out.addRect(LEFT,y-height,WIDTH,height);
+            vertical(split,y,y-height);vertical(split+cellWidth,y,y-height);
+            horizontal(split,RIGHT,y-cellHeight);horizontal(split,RIGHT,y-2*cellHeight);out.stroke();
+            draw(shop,LEFT+PAD,y);
+            for(int i=0;i<cells.length;i++) {
+                float x=split+(i%2)*cellWidth+4,top=y-(i/2)*cellHeight;
+                text(x,top-9,cells[i][0],6.5f,false,true);
+                text(x,top-20,fit(cells[i][1],cellWidth-8,8.5f),8.5f,true,false);
+            }
             y-=height;
         }
-        List<String> panelLines(String text,float width)throws IOException {
-            var result=new ArrayList<String>();for(String paragraph:text.split("\n"))result.addAll(wrap(paragraph,width,8));return result;
+
+        /** Buyer (bill to) and consignee (ship to), each with name, address and contact details. */
+        void parties()throws IOException {
+            float half=WIDTH/2,width=half-2*PAD;
+            List<Ln> buyer=new ArrayList<>(),consignee=new ArrayList<>();
+            add(buyer,"Buyer (Bill to)",6.5f,false,true,width);
+            add(buyer,value(bill.buyerName()),9,true,false,width);
+            add(buyer,bill.buyerAddress(),8,false,false,width);
+            contact(buyer,bill.buyerPhone(),bill.buyerEmail(),width);
+            if(!blank(bill.buyerGstin()))add(buyer,"GSTIN/UIN: "+bill.buyerGstin().trim(),8,false,false,width);
+            add(consignee,"Consignee (Ship to)",6.5f,false,true,width);
+            add(consignee,value(blank(bill.shipToName())?bill.buyerName():bill.shipToName()),9,true,false,width);
+            add(consignee,blank(bill.deliveryAddress())?bill.buyerAddress():bill.deliveryAddress(),8,false,false,width);
+            String phone=blank(bill.shipToPhone())?bill.buyerPhone():bill.shipToPhone();
+            if(!blank(phone))add(consignee,"Phone: "+phone.trim(),8,false,false,width);
+            add(consignee,"Place of Supply: "+state(bill.placeOfSupply()),8,false,false,width);
+            float height=Math.max(height(buyer),height(consignee));
+            ensure(height);
+            out.addRect(LEFT,y-height,WIDTH,height);vertical(LEFT+half,y,y-height);out.stroke();
+            draw(buyer,LEFT+PAD,y);draw(consignee,LEFT+half+PAD,y);
+            y-=height;
         }
-        void headers()throws IOException {row(new String[]{"Sl No.","Description of goods","HSN/SAC","Quantity","Rate","per","Amount"},false);}
-        void tax(String name,BigDecimal amount)throws IOException{if(amount!=null&&amount.signum()!=0)row(new String[]{"",name,"","","","",amount(amount)},false);}
-        void row(String[] cells,boolean repeatHeader)throws IOException {
-            List<List<String>> lines=new ArrayList<>();int count=1;
-            // Scale the reference table to the A4 content area.
-            float scale=(float)(531f/Arrays.stream(new double[]{24,167,55,42,70,38,135}).sum());
-            for(int i=0;i<cells.length;i++){var wrapped=wrap(cells[i]==null||cells[i].isBlank()?"":cells[i],widths[i]*scale-8,8);lines.add(wrapped);count=Math.max(count,wrapped.size());}
-            float height=count*12+8;
-            if(y-height<45||(repeatHeader&&itemRows>=25)){start();if(repeatHeader)headers();}
-            float x=32;
-            for(int i=0;i<cells.length;i++){
-                float width=widths[i]*scale;out.addRect(x,y-height,width,height);out.stroke();float lineY=y-13;
-                for(String line:lines.get(i)){text(x+4,lineY,line,8);lineY-=12;}x+=width;
+
+        void items()throws IOException {
+            itemHeader();
+            int serial=1;boolean gst=!blank(bill.seller().gstin());
+            for(var item:bill.quote().lines())
+                itemRow(new String[]{""+serial++,item.name(),value(item.hsn()),gst?percent(item.gstRate()):"",""+item.quantity(),amount(item.unitPrice()),blank(item.unit())?"":item.unit(),amount(item.taxable())},ITEM_ALIGN,8,false);
+            var quote=bill.quote();
+            itemRow(new String[]{"","","","","","","",""},ITEM_ALIGN,4,false);
+            subtotalRule();
+            itemRow(new String[]{"","Taxable value","","","","","",amount(quote.taxable())},TOTAL_ALIGN,8,false);
+            if(quote.discount()!=null&&quote.discount().signum()>0)
+                itemRow(new String[]{"","(Discount of "+amount(quote.discount())+" included above)","","","","","",""},TOTAL_ALIGN,7,false);
+            taxRow("CGST",quote.cgst());taxRow("SGST",quote.sgst());taxRow("UTGST",quote.utgst());taxRow("IGST",quote.igst());
+            if("ESTIMATED".equals(quote.jurisdiction()))taxRow("GST (estimate)",quote.tax());
+            taxRow("Delivery charges",bill.shipping());
+            int quantity=quote.lines().stream().mapToInt(TaxService.Line::quantity).sum();
+            var units=quote.lines().stream().map(TaxService.Line::unit).filter(unit->!blank(unit)).distinct().toList();
+            String totalQuantity=quantity+(units.size()==1&&quote.lines().stream().noneMatch(l->blank(l.unit()))?" "+units.get(0):"");
+            float height=rowHeight(new String[]{"","Total","","",totalQuantity,"","",currency+amount(bill.total())},8.5f);
+            if(y-height<BOTTOM)breakTable();
+            horizontal(LEFT,RIGHT,y);out.stroke();
+            itemRow(new String[]{"","Total","","",totalQuantity,"","",currency+amount(bill.total())},TOTAL_ALIGN,8.5f,true);
+            horizontal(LEFT,RIGHT,y);out.stroke();
+        }
+        void taxRow(String name,BigDecimal value)throws IOException {
+            if(value!=null&&value.signum()!=0)itemRow(new String[]{"",name,"","","","","",amount(value)},TOTAL_ALIGN,8,false);
+        }
+        void itemHeader()throws IOException {
+            float height=16;
+            fill(LEFT,y-height,WIDTH,height);
+            out.addRect(LEFT,y-height,WIDTH,height);columns(ITEM_COLS,y,y-height);out.stroke();
+            float x=LEFT;
+            for(int i=0;i<ITEM_COLS.length;i++){centered(x,x+ITEM_COLS[i],y-10.5f,ITEM_HEAD[i],7.5f,true,false);x+=ITEM_COLS[i];}
+            y-=height;
+        }
+        /** A row of the item table: column rules only, so items stay compact; wraps long descriptions. */
+        void itemRow(String[] cells,int[] align,float size,boolean bold)throws IOException {
+            float height=rowHeight(cells,size);
+            if(y-height<BOTTOM)breakTable();
+            vertical(LEFT,y,y-height);columns(ITEM_COLS,y,y-height);vertical(RIGHT,y,y-height);out.stroke();
+            float x=LEFT;
+            for(int i=0;i<cells.length;i++) {
+                float lineY=y-3-size*0.78f;
+                for(String line:wrap(cells[i],ITEM_COLS[i]-6,size)) {
+                    if(align[i]==L)text(x+3,lineY,line,size,bold,false);
+                    else if(align[i]==R)right(x,x+ITEM_COLS[i]-3,lineY,line,size,bold,false);
+                    else centered(x,x+ITEM_COLS[i],lineY,line,size,bold,false);
+                    lineY-=size*1.25f;
+                }
+                x+=ITEM_COLS[i];
             }
-            y-=height;if(repeatHeader)itemRows++;
+            y-=height;
         }
-        void note(String text)throws IOException {
-            for(String line:wrap(value(text),523,9)){if(y<55)start();text(36,y-13,line,9);y-=15;}
-            y-=3;
+        float rowHeight(String[] cells,float size)throws IOException {
+            int count=1;for(int i=0;i<cells.length;i++)count=Math.max(count,wrap(cells[i],ITEM_COLS[i]-6,size).size());
+            return 3+size*0.78f+(count-1)*size*1.25f+size*0.3f+2.5f;
         }
-        void amountWords(BigDecimal total)throws IOException {
-            float height=34;if(y-height<90)start();out.addRect(32,y-height,531,height);out.stroke();
-            text(36,y-11,"Amount Chargeable (in words)",7);right(36,559,y-11,"E. & O.E",7);
-            text(36,y-26,"INR "+words(total),9);y-=height;
+        void subtotalRule()throws IOException {
+            float x=RIGHT-ITEM_COLS[ITEM_COLS.length-1];horizontal(x+6,RIGHT-3,y);out.stroke();
         }
-        void taxSummary(Map<String,BigDecimal[]> groups)throws IOException {
-            float[] columns={120,70,40,55,40,55,40,55,56};float rowHeight=20,header=34;
-            if(y-header-rowHeight*(groups.size()+1)<150)start();
-            taxHeader(columns,header);BigDecimal taxable=BigDecimal.ZERO,cgst=BigDecimal.ZERO,state=BigDecimal.ZERO,igst=BigDecimal.ZERO,tax=BigDecimal.ZERO;
-            for(var entry:groups.entrySet()){
-                if(y-rowHeight<145){start();taxHeader(columns,header);}
-                var v=entry.getValue();taxable=taxable.add(v[0]);cgst=cgst.add(v[1]);state=state.add(v[2]);igst=igst.add(v[3]);tax=tax.add(v[4]);
-                String rate=entry.getKey().contains(" / ")?entry.getKey().substring(entry.getKey().indexOf(" / ")+3):"";
-                BigDecimal fullRate=new BigDecimal(rate.replace("%",""));boolean integrated=v[3].signum()!=0,componentTax=v[1].signum()!=0||v[2].signum()!=0;String component=componentTax?fullRate.divide(new BigDecimal("2"),2,RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()+"%":"";
-                summaryRow(columns,new String[]{entry.getKey().split(" / ")[0],amount(v[0]),component,amount(v[1]),component,amount(v[2]),integrated?rate:"",amount(v[3]),amount(v[4])},rowHeight);
+        /** Close the item table at the foot of a page and repeat its header on the next one. */
+        void breakTable()throws IOException {
+            horizontal(LEFT,RIGHT,y);out.stroke();
+            right(LEFT,RIGHT,y-9,"continued on next page",6.5f,false,true);
+            start();itemHeader();
+        }
+
+        void amountWords()throws IOException {
+            var lines=wrap("INR "+words(bill.total()),WIDTH-8,9);float height=15+lines.size()*11.5f;
+            ensure(height);
+            out.addRect(LEFT,y-height,WIDTH,height);out.stroke();
+            text(LEFT+4,y-9,"Amount Chargeable (in words)",6.5f,false,true);right(LEFT,RIGHT-4,y-9,"E. & O.E",6.5f,false,true);
+            float lineY=y-21;for(String line:lines){text(LEFT+4,lineY,line,9,true,false);lineY-=11.5f;}
+            y-=height;
+        }
+
+        /**
+         * HSN-wise summary. Only the tax heads of this bill get columns: Central + State/UT for a sale within the
+         * seller's state, Integrated for one outside it.
+         */
+        void taxSummary()throws IOException {
+            var quote=bill.quote();
+            if(quote.tax()==null||quote.tax().signum()==0)return;
+            boolean split="CGST_SGST".equals(quote.jurisdiction())||"CGST_UTGST".equals(quote.jurisdiction());
+            Map<String,BigDecimal[]> groups=new LinkedHashMap<>();Map<String,TaxService.Line> first=new HashMap<>();
+            for(var line:quote.lines()) {
+                String key=value(line.hsn())+"|"+percent(line.gstRate());first.putIfAbsent(key,line);
+                var group=groups.computeIfAbsent(key,k->new BigDecimal[]{BigDecimal.ZERO,BigDecimal.ZERO,BigDecimal.ZERO,BigDecimal.ZERO,BigDecimal.ZERO});
+                group[0]=group[0].add(line.taxable());group[1]=group[1].add(line.cgst());group[2]=group[2].add(line.sgst().add(line.utgst()));group[3]=group[3].add(line.igst());group[4]=group[4].add(line.tax());
             }
-            if(y-rowHeight<145){start();taxHeader(columns,header);}
-            summaryRow(columns,new String[]{"Total",amount(taxable),"",amount(cgst),"",amount(state),"",amount(igst),amount(tax)},rowHeight);
-            note("Tax Amount (in words): INR "+words(bill.quote().tax()));
+            float[] cols=split?new float[]{120,95,45,75,45,75,76}:new float[]{150,120,60,100,101};
+            String[] heads=split?new String[]{"Central Tax","State/UT Tax"}:new String[]{"IGST".equals(quote.jurisdiction())?"Integrated Tax":"GST (estimate)"};
+            int[] align=split?new int[]{L,R,C,R,C,R,R}:new int[]{L,R,C,R,R};
+            float rowHeight=11,headerHeight=20;
+            ensure(headerHeight+rowHeight*Math.min(groups.size()+1,4));
+            summaryHeader(cols,heads,headerHeight);
+            BigDecimal[] total={BigDecimal.ZERO,BigDecimal.ZERO,BigDecimal.ZERO,BigDecimal.ZERO,BigDecimal.ZERO};
+            for(var entry:groups.entrySet()) {
+                if(y-rowHeight<BOTTOM){start();summaryHeader(cols,heads,headerHeight);}
+                var v=entry.getValue();for(int i=0;i<total.length;i++)total[i]=total[i].add(v[i]);
+                var line=first.get(entry.getKey());String hsn=value(line.hsn());
+                String[] cells;
+                if(split) {
+                    String half=line.gstRate()==null?"":line.gstRate().divide(new BigDecimal("2"),2,RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()+"%";
+                    cells=new String[]{hsn,amount(v[0]),half,amount(v[1]),half,amount(v[2]),amount(v[4])};
+                } else cells=new String[]{hsn,amount(v[0]),percent(line.gstRate()),amount(v[3].signum()!=0?v[3]:v[4]),amount(v[4])};
+                summaryRow(cols,cells,align,rowHeight,false);
+            }
+            if(y-rowHeight-15<BOTTOM){start();summaryHeader(cols,heads,headerHeight);}
+            String[] totals=split?new String[]{"Total",amount(total[0]),"",amount(total[1]),"",amount(total[2]),amount(total[4])}
+                :new String[]{"Total",amount(total[0]),"",amount(total[3].signum()!=0?total[3]:total[4]),amount(total[4])};
+            summaryRow(cols,totals,align,rowHeight,true);
+            String label="Tax Amount (in words): ";float labelWidth=width(label,7);
+            out.addRect(LEFT,y-15,WIDTH,15);out.stroke();
+            text(LEFT+4,y-10.5f,label,7,false,true);
+            text(LEFT+4+labelWidth,y-10.5f,fit("INR "+words(quote.tax()),WIDTH-8-labelWidth,8),8,true,false);
+            y-=15;
         }
-        void taxHeader(float[] columns,float height)throws IOException {float x=32;String[] labels={"HSN/SAC","Taxable Value","Central Tax Rate","Central Tax Amount","State/UT Tax Rate","State/UT Tax Amount","Integrated Rate","Integrated Amount","Total Tax"};for(int i=0;i<columns.length;i++){out.addRect(x,y-height,columns[i],height);out.stroke();float lineY=y-10;for(String line:wrap(labels[i],columns[i]-6,6)){text(x+3,lineY,line,6);lineY-=8;}x+=columns[i];}y-=height;}
-        void summaryRow(float[] columns,String[] values,float height)throws IOException {float x=32;for(int i=0;i<columns.length;i++){out.addRect(x,y-height,columns[i],height);out.stroke();text(x+3,y-13,values[i],6);x+=columns[i];}y-=height;}
+        /** HSN/SAC, Taxable Value and Total Tax Amount span both header rows; each tax head spans a Rate + Amount pair. */
+        void summaryHeader(float[] cols,String[] heads,float height)throws IOException {
+            float half=height/2,top=y,bottom=y-height;
+            fill(LEFT,bottom,WIDTH,height);
+            out.addRect(LEFT,bottom,WIDTH,height);
+            float x=LEFT+cols[0];vertical(x,top,bottom);x+=cols[1];vertical(x,top,bottom);
+            for(int column=2;column<2+heads.length*2;column+=2) {
+                float span=cols[column]+cols[column+1];
+                horizontal(x,x+span,top-half);vertical(x+cols[column],top-half,bottom);x+=span;vertical(x,top,bottom);
+            }
+            out.stroke();
+            centered(LEFT,LEFT+cols[0],top-half-2.5f,"HSN/SAC",7,true,false);
+            x=LEFT+cols[0];centered(x,x+cols[1],top-half-2.5f,"Taxable Value",7,true,false);x+=cols[1];
+            for(int i=0,column=2;i<heads.length;i++,column+=2) {
+                float span=cols[column]+cols[column+1];
+                centered(x,x+span,top-7.5f,heads[i],7,true,false);
+                centered(x,x+cols[column],top-half-7.5f,"Rate",6.5f,false,false);
+                centered(x+cols[column],x+span,top-half-7.5f,"Amount",6.5f,false,false);
+                x+=span;
+            }
+            centered(x,RIGHT,top-half-2.5f,"Total Tax Amount",7,true,false);
+            y-=height;
+        }
+        void summaryRow(float[] cols,String[] cells,int[] align,float height,boolean bold)throws IOException {
+            out.addRect(LEFT,y-height,WIDTH,height);columns(cols,y,y-height);out.stroke();
+            float x=LEFT,lineY=y-height+3.3f;
+            for(int i=0;i<cells.length;i++) {
+                String cell=fit(cells[i],cols[i]-6,7);
+                if(align[i]==L)text(x+3,lineY,cell,7,bold,false);
+                else if(align[i]==R)right(x,x+cols[i]-3,lineY,cell,7,bold,false);
+                else centered(x,x+cols[i],lineY,cell,7,bold,false);
+                x+=cols[i];
+            }
+            y-=height;
+        }
+
         void footer()throws IOException {
-            List<String> declaration=wrap(value(bill.seller().declaration()),305,7);float height=Math.max(82,declaration.size()*10+36);if(y-height<35)start();out.addRect(32,y-height,315,height);out.addRect(347,y-height,216,height);out.stroke();
-            text(36,y-13,"Declaration",7);int i=0;for(String line:declaration)text(36,y-27-(i++*10),line,7);
-            right(351,559,y-14,"for "+value(bill.seller().name()),7);right(351,559,y-height+12,"Authorised Signatory",7);y-=height;
-            centered(32,563,y-14,"This is a Computer Generated Invoice",8);y-=20;
+            float split=LEFT+300;
+            List<Ln> declaration=new ArrayList<>();
+            add(declaration,"Declaration",6.5f,false,true,300-2*PAD);
+            add(declaration,bill.seller().declaration(),7,false,false,300-2*PAD);
+            float height=Math.max(52,height(declaration));
+            ensure(height+14);
+            out.addRect(LEFT,y-height,WIDTH,height);vertical(split,y,y-height);out.stroke();
+            draw(declaration,LEFT+PAD,y);
+            right(split,RIGHT-PAD,y-12,fit("for "+value(bill.seller().name()),RIGHT-split-2*PAD,8),8,true,false);
+            right(split,RIGHT-PAD,y-height+6,"Authorised Signatory",7,false,false);
+            y-=height;
+            centered(LEFT,RIGHT,y-10,"This is a Computer Generated Invoice",7,false,true);y-=14;
         }
-        List<String> wrap(String value,float width,int size)throws IOException {
+
+        /** "Page i of n" at the foot of every page of a multi-page bill. */
+        void pageNumbers()throws IOException {
+            int total=document.getNumberOfPages();if(total<2)return;
+            for(int i=0;i<total;i++) {
+                try(var stream=new PDPageContentStream(document,document.getPage(i),PDPageContentStream.AppendMode.APPEND,true,true)) {
+                    out=stream;right(LEFT,RIGHT,22,"Page "+(i+1)+" of "+total,7,false,true);
+                }
+            }
+            out=null;
+        }
+
+        void ensure(float height)throws IOException {if(y-height<BOTTOM)start();}
+        void add(List<Ln> block,String text,float size,boolean bold,boolean muted,float width)throws IOException {
+            if(blank(text))return;
+            for(String paragraph:text.split("\\R"))if(!paragraph.isBlank())for(String line:wrap(paragraph.trim(),width,size))block.add(new Ln(line,size,bold,muted));
+        }
+        /** Phone and e-mail on one line when they fit, otherwise one line each. */
+        void contact(List<Ln> block,String phone,String email,float width)throws IOException {
+            String p=blank(phone)?null:"Phone: "+phone.trim(),e=blank(email)?null:"E-mail: "+email.trim();
+            if(p!=null&&e!=null&&width(p+"   |   "+e,8)<=width){add(block,p+"   |   "+e,8,false,false,width);return;}
+            add(block,p,8,false,false,width);add(block,e,8,false,false,width);
+        }
+        float height(List<Ln> block){float height=2*PAD+2;for(var line:block)height+=line.lead();return height;}
+        void draw(List<Ln> block,float x,float top)throws IOException {
+            float cursor=top-PAD;
+            for(var line:block){text(x,cursor-line.size()*0.95f,line.text(),line.size(),line.bold(),line.muted());cursor-=line.lead();}
+        }
+        void fill(float x,float y,float width,float height)throws IOException {
+            out.setNonStrokingColor(FILL);out.addRect(x,y,width,height);out.fill();out.setNonStrokingColor(0f);
+        }
+        void columns(float[] cols,float top,float bottom)throws IOException {float x=LEFT;for(int i=0;i<cols.length-1;i++){x+=cols[i];vertical(x,top,bottom);}}
+        void vertical(float x,float top,float bottom)throws IOException {out.moveTo(x,top);out.lineTo(x,bottom);}
+        void horizontal(float from,float to,float atY)throws IOException {out.moveTo(from,atY);out.lineTo(to,atY);}
+
+        List<String> wrap(String value,float width,float size)throws IOException {
             List<String> result=new ArrayList<>();String line="";
-            for(String word:clean(value).replace('\n',' ').replace('\r',' ').split(" ")) {
+            for(String word:clean(value==null?"":value).replace('\n',' ').replace('\r',' ').split(" ")) {
                 String next=line.isEmpty()?word:line+" "+word;
                 if(font.getStringWidth(next)/1000*size<=width){line=next;continue;}
                 if(!line.isEmpty())result.add(line);line="";
@@ -155,12 +369,33 @@ public class InvoicePdfRenderer {
             }
             if(!line.isEmpty())result.add(line);if(result.isEmpty())result.add("");return result;
         }
+        /** The text cut to one line of the given width, ending in an ellipsis when shortened. */
+        String fit(String value,float width,float size)throws IOException {
+            String text=clean(value==null?"":value);if(width(text,size)<=width)return text;
+            while(!text.isEmpty()&&width(text+"...",size)>width)text=text.substring(0,text.length()-1);
+            return text+"...";
+        }
+        float width(String value,float size)throws IOException {return font.getStringWidth(clean(value))/1000*size;}
+        boolean encodable(String value){try{font.encode(value);return true;}catch(Exception ex){return false;}}
         String clean(String value) {
             var result=new StringBuilder();value.codePoints().forEach(cp->{String ch=new String(Character.toChars(cp));try{font.encode(ch);result.append(ch);}catch(Exception ex){result.append(cp==10||cp==13?' ':'?');}});return result.toString();
         }
-        void text(float x,float y,String value,int size)throws IOException{out.beginText();out.setFont(font,size);out.newLineAtOffset(x,y);out.showText(clean(value));out.endText();}
-        void centered(float left,float right,float atY,String value,int size)throws IOException{String clean=clean(value);float width=font.getStringWidth(clean)/1000*size;text(left+(right-left-width)/2,atY,clean,size);}
-        void right(float left,float right,float atY,String value,int size)throws IOException{String clean=clean(value);float width=font.getStringWidth(clean)/1000*size;text(Math.max(left,right-width),atY,clean,size);}
+        /** Bold is the regular face filled and stroked, as only one font file ships with the app. */
+        void text(float x,float atY,String value,float size,boolean bold,boolean muted)throws IOException {
+            if(value==null||value.isEmpty())return;
+            out.saveGraphicsState();
+            if(muted){out.setNonStrokingColor(MUTED);out.setStrokingColor(MUTED);}
+            if(bold)out.setLineWidth(size*0.025f);
+            out.beginText();out.setFont(font,size);if(bold)out.setRenderingMode(RenderingMode.FILL_STROKE);
+            out.newLineAtOffset(x,atY);out.showText(clean(value));out.endText();
+            out.restoreGraphicsState();
+        }
+        void centered(float left,float right,float atY,String value,float size,boolean bold,boolean muted)throws IOException {
+            text(left+(right-left-width(value,size))/2,atY,value,size,bold,muted);
+        }
+        void right(float left,float right,float atY,String value,float size,boolean bold,boolean muted)throws IOException {
+            text(Math.max(left,right-width(value,size)),atY,value,size,bold,muted);
+        }
         void close()throws IOException{out.close();}
     }
 }

@@ -118,6 +118,9 @@ class CheckoutFlowTests {
         assertThat(invoice.paymentStatus()).isEqualTo("PAID");
         assertThat(invoice.deliveryAddress()).contains("Delivery Bangalore");
         assertThat(invoice.buyerAddress()).contains("Billing Chennai");
+        // Addresses without a phone fall back to the account phone; the bill-to e-mail is the account's.
+        assertThat(invoice.buyerPhone()).isEqualTo("9999999999");assertThat(invoice.shipToPhone()).isEqualTo("9999999999");
+        assertThat(invoice.buyerEmail()).isEqualTo(user.getEmail());assertThat(invoice.shipToName()).isEqualTo("Customer");
         assertThat(carts.getMyCart().totalItems()).isEqualTo(3); // Two added pieces plus the unselected product.
         assertThat(payments.findByOrderOrderIdOrderByCreatedDtDesc(order.orderId())).hasSize(1);
         assertThat(events.stream(OrderPlacedEvent.class).count()).isEqualTo(1);

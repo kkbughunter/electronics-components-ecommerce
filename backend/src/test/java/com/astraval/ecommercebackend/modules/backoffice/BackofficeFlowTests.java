@@ -157,7 +157,7 @@ class BackofficeFlowTests {
         assertThat(order.getTotalAmount()).isEqualByComparingTo("944");
         var snapshot=invoices.snapshot(order.getOrderId());byte[] pdf=renderer.render(snapshot);
         try(var document=Loader.loadPDF(pdf)) {
-            String text=new PDFTextStripper().getText(document);assertThat(text).contains("ESP32","944.00","Maker School","DEVELOPMENT");
+            String text=new PDFTextStripper().getText(document);assertThat(text).contains("ESP32","944.00","Maker School","DEVELOPMENT","Phone: 9999999998");
             java.nio.file.Files.createDirectories(java.nio.file.Path.of("build/samples"));java.nio.file.Files.write(java.nio.file.Path.of("build/samples/backoffice-bill.pdf"),pdf);
             javax.imageio.ImageIO.write(new org.apache.pdfbox.rendering.PDFRenderer(document).renderImageWithDPI(0,110),"png",java.nio.file.Path.of("build/samples/backoffice-bill.png").toFile());
         }
@@ -296,7 +296,7 @@ class BackofficeFlowTests {
         var lines=new ArrayList<TaxService.Input>();
         for(long i=1;i<=100;i++)lines.add(new TaxService.Input(i,"Long product description "+i+" Arduino development board", "8542","PCS",1,new BigDecimal("100"),new BigDecimal("100"),new BigDecimal("18"),BigDecimal.ONE));
         var quote=new TaxService().calculate(lines,BigDecimal.ZERO,"33","33");
-        var bill=new InvoiceService.Snapshot("VP/2627/001000","2026-11-13","ORD-1000",new InvoiceService.Seller("Seller","Chennai","33","33ABCDE1234F1Z5",null,null,"Declaration"),"Buyer","Buyer address",null,"33",quote,BigDecimal.ZERO,quote.total(),false,"PENDING","Delivery address");
+        var bill=new InvoiceService.Snapshot("VP/2627/001000","2026-11-13","ORD-1000",new InvoiceService.Seller("Seller","Chennai","33","33ABCDE1234F1Z5",null,null,"Declaration"),"Buyer","Buyer address",null,"33",quote,BigDecimal.ZERO,quote.total(),false,"PENDING","Delivery address",null,null,null,null);
         try(var pdf=Loader.loadPDF(renderer.render(bill))) {
             assertThat(pdf.getNumberOfPages()).isGreaterThan(2);String text=new PDFTextStripper().getText(pdf);
             assertThat(text).contains("description 100","11,800".replace(",",""));

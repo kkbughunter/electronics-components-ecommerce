@@ -63,8 +63,9 @@ public class BackofficeController {
     @GetMapping("/api/admin/products/{id}/vendor-price-history") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object vendorPrices(@PathVariable Long id){return ok(vendorPrices.findTop100ByProductIdOrderByIdDesc(id));}
     @GetMapping("/api/admin/products/{id}/profit-policy") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object profitPolicy(@PathVariable Long id){return ok(sales.profitPolicy(id));}
     @GetMapping("/api/orders/{id}/invoice.pdf") public ResponseEntity<byte[]> bill(@PathVariable Long id) {
-        orders.getOrderDetails(id);var snapshot=invoices.snapshot(id);
+        var order=orders.getOrderDetails(id);var snapshot=invoices.printable(id);
+        var dispatch=new InvoicePdfRenderer.Dispatch(order.courierName(),order.awbNumber());
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).header(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=\"invoice-"+id+".pdf\"")
-            .cacheControl(CacheControl.noStore()).body(pdf.render(snapshot));
+            .cacheControl(CacheControl.noStore()).body(pdf.render(snapshot,dispatch));
     }
 }
