@@ -77,13 +77,12 @@ class CheckoutFlowTests {
     }
     @AfterEach void clearAuth() { SecurityContextHolder.clearContext(); }
 
-    @Test void checkoutAllowsShippingOutsideIndiaWithUnrecognisedState() {
+    @Test void checkoutRejectsShippingAddressOutsideIndia() {
         var shipping = addresses.findById(user.getDefaultShippingAddressId()).orElseThrow();
-        shipping.setCountry("USA");
         shipping.setState("California");
         addresses.saveAndFlush(shipping);
-        var result = carts.checkout(new CheckoutCartRequest(List.of(product.getProductId()), PaymentGateway.RAZORPAY, null, ShippingMethod.ST_PROFESSIONAL_COURIER));
-        assertThat(result.status()).isEqualTo("PENDING");
+        var request = new CheckoutCartRequest(List.of(product.getProductId()), PaymentGateway.RAZORPAY, null, ShippingMethod.ST_PROFESSIONAL_COURIER);
+        assertThatThrownBy(() -> carts.checkout(request)).hasMessageContaining("valid state of India");
     }
 
     @Test void openingAbandoningAndRetryingPaymentPreservesCartStockAndOrderCounts() {

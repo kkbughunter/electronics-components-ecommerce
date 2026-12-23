@@ -119,6 +119,13 @@ public class OrderService {
         throw new BadRequestException("Complete payment through cart checkout before placing an order");
     }
 
+    private static void requireIndianState(String state, String addressLabel) {
+        if (com.astraval.ecommercebackend.modules.backoffice.company.States.code(state) == null) {
+            throw new BadRequestException("Please update your " + addressLabel
+                    + " address in My Account and choose a valid state of India before checking out");
+        }
+    }
+
     /** Build a quote without writing any order, invoice, stock movement or notification. */
     @Transactional
     public com.astraval.ecommercebackend.modules.checkout.CheckoutSnapshot prepareCheckout(
@@ -143,8 +150,11 @@ public class OrderService {
 
         var shipping = addressRepository.findByAddressIdAndUserUserIdAndIsActiveTrue(shippingAddressId, actorUserId)
                 .orElseThrow(() -> new BadRequestException("Default shipping address not found or inactive"));
-        addressRepository.findByAddressIdAndUserUserIdAndIsActiveTrue(billingAddressId, actorUserId)
+        var defaultBilling = addressRepository.findByAddressIdAndUserUserIdAndIsActiveTrue(billingAddressId, actorUserId)
                 .orElseThrow(() -> new BadRequestException("Default billing address not found or inactive"));
+        // Old addresses were typed freely: the customer must pick a real state of India before any order.
+        requireIndianState(shipping.getState(), "shipping");
+        requireIndianState(defaultBilling.getState(), "billing");
 
         Order order = new Order();
         order.setOrderNumber(generateTemporaryOrderNumber());
