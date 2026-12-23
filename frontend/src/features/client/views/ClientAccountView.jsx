@@ -4,6 +4,9 @@ import { getAuthMeta } from "../../../core/auth/session";
 import getApiErrorMessage from "../../../core/utils/apiError";
 import StoreFooter from "../components/StoreFooter";
 import ClientTopNav from "../components/ClientTopNav";
+import IndiaStateSelect from "../../../core/components/IndiaStateSelect";
+
+const FIXED_COUNTRY = "India";
 
 const emptyAddress = {
   addressId: null,
@@ -15,7 +18,7 @@ const emptyAddress = {
   city: "",
   district: "",
   state: "",
-  country: "India",
+  country: FIXED_COUNTRY,
   postalCode: "",
 };
 
@@ -143,25 +146,22 @@ const AddressForm = ({ title, value, onChange }) => (
         />
       </ProfileField>
       <ProfileField label="State">
-        <input
-          type="text"
+        <IndiaStateSelect
           name="state"
           value={value.state}
           onChange={onChange}
-          placeholder="State"
-          className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-          required
+          className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100"
         />
       </ProfileField>
       <ProfileField label="Country">
         <input
           type="text"
           name="country"
-          value={value.country}
-          onChange={onChange}
-          placeholder="Country"
-          className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-          required
+          value={FIXED_COUNTRY}
+          readOnly
+          tabIndex={-1}
+          aria-readonly="true"
+          className="h-10 w-full cursor-not-allowed rounded-lg border border-slate-300 bg-slate-100 px-3 text-sm text-slate-500 outline-none"
         />
       </ProfileField>
       <ProfileField label="Postal Code">
@@ -303,10 +303,12 @@ const ClientAccountView = () => {
         phoneNumber: profile.phoneNumber.trim(),
         billingAddress: {
           ...profile.billingAddress,
+          country: FIXED_COUNTRY,
           addressId: profile.billingAddress.addressId || null,
         },
         shippingAddress: {
           ...profile.shippingAddress,
+          country: FIXED_COUNTRY,
           addressId: profile.shippingAddress.addressId || null,
         },
       };

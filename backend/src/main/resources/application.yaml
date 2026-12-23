@@ -61,6 +61,13 @@ spring:
 server:
   port: ${SERVER_PORT:8080}
 
+csc:
+  api:
+    # countrystatecity.in (state list for address forms). Without a key the built-in GST state list is used.
+    base-url: ${CSC_API_BASE_URL:https://api.countrystatecity.in/v1}
+    key: ${CSC_API_KEY:}
+    timeout: ${CSC_API_TIMEOUT:5s}
+
 upload:
   image:
     max-files-per-request: ${IMAGE_MAX_FILES_PER_REQUEST:8}

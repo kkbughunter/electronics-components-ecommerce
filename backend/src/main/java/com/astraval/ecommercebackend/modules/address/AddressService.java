@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.astraval.ecommercebackend.common.exception.BadRequestException;
 import com.astraval.ecommercebackend.common.exception.ResourceNotFoundException;
 import com.astraval.ecommercebackend.common.util.SecurityUtil;
+import com.astraval.ecommercebackend.modules.backoffice.company.States;
 import com.astraval.ecommercebackend.modules.address.dto.AddressUpsertRequest;
 import com.astraval.ecommercebackend.modules.address.dto.AddressResponse;
 import com.astraval.ecommercebackend.modules.address.dto.CreateAddressRequest;
@@ -18,6 +19,9 @@ import com.astraval.ecommercebackend.modules.user.UserRepository;
 
 @Service
 public class AddressService {
+
+    /** Addresses are India-only; the country is never taken from the request. */
+    static final String COUNTRY_INDIA = "India";
 
     private final AddressRepository addressRepository;
     private final UserRepository userRepository;
@@ -186,8 +190,8 @@ public class AddressService {
         address.setLandmark(trimToNull(landmark));
         address.setCity(city.trim());
         address.setDistrict(trimToNull(district));
-        address.setState(state.trim());
-        address.setCountry(country.trim());
+        address.setState(normalizeIndianState(state));
+        address.setCountry(COUNTRY_INDIA);
         address.setPostalCode(postalCode.trim());
     }
 
@@ -197,6 +201,15 @@ public class AddressService {
         } catch (IllegalArgumentException ex) {
             throw new BadRequestException("Address type must be BILLING or SHIPPING");
         }
+    }
+
+    /** Accepts a state name from the list (or a known alias) and stores the canonical name, e.g. "Tamil Nadu". */
+    private String normalizeIndianState(String state) {
+        String code = States.code(state);
+        if (code == null) {
+            throw new BadRequestException("Choose a valid state of India");
+        }
+        return States.ALL.get(code);
     }
 
     private String trimToNull(String value) {

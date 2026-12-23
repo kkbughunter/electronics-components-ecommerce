@@ -49,7 +49,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/products/*/reviews").hasAnyRole("USER", "SUPER_ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/products/*/reviews").hasRole("USER")
                         .requestMatchers(HttpMethod.GET, "/api/products/**", "/api/categories/**", "/api/home-sliders/**", "/api/main-banners/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/elite-shopper/events", "/api/elite-shopper/events/**", "/api/innovation", "/api/innovation/**", "/api/our-products", "/api/our-products/**", "/api/seo/**", "/api/site-theme").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/elite-shopper/events", "/api/elite-shopper/events/**", "/api/innovation", "/api/innovation/**", "/api/our-products", "/api/our-products/**", "/api/seo/**", "/api/site-theme", "/api/locations/**").permitAll()
                         .requestMatchers("/api/products/**", "/api/categories/**").hasRole("SUPER_ADMIN")
                         .requestMatchers("/api/admin/orders", "/api/admin/orders/", "/api/admin/orders/*/status", "/api/admin/orders/*/status/",
                                 "/api/admin/orders/shipping-labels",
