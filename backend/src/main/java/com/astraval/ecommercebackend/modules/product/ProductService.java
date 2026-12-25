@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -85,14 +86,60 @@ public class ProductService {
         this(products,categories,security,uploads,uploadRepository,reviews,inventory,company,vendors,vendorPrices,null,null);
     }
 
+    /** Admin list. {@code sort} is a key of adminProductSort; blank keeps the newest-first order. */
     @Transactional(readOnly = true)
-    public ProductPageResponse getAllProducts(int page, int size, String query) {
+    public ProductPageResponse getAllProducts(int page, int size, String query, String sort, AdminProductFilter filter) {
         validatePageRequest(page, size);
         String normalizedQuery = normalizeSearchQuery(query);
         Page<Product> productPage = productRepository.searchAllProducts(
                 normalizedQuery,
-                PageRequest.of(page, size, PRODUCT_SORT));
+                filter,
+                PageRequest.of(page, size, adminProductSort(sort)));
         return toProductPageResponse(productPage);
+    }
+
+    /** Validates the admin list filters. Blank or "ALL" means not filtered. */
+    public static AdminProductFilter adminProductFilter(String status, String stock, Integer categoryId, BigDecimal gstPercentage,
+            BigDecimal minPrice, BigDecimal maxPrice, String tag) {
+        String normalizedStatus = filterValue(status, Set.of("ACTIVE", "INACTIVE"), "Unsupported status filter");
+        String normalizedStock = filterValue(stock, Set.of("IN", "OUT", "LOW"), "Unsupported stock filter");
+        String normalizedTag = filterValue(tag, Set.of("FLASH_SALES", "TRENDING_PRODUCTS", "NONE"), "Unsupported tag filter");
+        if (minPrice != null && minPrice.signum() < 0 || maxPrice != null && maxPrice.signum() < 0) {
+            throw new BadRequestException("Price filter cannot be negative");
+        }
+        if (minPrice != null && maxPrice != null && minPrice.compareTo(maxPrice) > 0) {
+            throw new BadRequestException("Minimum price cannot be more than maximum price");
+        }
+        if (gstPercentage != null && gstPercentage.signum() < 0) {
+            throw new BadRequestException("GST filter cannot be negative");
+        }
+        return new AdminProductFilter(normalizedStatus, normalizedStock, categoryId, gstPercentage, minPrice, maxPrice, normalizedTag);
+    }
+
+    private static String filterValue(String value, Set<String> allowed, String message) {
+        if (value == null || value.isBlank() || "ALL".equalsIgnoreCase(value.trim())) {
+            return null;
+        }
+        String normalized = value.trim().toUpperCase(Locale.ROOT);
+        if (!allowed.contains(normalized)) {
+            throw new BadRequestException(message);
+        }
+        return normalized;
+    }
+
+    private static Sort adminProductSort(String sort) {
+        if (sort == null || sort.isBlank()) {
+            return PRODUCT_SORT;
+        }
+        return switch (sort) {
+            case "stock_asc" -> Sort.by(Sort.Direction.ASC, "stockQuantity");
+            case "stock_desc" -> Sort.by(Sort.Direction.DESC, "stockQuantity");
+            case "price_asc" -> Sort.by(Sort.Direction.ASC, "price");
+            case "price_desc" -> Sort.by(Sort.Direction.DESC, "price");
+            case "gst_asc" -> Sort.by(Sort.Direction.ASC, "gstPercentage");
+            case "gst_desc" -> Sort.by(Sort.Direction.DESC, "gstPercentage");
+            default -> throw new BadRequestException("Unsupported product sort");
+        };
     }
 
     @Transactional(readOnly = true)

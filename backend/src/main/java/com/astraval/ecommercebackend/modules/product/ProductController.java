@@ -44,9 +44,18 @@ public class ProductController {
     public ResponseEntity<ApiResponse<ProductPageResponse>> getAllProducts(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
-            @RequestParam(required = false) String q) {
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String sort,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String stock,
+            @RequestParam(required = false) Integer categoryId,
+            @RequestParam(required = false) java.math.BigDecimal gst,
+            @RequestParam(required = false) java.math.BigDecimal minPrice,
+            @RequestParam(required = false) java.math.BigDecimal maxPrice,
+            @RequestParam(required = false) String tag) {
+        var filter = ProductService.adminProductFilter(status, stock, categoryId, gst, minPrice, maxPrice, tag);
         return ResponseEntity.ok(
-                ApiResponseFactory.ok(productService.getAllProducts(page, size, q), "Products fetched successfully"));
+                ApiResponseFactory.ok(productService.getAllProducts(page, size, q, sort, filter), "Products fetched successfully"));
     }
 
     @GetMapping("/api/products/active")

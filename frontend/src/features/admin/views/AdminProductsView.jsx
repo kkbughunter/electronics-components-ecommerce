@@ -9,6 +9,8 @@ import { hasAnyRole } from "../../../core/auth/session";
 import productApi from "../../../core/api/productApi";
 import getApiErrorMessage from "../../../core/utils/apiError";
 import useAdminDashboard from "../hooks/useAdminDashboard";
+import ProductFilterPanel from "../components/ProductFilterPanel";
+import { EMPTY_PRODUCT_FILTERS } from "../utils/productFilters";
 
 const AdminProductsView = ({ createInitiallyOpen = false }) => {
   const [isCreateOpen, setIsCreateOpen] = useState(createInitiallyOpen);
@@ -22,6 +24,8 @@ const AdminProductsView = ({ createInitiallyOpen = false }) => {
     isLoadingProducts,
     error,
     updateSearch,
+    updateSort,
+    applyProductFilters,
     goToPage,
     refreshProducts,
     categories,
@@ -66,6 +70,12 @@ const AdminProductsView = ({ createInitiallyOpen = false }) => {
       topActions={
         <div className="flex flex-wrap justify-end gap-2">
           {hasAnyRole(["SUPER_ADMIN"]) && <ProductTransfer onImported={refreshProducts} />}
+          <ProductFilterPanel
+            filters={filters}
+            categories={categories}
+            onApply={applyProductFilters}
+            onClear={() => applyProductFilters(EMPTY_PRODUCT_FILTERS)}
+          />
           <button
             type="button"
             onClick={refreshProducts}
@@ -99,6 +109,8 @@ const AdminProductsView = ({ createInitiallyOpen = false }) => {
         togglingProductId={togglingProductId}
         enableRowNavigation
         products={products}
+        sort={filters.sort}
+        onSortChange={updateSort}
         isLoading={isLoadingProducts}
         pageMeta={pageMeta}
         onPrev={() => goToPage(Math.max(pageMeta.page - 1, 0))}

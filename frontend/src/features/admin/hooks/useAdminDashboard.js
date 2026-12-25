@@ -4,11 +4,14 @@ import productApi from "../../../core/api/productApi";
 import getApiErrorMessage from "../../../core/utils/apiError";
 
 import { createProductWithImages } from "../utils/createProduct";
+import { EMPTY_PRODUCT_FILTERS, toProductQueryParams } from "../utils/productFilters";
 
 const initialFilters = {
   q: "",
   page: 0,
   size: 20,
+  sort: "",
+  ...EMPTY_PRODUCT_FILTERS,
 };
 
 const initialCreateForm = {
@@ -67,7 +70,7 @@ const useAdminDashboard = () => {
     setError("");
 
     try {
-      const response = await productApi.getAdminProducts(nextFilters);
+      const response = await productApi.getAdminProducts(toProductQueryParams(nextFilters));
       const pageData = response?.data?.data || {};
       setProducts(pageData.content || []);
       setPageMeta({
@@ -135,6 +138,22 @@ const useAdminDashboard = () => {
     setFilters((prev) => ({
       ...prev,
       q,
+      page: 0,
+    }));
+  };
+
+  const applyProductFilters = (nextFilters) => {
+    setFilters((prev) => ({
+      ...prev,
+      ...nextFilters,
+      page: 0,
+    }));
+  };
+
+  const updateSort = (sort) => {
+    setFilters((prev) => ({
+      ...prev,
+      sort,
       page: 0,
     }));
   };
@@ -406,6 +425,8 @@ const useAdminDashboard = () => {
     error,
     success,
     updateSearch,
+    updateSort,
+    applyProductFilters,
     goToPage,
     refreshProducts,
     handleCreateFormChange,

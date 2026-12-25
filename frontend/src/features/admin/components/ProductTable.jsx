@@ -31,8 +31,23 @@ const getTagBadgeClass = (tag) => {
   return "bg-slate-100 text-slate-600";
 };
 
+const PRODUCT_SORT_OPTIONS = [
+  { value: "", label: "Newest first" },
+  { value: "stock_asc", label: "Stock: low to high" },
+  { value: "stock_desc", label: "Stock: high to low" },
+  { value: "price_asc", label: "Price: low to high" },
+  { value: "price_desc", label: "Price: high to low" },
+  { value: "gst_asc", label: "GST: low to high" },
+  { value: "gst_desc", label: "GST: high to low" },
+];
+
+/** Shown on the admin list as a zero-padded SKU, e.g. product 10 -> SKU 0010. */
+const formatProductSku = (productId) => `SKU ${String(productId).padStart(4, "0")}`;
+
 const ProductTable = ({
   products,
+  sort = "",
+  onSortChange = null,
   isLoading,
   pageMeta,
   onPrev,
@@ -89,6 +104,22 @@ const ProductTable = ({
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold text-slate-900">Product List</h2>
         <div className="flex flex-wrap items-center justify-end gap-2">
+          {onSortChange ? (
+            <label className="flex items-center gap-2 text-xs text-slate-600 sm:text-sm">
+              Sort by
+              <select
+                value={sort}
+                onChange={(event) => onSortChange(event.target.value)}
+                className="h-9 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-700 outline-none focus:border-violet-500"
+              >
+                {PRODUCT_SORT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <p className="text-xs text-slate-600 sm:text-sm">
             Page {pageMeta.page + 1} of {Math.max(pageMeta.totalPages, 1)} | Total {pageMeta.totalElements}
           </p>
@@ -160,7 +191,7 @@ const ProductTable = ({
                     >
                       {product.description || "-"}
                     </p>
-                    <p className="text-xs text-slate-500">ID #{product.productId}</p>
+                    <p className="text-xs text-slate-500">{formatProductSku(product.productId)}</p>
                   </td>
                   <td className="py-3 pr-3">{product.categoryName || "-"}</td>
                   <td className="py-3 pr-3">

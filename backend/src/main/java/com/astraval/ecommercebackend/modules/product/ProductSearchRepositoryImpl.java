@@ -1,5 +1,6 @@
 package com.astraval.ecommercebackend.modules.product;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
@@ -39,30 +40,34 @@ public class ProductSearchRepositoryImpl implements ProductSearchRepository {
     }
 
     @Override public Page<Product> searchActiveProducts(String query, Pageable pageable) {
-        return search(query, null, true, false, pageable);
+        return search(query, null, true, false, null, pageable);
     }
 
     /** The admin Products page: Our Products variants are managed on their own page, so they are left out here. */
     @Override public Page<Product> searchAllProducts(String query, Pageable pageable) {
-        return search(query, null, false, true, pageable);
+        return search(query, null, false, true, null, pageable);
+    }
+
+    @Override public Page<Product> searchAllProducts(String query, AdminProductFilter filter, Pageable pageable) {
+        return search(query, null, false, true, filter, pageable);
     }
 
     @Override public Page<Product> searchProductsByCategory(Integer categoryId, String query, Pageable pageable) {
-        return search(query, categoryId, false, false, pageable);
+        return search(query, categoryId, false, false, null, pageable);
     }
 
     @Override public Page<Product> searchActiveProductsByCategory(Integer categoryId, String query, Pageable pageable) {
-        return search(query, categoryId, true, false, pageable);
+        return search(query, categoryId, true, false, null, pageable);
     }
 
-    private Page<Product> search(String text, Integer categoryId, boolean activeOnly, boolean hideOurProducts, Pageable pageable) {
+    private Page<Product> search(String text, Integer categoryId, boolean activeOnly, boolean hideOurProducts, AdminProductFilter filter, Pageable pageable) {
         Search query = parse(text);
         if (!query.browse() && query.compact().isEmpty()) return Page.empty(pageable);
 
         // Decide fallback against the WHOLE filtered result set, not just the requested page.
-        long total = count(query, categoryId, activeOnly, hideOurProducts, false);
+        long total = count(query, categoryId, activeOnly, hideOurProducts, filter, false);
         boolean fuzzy = total == 0 && query.terms().stream().anyMatch(term -> !term.typoRegex().isEmpty());
-        if (fuzzy) total = count(query, categoryId, activeOnly, hideOurProducts, true);
+        if (fuzzy) total = count(query, categoryId, activeOnly, hideOurProducts, filter, true);
         if (total == 0 || (pageable.isPaged() && pageable.getOffset() >= total)) {
             return new PageImpl<>(List.of(), pageable, total);
         }
@@ -71,7 +76,7 @@ public class ProductSearchRepositoryImpl implements ProductSearchRepository {
         var select = cb.createQuery(Product.class);
         Root<Product> product = select.from(Product.class);
         Fields fields = query.browse() ? null : fields(product, cb);
-        select.select(product).where(where(select, query, fields, product, cb, categoryId, activeOnly, hideOurProducts, fuzzy));
+        select.select(product).where(where(select, query, fields, product, cb, categoryId, activeOnly, hideOurProducts, filter, fuzzy));
         var order = new ArrayList<jakarta.persistence.criteria.Order>();
         if (fields != null) order.add(cb.asc(rank(query, fields, cb, fuzzy)));
         order.addAll(QueryUtils.toOrders(pageable.getSort(), product, cb));
@@ -86,17 +91,17 @@ public class ProductSearchRepositoryImpl implements ProductSearchRepository {
         return new PageImpl<>(result.getResultList(), pageable, total);
     }
 
-    private long count(Search query, Integer categoryId, boolean activeOnly, boolean hideOurProducts, boolean fuzzy) {
+    private long count(Search query, Integer categoryId, boolean activeOnly, boolean hideOurProducts, AdminProductFilter filter, boolean fuzzy) {
         CriteriaBuilder cb = entityManager.getCriteriaBuilder();
         var count = cb.createQuery(Long.class);
         Root<Product> product = count.from(Product.class);
         Fields fields = query.browse() ? null : fields(product, cb);
-        count.select(cb.count(product)).where(where(count, query, fields, product, cb, categoryId, activeOnly, hideOurProducts, fuzzy));
+        count.select(cb.count(product)).where(where(count, query, fields, product, cb, categoryId, activeOnly, hideOurProducts, filter, fuzzy));
         return entityManager.createQuery(count).getSingleResult();
     }
 
     private Predicate where(AbstractQuery<?> criteria, Search query, Fields fields, Root<Product> product, CriteriaBuilder cb,
-            Integer categoryId, boolean activeOnly, boolean hideOurProducts, boolean fuzzy) {
+            Integer categoryId, boolean activeOnly, boolean hideOurProducts, AdminProductFilter filter, boolean fuzzy) {
         List<Predicate> conditions = new ArrayList<>();
         if (activeOnly) {
             conditions.add(cb.isTrue(product.get("isActive")));
@@ -109,12 +114,36 @@ public class ProductSearchRepositoryImpl implements ProductSearchRepository {
             conditions.add(cb.not(product.get("productId").in(ourProductIds)));
         }
         if (categoryId != null) conditions.add(cb.equal(product.get("category").get("categoryId"), categoryId));
+        if (filter != null) addAdminFilters(conditions, filter, product, cb);
         if (!query.browse()) {
             Predicate compact = containsAny(fields.all(), query.compact(), cb);
             Predicate terms = matchTerms(query.terms(), fields.all(), cb, fuzzy, false);
             conditions.add(cb.or(compact, terms));
         }
         return cb.and(conditions.toArray(Predicate[]::new));
+    }
+
+    private static void addAdminFilters(List<Predicate> conditions, AdminProductFilter filter, Root<Product> product, CriteriaBuilder cb) {
+        if (filter.status() != null) {
+            conditions.add("ACTIVE".equals(filter.status()) ? cb.isTrue(product.get("isActive")) : cb.isFalse(product.get("isActive")));
+        }
+        if (filter.stock() != null) {
+            Expression<Integer> stock = product.get("stockQuantity");
+            conditions.add(switch (filter.stock()) {
+                case "OUT" -> cb.lessThanOrEqualTo(stock, 0);
+                case "LOW" -> cb.and(cb.greaterThan(stock, 0), cb.lessThanOrEqualTo(stock, AdminProductFilter.LOW_STOCK_LIMIT));
+                default -> cb.greaterThan(stock, 0);
+            });
+        }
+        if (filter.categoryId() != null) conditions.add(cb.equal(product.get("category").get("categoryId"), filter.categoryId()));
+        if (filter.gstPercentage() != null) conditions.add(cb.equal(product.get("gstPercentage"), filter.gstPercentage()));
+        if (filter.minPrice() != null) conditions.add(cb.greaterThanOrEqualTo(product.<BigDecimal>get("price"), filter.minPrice()));
+        if (filter.maxPrice() != null) conditions.add(cb.lessThanOrEqualTo(product.<BigDecimal>get("price"), filter.maxPrice()));
+        if (filter.tag() != null) {
+            conditions.add("NONE".equals(filter.tag())
+                    ? cb.isNull(product.get("productTag"))
+                    : cb.equal(product.get("productTag"), ProductTag.valueOf(filter.tag())));
+        }
     }
 
     private Expression<Integer> rank(Search query, Fields fields, CriteriaBuilder cb, boolean fuzzy) {
