@@ -80,6 +80,7 @@ public class OrderService {
     private final InvoiceService invoices;
     private final ObjectMapper json;
     private final DeliveryPricingService deliveryPricing;
+    private final com.astraval.ecommercebackend.modules.payment.PaymentTransactionRepository paymentTransactions;
 
     @Autowired public OrderService(
             OrderRepository orderRepository,
@@ -90,7 +91,9 @@ public class OrderService {
             AddressRepository addressRepository,
             SecurityUtil securityUtil,
             ApplicationEventPublisher events, InventoryService inventory, CompanyService company,
-            TaxService taxes, InvoiceService invoices, ObjectMapper json, DeliveryPricingService deliveryPricing) {
+            TaxService taxes, InvoiceService invoices, ObjectMapper json, DeliveryPricingService deliveryPricing,
+            com.astraval.ecommercebackend.modules.payment.PaymentTransactionRepository paymentTransactions) {
+        this.paymentTransactions = paymentTransactions;
         this.orderRepository = orderRepository;
         this.orderTrackingEventRepository = orderTrackingEventRepository;
         this.productRepository = productRepository;
@@ -106,7 +109,7 @@ public class OrderService {
     OrderService(OrderRepository orderRepository,OrderTrackingEventRepository tracking,ProductRepository products,UserRepository users,
             CustomerRepository customers,AddressRepository addresses,SecurityUtil security,ApplicationEventPublisher events,
             InventoryService inventory,CompanyService company,TaxService taxes,InvoiceService invoices,ObjectMapper json) {
-        this(orderRepository,tracking,products,users,customers,addresses,security,events,inventory,company,taxes,invoices,json,null);
+        this(orderRepository,tracking,products,users,customers,addresses,security,events,inventory,company,taxes,invoices,json,null,null);
     }
 
     @Transactional
@@ -631,7 +634,28 @@ public class OrderService {
                 order.getCouponGlobalUsageLimit(), order.getCouponPerCustomerUsageLimit(),
                 order.getShippingMethod(), order.getCourier(),
                 order.getCourier() == null ? null : order.getCourier().label(), order.getAwbNumber(),
-                order.getCourier() == null ? null : order.getCourier().trackingUrl());
+                order.getCourier() == null ? null : order.getCourier().trackingUrl(),
+                order.getItems().stream().mapToInt(item -> item.getQuantity() == null ? 0 : item.getQuantity()).sum(),
+                paymentSummary(order.getOrderId()));
+    }
+
+    /** Prefers the latest successful attempt; falls back to the latest attempt of any status. */
+    private OrderDetailResponse.PaymentSummary paymentSummary(Long orderId) {
+        var attempts = paymentTransactions.findByOrderOrderIdOrderByCreatedDtDesc(orderId);
+        if (attempts.isEmpty()) return null;
+        var paid = java.util.Set.of(
+                com.astraval.ecommercebackend.modules.payment.PaymentTransactionStatus.SUCCESS,
+                com.astraval.ecommercebackend.modules.payment.PaymentTransactionStatus.AUTHORIZED,
+                com.astraval.ecommercebackend.modules.payment.PaymentTransactionStatus.CAPTURED,
+                com.astraval.ecommercebackend.modules.payment.PaymentTransactionStatus.PAID);
+        var chosen = attempts.stream().filter(t -> paid.contains(t.getStatus())).findFirst().orElse(attempts.get(0));
+        return new OrderDetailResponse.PaymentSummary(
+                chosen.getGateway() == null ? null : chosen.getGateway().name(),
+                chosen.getStatus() == null ? null : chosen.getStatus().name(),
+                chosen.getGatewayPaymentId(),
+                chosen.getAmount(),
+                chosen.getGatewayFee(),
+                chosen.getGatewayFeeGst());
     }
 
     private TaxService.Quote taxSnapshot(Order order) {

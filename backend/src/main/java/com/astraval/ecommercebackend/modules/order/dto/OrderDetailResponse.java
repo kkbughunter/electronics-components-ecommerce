@@ -41,5 +41,14 @@ public record OrderDetailResponse(
         BigDecimal couponMinimumSubtotal, Integer couponGlobalUsageLimit, Integer couponPerCustomerUsageLimit,
         com.astraval.ecommercebackend.modules.checkout.ShippingMethod shippingMethod,
         /** Shipment details, null until the order is handed to a courier. */
-        com.astraval.ecommercebackend.modules.order.Courier courier, String courierName, String awbNumber, String trackingUrl) {
+        com.astraval.ecommercebackend.modules.order.Courier courier, String courierName, String awbNumber, String trackingUrl,
+        /** Total pieces across all lines. */
+        int totalQuantity,
+        /** Latest payment attempt for the order; null when no payment was started. */
+        PaymentSummary payment) {
+
+    /** Gateway charges come from the payment transaction, not from the order. Fees are null until the gateway reports them. */
+    public record PaymentSummary(String gateway, String status, String gatewayPaymentId,
+            BigDecimal amount, BigDecimal gatewayFee, BigDecimal gatewayFeeGst) {
+    }
 }
