@@ -21,8 +21,6 @@ const productApi = {
     apiClient.put(`${ENDPOINTS.PRODUCTS.UPDATE}/${productId}`, data),
   getProductDetails: (productId) =>
     apiClient.get(`${ENDPOINTS.PRODUCTS.DETAILS}/${productId}/details`),
-  getExternalOffers: (productId) =>
-    apiClient.get(`/products/${productId}/external-offers`),
   getAdminExternalOffers: (productId) =>
     apiClient.get(`/admin/products/${productId}/external-offers`),
   createExternalOffer: (productId, data) =>

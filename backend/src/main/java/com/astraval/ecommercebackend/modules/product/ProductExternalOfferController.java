@@ -24,13 +24,9 @@ public class ProductExternalOfferController {
         this.service = service;
     }
 
-    @GetMapping("/api/products/{productId}/external-offers")
-    public ResponseEntity<ApiResponse<List<ProductExternalOfferService.View>>> publicOffers(@PathVariable Long productId) {
-        return ResponseEntity.ok(ApiResponseFactory.ok(service.publicOffers(productId), "External offers fetched successfully"));
-    }
-
+    /** Internal price reference only: there is no customer-facing endpoint. Admins can read; only super admins write. */
     @GetMapping("/api/admin/products/{productId}/external-offers")
-    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<List<ProductExternalOfferService.View>>> adminOffers(@PathVariable Long productId) {
         return ResponseEntity.ok(ApiResponseFactory.ok(service.adminOffers(productId), "External offers fetched successfully"));
     }

@@ -1232,11 +1232,13 @@ const ProductDetailView = ({ initialEditMode = false }) => {
                 </div>
 
                 {purchasePanel}
-                <ProductExternalOffers
-                  key={product.productId}
-                  productId={product.productId}
-                  isSuperAdmin={authenticated && hasAnyRole(["SUPER_ADMIN"])}
-                />
+                {isAdmin && (
+                  <ProductExternalOffers
+                    key={product.productId}
+                    productId={product.productId}
+                    canEdit={authenticated && hasAnyRole(["SUPER_ADMIN"])}
+                  />
+                )}
                 {product.description && (
                   <div className="store-detail-description lg:py-5! lg:[&>h2]:mb-3! lg:[&>h2]:text-base! lg:[&>p]:text-sm! lg:[&>p]:leading-7!">
                     <h2>About this component</h2>

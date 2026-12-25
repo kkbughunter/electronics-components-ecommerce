@@ -10,7 +10,9 @@ const money = (value) => new Intl.NumberFormat("en-IN", {
   maximumFractionDigits: 2,
 }).format(Number(value || 0));
 
-const ProductExternalOffers = ({ productId, isSuperAdmin = false }) => {
+// Internal price reference for admins only; customers never see or fetch these offers.
+// Admins read it; super admins can also edit it (canEdit).
+const ProductExternalOffers = ({ productId, canEdit = false }) => {
   const [offers, setOffers] = useState([]);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
@@ -25,9 +27,7 @@ const ProductExternalOffers = ({ productId, isSuperAdmin = false }) => {
     setLoading(true);
     setError("");
     try {
-      const response = isSuperAdmin
-        ? await productApi.getAdminExternalOffers(productId)
-        : await productApi.getExternalOffers(productId);
+      const response = await productApi.getAdminExternalOffers(productId);
       if (currentRequest === requestId.current) {
         setOffers(Array.isArray(response?.data?.data) ? response.data.data : []);
       }
@@ -38,7 +38,7 @@ const ProductExternalOffers = ({ productId, isSuperAdmin = false }) => {
     } finally {
       if (currentRequest === requestId.current) setLoading(false);
     }
-  }, [isSuperAdmin, productId]);
+  }, [productId]);
 
   useEffect(() => {
     const timer = window.setTimeout(loadOffers, 0);
@@ -101,14 +101,14 @@ const ProductExternalOffers = ({ productId, isSuperAdmin = false }) => {
     }
   };
 
-  if (!isSuperAdmin && !loading && offers.length === 0 && !error) return null;
+  if (!canEdit && !loading && offers.length === 0 && !error) return null;
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5" aria-labelledby="external-offers-title">
       <div className="mb-3 flex items-center justify-between gap-3">
         <div>
-          <h2 id="external-offers-title" className="text-base font-bold text-slate-900">Compare prices on other websites</h2>
-          <p className="mt-0.5 text-xs text-slate-500">Open another store to check its latest listed price.</p>
+          <h2 id="external-offers-title" className="text-base font-bold text-slate-900">Other store prices (internal reference)</h2>
+          <p className="mt-0.5 text-xs text-slate-500">Visible to admins only. Use it to check our price against other stores. Customers do not see this.</p>
         </div>
         {loading && <span className="text-xs text-slate-500">Loading...</span>}
       </div>
@@ -128,7 +128,7 @@ const ProductExternalOffers = ({ productId, isSuperAdmin = false }) => {
                 {offer.note && <p className="text-xs text-slate-500">{offer.note}</p>}
               </div>
               <div className="flex items-center gap-2">
-                {isSuperAdmin && (
+                {canEdit && (
                   <>
                     <button type="button" onClick={() => editOffer(offer)} disabled={saving} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Edit</button>
                     <button type="button" onClick={() => remove(offer)} disabled={saving} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">Delete</button>
@@ -141,7 +141,7 @@ const ProductExternalOffers = ({ productId, isSuperAdmin = false }) => {
         </div>
       )}
 
-      {isSuperAdmin && (
+      {canEdit && (
         <form onSubmit={submit} className="mt-4 grid gap-3 border-t border-slate-200 pt-4 sm:grid-cols-2">
           <label className="text-xs font-semibold text-slate-700">Website / store name
             <input name="storeName" value={form.storeName} onChange={updateField} required maxLength={100} placeholder="Amazon" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal" />

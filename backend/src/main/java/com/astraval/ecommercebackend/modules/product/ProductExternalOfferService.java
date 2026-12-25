@@ -28,15 +28,6 @@ public class ProductExternalOfferService {
             String note, boolean active, LocalDateTime updatedAt) {}
 
     @Transactional(readOnly = true)
-    public List<View> publicOffers(Long productId) {
-        var product = productId == null ? null : products.findById(productId).orElse(null);
-        if (product == null || !Boolean.TRUE.equals(product.getIsActive())) {
-            throw new ResourceNotFoundException("Product not found");
-        }
-        return offers.findByProductIdAndActiveTrueOrderByPriceAscIdAsc(productId).stream().map(this::view).toList();
-    }
-
-    @Transactional(readOnly = true)
     public List<View> adminOffers(Long productId) {
         requireProduct(productId);
         return offers.findByProductIdOrderByPriceAscIdAsc(productId).stream().map(this::view).toList();
