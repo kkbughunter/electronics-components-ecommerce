@@ -7,5 +7,6 @@ public record CategoryResponse(
         String parentCategoryName,
         String categoryImageUrl,
         long productCount,
-        boolean canDelete) {
+        boolean canDelete,
+        Integer pinOrder) {
 }

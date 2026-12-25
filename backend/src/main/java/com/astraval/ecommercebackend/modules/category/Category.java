@@ -31,6 +31,10 @@ public class Category {
     @Column(name = "category_name", length = 100, nullable = false)
     private String categoryName;
 
+    /** 1-based position among pinned categories; null when not pinned. Pinned categories lead the storefront. */
+    @Column(name = "pin_order")
+    private Integer pinOrder;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "parent_category_id")
     private Category parentCategory;

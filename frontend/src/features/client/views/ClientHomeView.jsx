@@ -109,12 +109,16 @@ export default function ClientHomeView() {
     return () => { active = false; };
   }, [filtered, isSearchPage]);
 
+  // Pinned categories' product rails come first, in pin order; other rails keep their order.
+  const pinRank = new Map(categories.filter(item => item.pinOrder != null).map(item => [String(item.categoryId), item.pinOrder]));
   const collections = Object.values(products.reduce((groups, product) => {
     const key = product.categoryId || product.categoryName || 'components';
     if (!groups[key]) groups[key] = { title: product.categoryName || 'Explore components', categoryId: product.categoryId, products: [] };
     groups[key].products.push(product);
     return groups;
-  }, {})).slice(0, 2);
+  }, {}))
+    .sort((a, b) => (pinRank.get(String(a.categoryId)) ?? Infinity) - (pinRank.get(String(b.categoryId)) ?? Infinity))
+    .slice(0, 2);
   const collectionRow = index => {
     const collection = collections[index];
     if (filtered || isSearchPage || isLoading || error || !collection) return null;

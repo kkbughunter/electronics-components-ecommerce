@@ -1,6 +1,11 @@
 package com.astraval.ecommercebackend.modules.category;
 
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.web.multipart.MultipartFile;
 import com.astraval.ecommercebackend.modules.product.ProductRepository;
 import com.astraval.ecommercebackend.modules.upload.SingleImageService;
@@ -18,6 +23,8 @@ import com.astraval.ecommercebackend.modules.category.dto.CreateCategoryRequest;
 public class CategoryService {
 
     private static final Sort CATEGORY_SORT = Sort.by(Sort.Direction.ASC, "categoryName");
+    /** Pinned categories first in pin order; unpinned keep the name order because the sort is stable. */
+    private static final Comparator<Category> PIN_FIRST = Comparator.comparing(Category::getPinOrder, Comparator.nullsLast(Comparator.naturalOrder()));
 
     private final CategoryRepository categoryRepository;
 
@@ -32,8 +39,33 @@ public class CategoryService {
     @Transactional(readOnly = true)
     public List<CategoryResponse> getAllCategories() {
         return categoryRepository.findAll(CATEGORY_SORT).stream()
+                .sorted(PIN_FIRST)
                 .map(this::toCategoryResponse)
                 .toList();
+    }
+
+    /** Replaces the pinned list. The order of categoryIds is the storefront order; anything not listed is unpinned. */
+    @Transactional
+    public List<CategoryResponse> setPinnedCategories(List<Integer> categoryIds) {
+        List<Integer> ids = categoryIds == null ? List.of() : categoryIds;
+        if (new HashSet<>(ids).size() != ids.size()) {
+            throw new BadRequestException("A category can be pinned only once");
+        }
+        Map<Integer, Category> requested = categoryRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(Category::getCategoryId, Function.identity()));
+        if (requested.size() != ids.size()) {
+            throw new BadRequestException("Category not found");
+        }
+        for (Category pinned : categoryRepository.findByPinOrderIsNotNull()) {
+            if (!ids.contains(pinned.getCategoryId())) {
+                pinned.setPinOrder(null);
+            }
+        }
+        for (int i = 0; i < ids.size(); i++) {
+            requested.get(ids.get(i)).setPinOrder(i + 1);
+        }
+        categoryRepository.flush();
+        return getAllCategories();
     }
 
     @Transactional
@@ -116,6 +148,7 @@ public class CategoryService {
                 parentCategory != null ? parentCategory.getCategoryId() : null,
                 parentCategory != null ? parentCategory.getCategoryName() : null,
                 category.getCategoryImageUrl(), count,
-                count == 0 && !categoryRepository.existsByParentCategoryCategoryId(category.getCategoryId()));
+                count == 0 && !categoryRepository.existsByParentCategoryCategoryId(category.getCategoryId()),
+                category.getPinOrder());
     }
 }

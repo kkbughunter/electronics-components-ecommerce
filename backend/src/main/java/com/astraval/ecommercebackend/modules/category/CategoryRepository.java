@@ -1,5 +1,6 @@
 package com.astraval.ecommercebackend.modules.category;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -15,6 +16,8 @@ public interface CategoryRepository extends JpaRepository<Category, Integer> {
     boolean existsByCategoryNameIgnoreCaseAndCategoryIdNot(String name, Integer id);
 
     Optional<Category> findByCategoryName(String categoryName);
+
+    List<Category> findByPinOrderIsNotNull();
     boolean existsByCategoryNameIgnoreCase(String categoryName);
 
     @Query("""

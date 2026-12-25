@@ -124,13 +124,14 @@ const MENU_ICON = "M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z";
 const STORE_ICON = "M4 4h16l1 5a3 3 0 0 1-2 2.83V20H5v-8.17A3 3 0 0 1 3 9l1-5zm3 9v5h10v-5H7z";
 // Most-used pages for the bottom tab bar on phones and tablets, by role.
 const TAB_KEYS = {
-  SUPER_ADMIN: ["dashboard", "orders", "products", "manualSale"],
+  SUPER_ADMIN: ["dashboard", "orders", "products", "customers"],
   ADMIN: ["orders", "manualSale", "customers"],
 };
 const TAB_LABELS = { manualSale: "Sales", dashboard: "Home" };
 
 const filterNavGroupsByRole = (roles) => {
-  if (roles?.includes("SUPER_ADMIN")) return NAV_GROUPS;
+  // Super admins reach offline sales from the Sales tab on the dashboard and direct links; ADMIN keeps it in the menu.
+  if (roles?.includes("SUPER_ADMIN")) return NAV_GROUPS.map((group) => ({ ...group, items: group.items.filter((item) => item.key !== "manualSale") }));
   if (!roles?.includes("ADMIN")) return [];
   return NAV_GROUPS.map((group) => ({
     ...group,

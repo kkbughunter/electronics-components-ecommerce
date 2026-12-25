@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -16,6 +17,7 @@ import com.astraval.ecommercebackend.common.util.ApiResponse;
 import com.astraval.ecommercebackend.common.util.ApiResponseFactory;
 import com.astraval.ecommercebackend.modules.customer.dto.CustomerListResponse;
 import com.astraval.ecommercebackend.modules.customer.dto.CustomerResponse;
+import com.astraval.ecommercebackend.modules.customer.dto.NewUsersChartResponse;
 import com.astraval.ecommercebackend.modules.customer.dto.UpdateCustomerRequest;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -40,6 +42,20 @@ public class CustomerController {
     public ResponseEntity<ApiResponse<List<CustomerListResponse>>> listCustomers() {
         List<CustomerListResponse> response = customerService.listAllCustomers();
         return ResponseEntity.ok(ApiResponseFactory.ok(response, "Customers fetched successfully"));
+    }
+
+    @GetMapping("/analytics/new-users")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @Operation(summary = "New customers per month", description = "Registrations for the last 12 months, for the admin graph.")
+    public ResponseEntity<ApiResponse<NewUsersChartResponse>> newUsersChart() {
+        return ResponseEntity.ok(ApiResponseFactory.ok(customerService.newUsersChart(), "New users fetched successfully"));
+    }
+
+    @GetMapping("/search")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @Operation(summary = "Search customers", description = "Matches name, phone number or email. Returns at most 50 customers.")
+    public ResponseEntity<ApiResponse<List<CustomerListResponse>>> searchCustomers(@RequestParam(required = false) String q) {
+        return ResponseEntity.ok(ApiResponseFactory.ok(customerService.searchCustomers(q), "Customers fetched successfully"));
     }
 
     @GetMapping("/me")

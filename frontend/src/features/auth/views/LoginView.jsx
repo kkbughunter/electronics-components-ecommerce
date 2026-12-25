@@ -59,7 +59,35 @@ const PasswordInput = ({ visible, onToggle, label, ...inputProps }) => (
   </div>
 );
 
+const TERMS_ERROR = "Please accept the Terms of Use and Privacy Policy to continue.";
+
+// Checked by default; sign-in and registration are blocked until it is checked.
+const TermsCheckbox = ({ checked, onChange }) => (
+  <label className="flex items-start gap-2 text-xs leading-relaxed text-slate-600">
+    <input
+      type="checkbox"
+      name="acceptTerms"
+      checked={checked}
+      onChange={(event) => onChange(event.target.checked)}
+      className="mt-0.5 h-4 w-4 cursor-pointer accent-violet-600"
+    />
+    <span>
+      I agree to the{" "}
+      <Link to="/legal/terms" className="underline">
+        Terms of Use
+      </Link>{" "}
+      and{" "}
+      <Link to="/legal/privacy" className="underline">
+        Privacy Policy
+      </Link>
+      .
+    </span>
+  </label>
+);
+
 const LoginView = () => {
+  const [acceptedTerms, setAcceptedTerms] = useState(true);
+  const [termsError, setTermsError] = useState("");
   const [passwordVisibility, setPasswordVisibility] = useState({
     login: false,
     register: false,
@@ -84,6 +112,33 @@ const LoginView = () => {
     handleResendOtp,
   } = useLogin();
 
+  const requireTerms = (submit) => (event) => {
+    if (!acceptedTerms) {
+      event.preventDefault();
+      setTermsError(TERMS_ERROR);
+      return;
+    }
+    setTermsError("");
+    submit(event);
+  };
+
+  const handleGoogleCredential = (...args) => {
+    if (!acceptedTerms) {
+      setTermsError(TERMS_ERROR);
+      return;
+    }
+    setTermsError("");
+    handleGoogleLogin(...args);
+  };
+
+  // Checkbox and its error, placed just above the submit button.
+  const termsBlock = (
+    <div className="space-y-1">
+      <TermsCheckbox checked={acceptedTerms} onChange={(value) => { setAcceptedTerms(value); if (value) setTermsError(""); }} />
+      {termsError && <p role="alert" className="text-xs text-red-600">{termsError}</p>}
+    </div>
+  );
+
   return (
     <main className="storefront">
       <ClientTopNav />
@@ -105,9 +160,9 @@ const LoginView = () => {
               </h1>
               
 
-              {mode !== "verify" && <GoogleLoginButton onCredential={handleGoogleLogin} disabled={isLoading} />}
+              {mode !== "verify" && <GoogleLoginButton onCredential={handleGoogleCredential} disabled={isLoading} />}
               {mode === "login" ? (
-                <form className="space-y-4" onSubmit={handleLoginSubmit}>
+                <form className="space-y-4" onSubmit={requireTerms(handleLoginSubmit)}>
                   <div>
                     <label
                       htmlFor="email"
@@ -148,6 +203,7 @@ const LoginView = () => {
                     <p className="text-sm text-emerald-600">{success}</p>
                   )}
 
+                  {termsBlock}
                   <button
                     type="submit"
                     disabled={isLoading}
@@ -157,7 +213,7 @@ const LoginView = () => {
                   </button>
                 </form>
               ) : mode === "register" ? (
-                <form className="space-y-4" onSubmit={handleRegisterSubmit}>
+                <form className="space-y-4" onSubmit={requireTerms(handleRegisterSubmit)}>
                   <div>
                     <label
                       htmlFor="firstName"
@@ -255,6 +311,7 @@ const LoginView = () => {
                     <p className="text-sm text-emerald-600">{success}</p>
                   )}
 
+                  {termsBlock}
                   <button
                     type="submit"
                     disabled={isLoading}
@@ -327,7 +384,7 @@ const LoginView = () => {
                 </form>
               )}
 
-              <p className="text-xs leading-relaxed text-slate-500 pt-1">
+              {mode === "verify" && <p className="text-xs leading-relaxed text-slate-500 pt-1">
                 By continuing, you agree to our{" "}
                 <Link to="/legal/terms" className="underline">
                   Terms of Use
@@ -337,7 +394,7 @@ const LoginView = () => {
                   Privacy Policy
                 </Link>
                 .
-              </p>
+              </p>}
 
               {mode === "login" ? (
                 <p className="text-center text-sm text-slate-600">

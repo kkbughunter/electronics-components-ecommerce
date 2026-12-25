@@ -54,6 +54,8 @@ const ENDPOINTS = {
   },
   CUSTOMERS: {
     LIST: "/customers",
+    SEARCH: "/customers/search",
+    NEW_USERS: "/customers/analytics/new-users",
     DETAILS: "/customers",
     ACTIVATE: "/customers",
     DEACTIVATE: "/customers",

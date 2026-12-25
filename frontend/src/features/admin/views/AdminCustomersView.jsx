@@ -3,6 +3,7 @@ import customerApi from "../../../core/api/customerApi";
 import getApiErrorMessage from "../../../core/utils/apiError";
 import AdminRightPanel from "../components/AdminRightPanel";
 import AdminConsoleLayout from "../components/AdminConsoleLayout";
+import NewUsersChart from "../components/NewUsersChart";
 
 const formatName = (customer) => {
   const fullName = [customer?.firstName, customer?.lastName]
@@ -51,7 +52,6 @@ const formatMoney = (value) => new Intl.NumberFormat("en-IN", {
 }).format(Number(value || 0));
 
 const EMPTY_FILTERS = {
-  query: "",
   state: "ALL",
   minOrderValue: "",
   maxOrderValue: "",
@@ -103,7 +103,13 @@ const getStatusBadgeClass = (isActive) =>
 
 const AdminCustomersView = () => {
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
-  const [customers, setCustomers] = useState([]);
+  const [results, setResults] = useState([]);
+  const [hasSearched, setHasSearched] = useState(false);
+  const [lastQuery, setLastQuery] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const [chart, setChart] = useState({ months: [], total: 0 });
+  const [isLoadingChart, setIsLoadingChart] = useState(true);
+  const [chartError, setChartError] = useState("");
   const [selectedCustomerId, setSelectedCustomerId] = useState(null);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -115,29 +121,49 @@ const AdminCustomersView = () => {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const loadCustomers = async () => {
+  // Only the 12-month graph loads by default. Customer rows are fetched when the admin searches.
+  const loadChart = async () => {
+    setIsLoadingChart(true);
+    setChartError("");
+    try {
+      const response = await customerApi.getNewUsersChart();
+      const data = response?.data?.data || {};
+      setChart({ months: data.months || [], total: data.total || 0 });
+    } catch (err) {
+      setChart({ months: [], total: 0 });
+      setChartError(getApiErrorMessage(err, "Unable to load new users."));
+    } finally {
+      setIsLoadingChart(false);
+    }
+  };
+
+  const runSearch = async (rawQuery) => {
+    const query = String(rawQuery || "").trim();
+    if (query.length < 2) {
+      setError("Enter at least 2 characters to search by name, phone number or Gmail.");
+      return;
+    }
     setIsLoadingCustomers(true);
     setError("");
     try {
-      const response = await customerApi.getCustomers();
-      const payload = Array.isArray(response?.data?.data)
-        ? response.data.data
-        : [];
-      setCustomers(payload);
-      setSelectedCustomerId((current) => {
-        if (current && payload.some((entry) => entry.customerId === current)) {
-          return current;
-        }
-        return payload[0]?.customerId || null;
-      });
+      const response = await customerApi.searchCustomers(query);
+      const payload = Array.isArray(response?.data?.data) ? response.data.data : [];
+      setResults(payload);
+      setLastQuery(query);
+      setHasSearched(true);
     } catch (err) {
-      setCustomers([]);
-      setSelectedCustomerId(null);
-      setSelectedCustomer(null);
-      setError(getApiErrorMessage(err, "Unable to load customers."));
+      setResults([]);
+      setLastQuery(query);
+      setHasSearched(true);
+      setError(getApiErrorMessage(err, "Unable to search customers."));
     } finally {
       setIsLoadingCustomers(false);
     }
+  };
+
+  const submitSearch = (event) => {
+    event?.preventDefault();
+    runSearch(searchInput);
   };
 
   const loadCustomerDetails = async (customerId) => {
@@ -159,7 +185,7 @@ const AdminCustomersView = () => {
   };
 
   useEffect(() => {
-    loadCustomers();
+    loadChart();
   }, []);
 
   useEffect(() => {
@@ -167,12 +193,8 @@ const AdminCustomersView = () => {
   }, [selectedCustomerId]);
 
   const filteredCustomers = useMemo(() => {
-    return customers.filter((customer) => {
-      const query = filters.query.trim().toLowerCase();
-      const idPart = String(customer?.customerId || "");
-      const namePart = formatName(customer).toLowerCase();
+    return results.filter((customer) => {
       const emailPart = String(customer?.email || "").toLowerCase();
-      const queryMatch = !query || idPart.includes(query) || namePart.includes(query) || emailPart.includes(query);
       const stateMatch = filters.state === "ALL" || String(customer?.state || "").toLowerCase() === filters.state.toLowerCase();
       const value = Number(customer?.totalOrderValue || 0);
       const count = Number(customer?.orderCount || 0);
@@ -183,12 +205,12 @@ const AdminCustomersView = () => {
       const emailTypeMatch = filters.emailType === "ALL" || getEmailType(emailPart) === filters.emailType;
       const customerTypeMatch = filters.customerType === "ALL" || String(customer?.customerType || "ONLINE").toUpperCase() === filters.customerType;
       const lastLoginMatch = lastLoginMatches(customer?.lastLoginAt, filters.lastLogin);
-      return queryMatch && stateMatch && minValueMatch && maxValueMatch && minCountMatch && maxCountMatch && emailTypeMatch && customerTypeMatch && lastLoginMatch;
+      return stateMatch && minValueMatch && maxValueMatch && minCountMatch && maxCountMatch && emailTypeMatch && customerTypeMatch && lastLoginMatch;
     });
-  }, [customers, filters]);
+  }, [results, filters]);
 
-  const customerStates = useMemo(() => [...new Set(customers.map(customer => String(customer?.state || "").trim()).filter(Boolean))].sort(), [customers]);
-  const customerTypes = useMemo(() => [...new Set(customers.map(customer => String(customer?.customerType || "ONLINE").toUpperCase()))].sort(), [customers]);
+  const customerStates = useMemo(() => [...new Set(results.map(customer => String(customer?.state || "").trim()).filter(Boolean))].sort(), [results]);
+  const customerTypes = useMemo(() => [...new Set(results.map(customer => String(customer?.customerType || "ONLINE").toUpperCase()))].sort(), [results]);
 
   const applyFilters = () => {
     setFilters({ ...draftFilters });
@@ -202,10 +224,10 @@ const AdminCustomersView = () => {
 
   const selectedCustomerSummary = useMemo(
     () =>
-      customers.find(
+      results.find(
         (customer) => customer.customerId === selectedCustomerId,
       ) || null,
-    [customers, selectedCustomerId],
+    [results, selectedCustomerId],
   );
 
   const toggleCustomerStatus = async () => {
@@ -225,7 +247,7 @@ const AdminCustomersView = () => {
           ? "Customer deactivated successfully."
           : "Customer activated successfully.",
       );
-      await loadCustomers();
+      if (lastQuery) await runSearch(lastQuery);
     } catch (err) {
       setError(getApiErrorMessage(err, "Unable to update customer status."));
     } finally {
@@ -240,7 +262,7 @@ const AdminCustomersView = () => {
       subtitle="Review customer value, activity, and account details."
       topActions={
         <div className="relative flex gap-2">
-          <button type="button" onClick={loadCustomers} className="h-10 rounded-xl border border-[#d8dde6] bg-white px-3 text-xs font-semibold text-[#334155]">Refresh</button>
+          <button type="button" onClick={() => lastQuery && runSearch(lastQuery)} disabled={!lastQuery || isLoadingCustomers} className="h-10 rounded-xl border border-[#d8dde6] bg-white px-3 text-xs font-semibold text-[#334155] disabled:cursor-not-allowed disabled:opacity-50">Refresh</button>
           <button type="button" onClick={() => { setDraftFilters({ ...filters }); setIsFilterOpen(open => !open); }} aria-expanded={isFilterOpen} aria-label="Open customer filters" className="flex h-10 items-center gap-2 rounded-xl border border-[#d8dde6] bg-white px-3 text-xs font-semibold text-[#334155] hover:bg-slate-50">
             <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 fill-current"><path d="M3 5h18v2l-7 7v5l-4 2v-7L3 7V5z" /></svg>
             Filter
@@ -248,7 +270,6 @@ const AdminCustomersView = () => {
           {isFilterOpen ? <div className="absolute right-0 top-12 z-50 w-[min(92vw,520px)] rounded-2xl border border-slate-200 bg-white p-4 shadow-xl">
             <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-bold text-slate-900">Filter customers</h3><button type="button" aria-label="Close filters" onClick={() => setIsFilterOpen(false)} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100">Close</button></div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="space-y-1 text-xs font-semibold text-slate-600 sm:col-span-2">Search<input value={draftFilters.query} onChange={event => setDraftFilters(value => ({ ...value, query: event.target.value }))} placeholder="Name, email, or customer ID" className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm font-normal text-slate-800" /></label>
               <label className="space-y-1 text-xs font-semibold text-slate-600">State<select value={draftFilters.state} onChange={event => setDraftFilters(value => ({ ...value, state: event.target.value }))} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-800"><option value="ALL">All states</option>{customerStates.map(state => <option key={state} value={state}>{state}</option>)}</select></label>
               <label className="space-y-1 text-xs font-semibold text-slate-600">Email group<select value={draftFilters.emailType} onChange={event => setDraftFilters(value => ({ ...value, emailType: event.target.value }))} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-800"><option value="ALL">All email groups</option><option value="ORGANIZATION">Organization (own domain)</option><option value="STUDENT">Student (.edu)</option><option value="PERSONAL">Personal (Gmail)</option><option value="UNKNOWN">No email</option></select></label>
               <label className="space-y-1 text-xs font-semibold text-slate-600">Customer type<select value={draftFilters.customerType} onChange={event => setDraftFilters(value => ({ ...value, customerType: event.target.value }))} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-800"><option value="ALL">All customer types</option>{customerTypes.map(type => <option key={type} value={type}>{type.replaceAll("_", " ")}</option>)}</select></label>
@@ -274,16 +295,41 @@ const AdminCustomersView = () => {
         ) : null}
 
         <section className="space-y-4">
+          {!hasSearched ? (
+            <NewUsersChart months={chart.months} total={chart.total} loading={isLoadingChart} error={chartError} />
+          ) : null}
+
+          <form onSubmit={submitSearch} role="search" className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#e2e6ee] bg-white p-3 sm:p-4">
+            <input
+              type="search"
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              placeholder="Search by customer name, phone number or Gmail"
+              aria-label="Search customers"
+              className="h-10 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-sm text-slate-800 outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-100"
+            />
+            <button
+              type="submit"
+              disabled={isLoadingCustomers || searchInput.trim().length < 2}
+              className="h-10 rounded-lg bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isLoadingCustomers ? "Searching..." : "Search"}
+            </button>
+          </form>
+
+          {hasSearched ? (
           <article className="rounded-2xl border border-[#e2e6ee] bg-white p-3 sm:p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-semibold text-[#111827]">
-                Customer List
+                Search results
               </h2>
-              <p className="text-xs text-[#94a3b8]">Showing {filteredCustomers.length} of {customers.length}</p>
+              <p className="text-xs text-[#94a3b8]">
+                {results.length} match{results.length === 1 ? "" : "es"} for "{lastQuery}"{results.length >= 50 ? " (first 50 shown, refine your search)" : ""}
+              </p>
             </div>
 
             {isLoadingCustomers ? (
-              <p className="text-sm text-[#64748b]">Loading customers...</p>
+              <p className="text-sm text-[#64748b]">Searching customers...</p>
             ) : filteredCustomers.length ? (
               <div className="overflow-x-auto">
                 <table className="min-w-[1000px] w-full border-collapse text-left">
@@ -303,9 +349,10 @@ const AdminCustomersView = () => {
                 </table>
               </div>
             ) : (
-              <p className="text-sm text-[#64748b]">No customers found.</p>
+              <p className="text-sm text-[#64748b]">No customers match this search.</p>
             )}
           </article>
+          ) : null}
         </section>
       </div>
       <AdminRightPanel

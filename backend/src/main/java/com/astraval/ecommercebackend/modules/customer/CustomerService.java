@@ -1,11 +1,18 @@
 package com.astraval.ecommercebackend.modules.customer;
 
+import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.HashMap;
 import java.math.BigDecimal;
 import java.util.stream.Collectors;
+
+import org.springframework.data.domain.PageRequest;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +28,8 @@ import com.astraval.ecommercebackend.modules.address.dto.AddressResponse;
 import com.astraval.ecommercebackend.modules.address.dto.AddressUpsertRequest;
 import com.astraval.ecommercebackend.modules.customer.dto.CustomerListResponse;
 import com.astraval.ecommercebackend.modules.customer.dto.CustomerOrderMetrics;
+import com.astraval.ecommercebackend.modules.customer.dto.NewUsersChartResponse;
+import com.astraval.ecommercebackend.modules.customer.dto.NewUsersChartResponse.NewUsersMonth;
 import com.astraval.ecommercebackend.modules.customer.dto.CustomerResponse;
 import com.astraval.ecommercebackend.modules.customer.dto.UpdateCustomerRequest;
 import com.astraval.ecommercebackend.modules.user.User;
@@ -35,6 +44,9 @@ public class CustomerService {
     private final SecurityUtil securityUtil;
     private final UserRepository userRepository;
     private final OrderRepository orderRepository;
+    private static final int SEARCH_LIMIT = 50;
+    private static final ZoneId STORE_ZONE = ZoneId.of("Asia/Kolkata");
+    private static final DateTimeFormatter MONTH_LABEL = DateTimeFormatter.ofPattern("MMM yy", Locale.ENGLISH);
 
     public CustomerService(
             CustomerRepository customerRepository,
@@ -67,6 +79,53 @@ public class CustomerService {
                 .map(customer -> toListResponse(customer, metricsByCustomer.get(new CustomerOrderKey(
                         customer.getCustomerId(), customer.getUser() == null ? null : customer.getUser().getUserId()))))
                 .collect(Collectors.toList());
+    }
+
+    /** New customer registrations per month for the last 12 months, including months with none. */
+    @Transactional(readOnly = true)
+    public NewUsersChartResponse newUsersChart() {
+        YearMonth first = YearMonth.now(STORE_ZONE).minusMonths(11);
+        LocalDateTime since = first.atDay(1).atStartOfDay();
+        Map<YearMonth, Long> counts = new HashMap<>();
+        for (LocalDateTime createdAt : customerRepository.findCreatedAtSince(since)) {
+            if (createdAt != null) {
+                counts.merge(YearMonth.from(createdAt), 1L, Long::sum);
+            }
+        }
+        List<NewUsersMonth> months = new ArrayList<>();
+        long total = 0;
+        for (int i = 0; i < 12; i++) {
+            YearMonth month = first.plusMonths(i);
+            long count = counts.getOrDefault(month, 0L);
+            total += count;
+            months.add(new NewUsersMonth(month.toString(), month.format(MONTH_LABEL), count));
+        }
+        return new NewUsersChartResponse(months, total);
+    }
+
+    /** Admin search by name, phone number or email. Returns at most 50 customers, newest first. */
+    @Transactional(readOnly = true)
+    public List<CustomerListResponse> searchCustomers(String rawQuery) {
+        String query = rawQuery == null ? "" : rawQuery.trim().toLowerCase(Locale.ROOT);
+        if (query.length() < 2) {
+            throw new BadRequestException("Enter at least 2 characters to search");
+        }
+        String digits = query.replaceAll("\\D", "");
+        boolean useDigits = digits.length() >= 3;
+        List<Customer> customers = customerRepository.searchAdmin(
+                "%" + query + "%",
+                useDigits,
+                "%" + digits + "%",
+                PageRequest.of(0, SEARCH_LIMIT));
+        if (customers.isEmpty()) {
+            return List.of();
+        }
+        List<Long> customerIds = customers.stream().map(Customer::getCustomerId).toList();
+        Map<Long, CustomerOrderMetrics> metricsByCustomer = orderRepository.aggregateCustomerOrderMetricsFor(customerIds).stream()
+                .collect(Collectors.toMap(CustomerOrderMetrics::customerId, metrics -> metrics, (a, b) -> a));
+        return customers.stream()
+                .map(customer -> toListResponse(customer, metricsByCustomer.get(customer.getCustomerId())))
+                .toList();
     }
 
     @Transactional(readOnly = true)

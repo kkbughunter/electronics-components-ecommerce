@@ -21,6 +21,7 @@ import com.astraval.ecommercebackend.common.util.ApiResponse;
 import com.astraval.ecommercebackend.common.util.ApiResponseFactory;
 import com.astraval.ecommercebackend.modules.category.dto.CategoryResponse;
 import com.astraval.ecommercebackend.modules.category.dto.CreateCategoryRequest;
+import com.astraval.ecommercebackend.modules.category.dto.PinnedCategoriesRequest;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -44,6 +45,13 @@ public class CategoryController {
     public ResponseEntity<ApiResponse<List<CategoryResponse>>> getAllCategories() {
         List<CategoryResponse> response = catalog.categories();
         return ResponseEntity.ok(ApiResponseFactory.ok(response, "Categories fetched successfully"));
+    }
+
+    @PutMapping("/pins")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @Operation(summary = "Set pinned categories", description = "Replaces the pinned list. Order in the request is the storefront order.")
+    public ResponseEntity<ApiResponse<List<CategoryResponse>>> setPinnedCategories(@Valid @RequestBody PinnedCategoriesRequest request) {
+        return ResponseEntity.ok(ApiResponseFactory.ok(categoryService.setPinnedCategories(request.categoryIds()), "Pinned categories updated"));
     }
 
     @PostMapping(consumes = "application/json")

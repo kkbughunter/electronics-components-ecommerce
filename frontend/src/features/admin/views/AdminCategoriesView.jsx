@@ -95,6 +95,45 @@ const AdminCategoriesView = () => {
     }
   };
 
+  // Pins are saved as the full ordered list. Only top-level categories can be pinned: the home tiles show top-level categories.
+  const pinnedCategories = categories
+    .filter((category) => category.pinOrder != null)
+    .sort((a, b) => a.pinOrder - b.pinOrder);
+
+  const savePins = async (categoryIds, message) => {
+    setIsCreatingCategory(true);
+    setError("");
+    setSuccess("");
+    try {
+      await categoryApi.setPinnedCategories(categoryIds);
+      setSuccess(message);
+      await loadCategories();
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Unable to update pinned categories."));
+    } finally {
+      setIsCreatingCategory(false);
+    }
+  };
+
+  const pinCategory = (category) => {
+    const ids = pinnedCategories.map((item) => item.categoryId);
+    savePins([...ids, category.categoryId], `"${category.categoryName}" is pinned to the top of the home page.`);
+  };
+
+  const unpinCategory = (category) => {
+    const ids = pinnedCategories.map((item) => item.categoryId).filter((id) => id !== category.categoryId);
+    savePins(ids, `"${category.categoryName}" is unpinned.`);
+  };
+
+  const movePinned = (category, direction) => {
+    const ids = pinnedCategories.map((item) => item.categoryId);
+    const index = ids.indexOf(category.categoryId);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= ids.length) return;
+    [ids[index], ids[target]] = [ids[target], ids[index]];
+    savePins(ids, `Pinned order updated.`);
+  };
+
   const handleEdit = (category) => {
     setEditingCategory(category);
     setImageFile(null);
@@ -187,6 +226,7 @@ const AdminCategoriesView = () => {
                       <th className="px-3 py-2">Category</th>
                       <th className="px-3 py-2">Parent</th>
                       <th className="px-3 py-2">Products</th>
+                      <th className="px-3 py-2">Home pin</th>
                       <th className="px-3 py-2">Actions</th>
                     </tr>
                   </thead>
@@ -205,6 +245,22 @@ const AdminCategoriesView = () => {
                           {category.parentCategoryName || "-"}
                         </td>
                         <td className="px-3 py-2">{category.productCount ?? 0}</td>
+                        <td className="px-3 py-2">
+                          {category.pinOrder != null ? (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-700">
+                                Pinned #{category.pinOrder}
+                              </span>
+                              <button type="button" disabled={isCreatingCategory || category.pinOrder === 1} onClick={() => movePinned(category, -1)} aria-label={`Move ${category.categoryName} up`} title="Show earlier" className="h-7 w-7 rounded-md border border-[#d8dde6] text-xs disabled:opacity-40">▲</button>
+                              <button type="button" disabled={isCreatingCategory || category.pinOrder === pinnedCategories.length} onClick={() => movePinned(category, 1)} aria-label={`Move ${category.categoryName} down`} title="Show later" className="h-7 w-7 rounded-md border border-[#d8dde6] text-xs disabled:opacity-40">▼</button>
+                              <button type="button" disabled={isCreatingCategory} onClick={() => unpinCategory(category)} className="rounded-md border border-[#d8dde6] px-2 py-1 text-xs font-semibold text-[#334155] disabled:opacity-40">Unpin</button>
+                            </div>
+                          ) : category.parentCategoryId == null ? (
+                            <button type="button" disabled={isCreatingCategory} onClick={() => pinCategory(category)} className="rounded-md border border-violet-300 px-2 py-1 text-xs font-semibold text-violet-700 hover:bg-violet-50 disabled:opacity-40">Pin</button>
+                          ) : (
+                            <span className="text-xs text-[#94a3b8]">Top-level only</span>
+                          )}
+                        </td>
                         <td className="px-3 py-2">
                           <div className="flex items-center gap-2">
                             <button type="button" disabled={isCreatingCategory} onClick={() => handleEdit(category)} aria-label={`Edit ${category.categoryName}`} title="Edit category" className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-300 text-slate-700">

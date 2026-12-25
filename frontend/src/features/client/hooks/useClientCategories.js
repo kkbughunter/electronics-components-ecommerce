@@ -15,6 +15,7 @@ const useClientCategories = () => {
         parentCategoryId: item.parentCategoryId ?? null,
         categoryName: item.categoryName.trim(),
         categoryImageUrl: item.categoryImageUrl || null,
+        pinOrder: item.pinOrder ?? null,
       })));
     } catch {
       setCategories([]);
