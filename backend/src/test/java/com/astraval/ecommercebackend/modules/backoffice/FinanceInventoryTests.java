@@ -126,6 +126,8 @@ class FinanceInventoryTests {
             var vendor=purchasing.saveVendor(null,new VendorInput("Supplier "+receipt[1],null,null,null,null,"33",null,true));
             purchasing.savePrice(vendor.getId(),new VendorPriceInput(p.getProductId(),p.getName(),"PCS",1,new BigDecimal(receipt[1]),true));
             purchasing.place(null,new PlacePurchaseInput(new PoInput(vendor.getId(),null,null,List.of(new PoLine(p.getProductId(),Integer.parseInt(receipt[0]),"PCS",1,new BigDecimal(receipt[1])))),BigDecimal.ZERO,true,UUID.randomUUID().toString(),null));
+            // Purchases no longer add stock; the costed batch that a receipt used to create is added directly.
+            stock.produce(p,Integer.parseInt(receipt[0]),new BigDecimal(receipt[1]),"batch-"+UUID.randomUUID(),1L);
         }
         var customer=customers.save(null,new CustomerInput("Maker",null,"LOCAL",null,null,"9999999999","Chennai","33",null,true));
         var input=new SaleInput(UUID.randomUUID().toString(),customer.id(),List.of(new SaleLine(p.getProductId(),2,new BigDecimal("240"))),BigDecimal.ZERO,"Agreed price","33",null);

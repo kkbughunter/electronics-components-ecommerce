@@ -30,7 +30,7 @@ Create a vendor, then use Products & prices to map supplied catalog products. Th
 
 Open Purchase order in the superadmin navigation, then Create Purchase Order. Create and edit use the same page. Select a vendor first; mapped components appear first with their per-piece prices. Show more lists other active catalog components and opens a vendor-mapping dialog before adding one. Enter individual quantities and per-piece prices, plus delivery price. Saving an order also updates its vendor item prices.
 
-Create Order saves an ORDERED purchase without increasing stock. Create & mark as received saves the order and receipt together, adding each quantity to existing stock (5 existing + 50 received = 55). Delivery is included in the order total but is not allocated to component purchase costs. Unreceived DRAFT/ORDERED purchases can be edited; received or closed orders cannot. Creation retries using the same request key return the original order without adding stock again.
+Purchase orders never change stock. Create Order saves an ORDERED purchase. Create & mark as received saves the order and a receipt together, and the order moves to RECEIVED without changing stock. Delivery is included in the order total but is not allocated to component purchase costs. Unreceived DRAFT/ORDERED purchases can be edited; received or closed orders cannot. Creation retries using the same request key return the original order without adding stock again.
 
 In Receive delivery, enter only the new delivery's quantity, leaving other lines at zero. For substitutes, explicitly record how many originally ordered pieces are fulfilled. For the same product, fulfilled and received pieces must match. Only products mapped to the vendor can be received. Historical orders retain support for their original unit conversions.
 
@@ -40,7 +40,7 @@ Purchase orders now open at `/superadmin/purchases/{id}` with their own details 
 
 If vendor mapping fails with `LongJavaType.next` / `current is null`, legacy products have null optimistic-lock versions. With application writers stopped, run `src/main/resources/db/manual/V20261128__repair_product_versions.sql` against the application database, then restart. This repair is required even when Hibernate schema updates are enabled: those updates do not backfill existing rows. The repair initializes only null versions and adds a default and NOT NULL constraint, preserving existing versions, stock and prices.
 
-Each posted receipt atomically updates stock, purchase-cost baselines and fulfilled quantities. Retry protection prevents double receipt. Stale versions require reloading the purchase order. Partial receipts remain open; close an unreceived balance with a reason. Posted receipts preserve their original details and cannot be edited or reversed through this release. Inspect receipt history before making any operational correction. Product stock adjustments are separately audited.
+Each posted receipt updates purchase-cost baselines and fulfilled quantities. It does not change stock; stock is changed only by sales, returns, opening balances and product stock adjustments. Retry protection prevents double receipt. Stale versions require reloading the purchase order. Partial receipts remain open; close an unreceived balance with a reason. Posted receipts preserve their original details and cannot be edited or reversed through this release. Inspect receipt history before making any operational correction. Product stock adjustments are separately audited.
 
 ## Delivery charges
 

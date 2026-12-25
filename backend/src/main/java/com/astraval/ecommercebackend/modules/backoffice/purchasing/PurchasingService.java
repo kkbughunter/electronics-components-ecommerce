@@ -129,7 +129,6 @@ public class PurchasingService {
             line.setQuantity(row.quantity());line.setUnit(row.unit());line.setPiecesPerUnit(row.piecesPerUnit());line.setReceivedPieces(received);line.setFulfilledOrderedPieces(row.fulfilledOrderedPieces());
             line.setUnitPrice(row.unitPrice());line.setTotal(TaxService.money(row.unitPrice().multiply(BigDecimal.valueOf(row.quantity()))));receipt.getItems().add(line);
             var perPiece=row.unitPrice().divide(BigDecimal.valueOf(row.piecesPerUnit()),4,RoundingMode.HALF_UP);
-            stock.receive(product,received,perPiece,data.requestKey()+"-"+original.getId(),actor(),order.getId(),order.getVendorId());
             product.setLatestPurchaseCost(perPiece);company.recordQuote(product,perPiece);
             original.setFulfilledPieces(original.getFulfilledPieces()+row.fulfilledOrderedPieces());
         }

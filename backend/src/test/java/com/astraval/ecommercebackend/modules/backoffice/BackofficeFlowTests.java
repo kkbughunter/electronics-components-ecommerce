@@ -70,7 +70,7 @@ class BackofficeFlowTests {
         String purchase="{\"order\":{\"vendorId\":"+v.getId()+",\"items\":[{\"productId\":"+p.getProductId()+",\"quantity\":50,\"unit\":\"PCS\",\"piecesPerUnit\":1,\"unitPrice\":320}]},\"deliveryPrice\":0,\"markReceived\":true,\"requestKey\":\""+UUID.randomUUID()+"\"}";
         mvc.perform(post("/api/admin/purchase-orders/place").contentType("application/json").content(purchase))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("RECEIVED"));
-        assertThat(products.findById(p.getProductId()).orElseThrow().getStockQuantity()).isEqualTo(55);
+        assertThat(products.findById(p.getProductId()).orElseThrow().getStockQuantity()).isEqualTo(5);
     }
     @Test void piecePurchaseIncludesDeliveryUpdatesVendorPriceAndReceivesOnlyOnce() {
         var p=stockProduct("Piece purchase",5,"10");
@@ -82,10 +82,10 @@ class BackofficeFlowTests {
         assertThat(order.getStatus()).isEqualTo("RECEIVED");
         assertThat(order.getTotal()).isEqualByComparingTo("1000");
         assertThat(order.getDeliveryPrice()).isEqualByComparingTo("400");
-        assertThat(products.findById(p.getProductId()).orElseThrow().getStockQuantity()).isEqualTo(55);
+        assertThat(products.findById(p.getProductId()).orElseThrow().getStockQuantity()).isEqualTo(5);
         assertThat(purchasing.prices(v.getId()).getFirst().getUnitPrice()).isEqualByComparingTo("12");
         assertThat(purchasing.place(null,request).getId()).isEqualTo(order.getId());
-        assertThat(products.findById(p.getProductId()).orElseThrow().getStockQuantity()).isEqualTo(55);
+        assertThat(products.findById(p.getProductId()).orElseThrow().getStockQuantity()).isEqualTo(5);
         assertThatThrownBy(()->purchasing.place(order.getId(),new PlacePurchaseInput(data,BigDecimal.ZERO,false,UUID.randomUUID().toString(),order.getVersion()))).hasMessageContaining("unreceived");
     }
     @Test void unreceivedPurchaseCanBeEditedAndThenReceived() {
@@ -98,7 +98,7 @@ class BackofficeFlowTests {
         assertThat(products.findById(p.getProductId()).orElseThrow().getStockQuantity()).isEqualTo(5);
         var current=purchasing.get(order.getId());
         purchasing.place(order.getId(),new PlacePurchaseInput(data,new BigDecimal("200"),true,UUID.randomUUID().toString(),current.getVersion()));
-        assertThat(products.findById(p.getProductId()).orElseThrow().getStockQuantity()).isEqualTo(55);
+        assertThat(products.findById(p.getProductId()).orElseThrow().getStockQuantity()).isEqualTo(5);
         assertThat(purchasing.get(order.getId()).getTotal()).isEqualByComparingTo("800");
     }
     @Test void vendorAnalyticsNormalizesBoxesAndExcludesUnpaidAndCancelledSales() throws Exception {
@@ -135,14 +135,14 @@ class BackofficeFlowTests {
         mvc.perform(get("/api/admin/vendors/"+vendor.getId()+"/details").with(user("2").roles("ADMIN"))).andExpect(status().isForbidden());
     }
     @Test void receivesPartialShipmentsThenSellsImmediatelyAboveCostAndGeneratesImmutablePdf() throws Exception {
-        var product=new Product();product.setName("ESP32 38 Pin Type-C");product.setPrice(new BigDecimal("450"));product.setGstPercentage(new BigDecimal("18"));product.setHsnCode("8542");product=products.saveAndFlush(product);
+        var product=new Product();product.setName("ESP32 38 Pin Type-C");product.setPrice(new BigDecimal("450"));product.setStockQuantity(5);product.setGstPercentage(new BigDecimal("18"));product.setHsnCode("8542");product=products.saveAndFlush(product);
         var vendor=purchasing.saveVendor(null,new VendorInput("Electronics supplier",null,null,"9999999999","Chennai","33",null,true));
         purchasing.savePrice(vendor.getId(),new VendorPriceInput(product.getProductId(),"ESP32","PCS",1,new BigDecimal("330"),true));
         var po=purchasing.save(null,new PoInput(vendor.getId(),null,"Five boards",List.of(new PoLine(product.getProductId(),5,"PCS",1,new BigDecimal("330")))));
         assertThat(po.getTotal()).isEqualByComparingTo("1650");purchasing.submit(po.getId());po=purchasing.get(po.getId());
         var input=new ReceiveInput("receipt-"+UUID.randomUUID(),po.getVersion(),null,"SUP-101",false,List.of(new ReceiveLine(po.getItems().getFirst().getId(),product.getProductId(),2,"PCS",1,2,new BigDecimal("330"))));
         purchasing.receive(po.getId(),input);purchasing.receive(po.getId(),input);
-        assertThat(products.findById(product.getProductId()).orElseThrow().getStockQuantity()).isEqualTo(2);
+        assertThat(products.findById(product.getProductId()).orElseThrow().getStockQuantity()).isEqualTo(5);
         po=purchasing.get(po.getId());assertThat(po.getStatus()).isEqualTo("PARTIALLY_RECEIVED");
         purchasing.receive(po.getId(),new ReceiveInput("receipt-"+UUID.randomUUID(),po.getVersion(),"Price increased",null,false,List.of(new ReceiveLine(po.getItems().getFirst().getId(),product.getProductId(),3,"PCS",1,3,new BigDecimal("340")))));
         assertThat(products.findById(product.getProductId()).orElseThrow().getStockQuantity()).isEqualTo(5);
@@ -227,7 +227,7 @@ class BackofficeFlowTests {
         purchasing.submit(po.getId());po=purchasing.get(po.getId());
         purchasing.receive(po.getId(),new ReceiveInput("sub-"+UUID.randomUUID(),po.getVersion(),"Vendor substituted one box; remainder unavailable",null,true,List.of(new ReceiveLine(po.getItems().getFirst().getId(),substitute.getProductId(),1,"BOX",4,5,new BigDecimal("60")))));
         assertThat(products.findById(ordered.getProductId()).orElseThrow().getStockQuantity()).isZero();
-        var received=products.findById(substitute.getProductId()).orElseThrow();assertThat(received.getStockQuantity()).isEqualTo(4);assertThat(received.getLatestPurchaseCost()).isEqualByComparingTo("15");
+        var received=products.findById(substitute.getProductId()).orElseThrow();assertThat(received.getStockQuantity()).isZero();assertThat(received.getLatestPurchaseCost()).isEqualByComparingTo("15");
         assertThat(purchasing.get(po.getId()).getStatus()).isEqualTo("CLOSED");
     }
     @Test void invoiceFailureRollsBackStockAndSuccessfulBillKeepsOriginalSellerAndBuyer() throws Exception {
@@ -315,27 +315,7 @@ class BackofficeFlowTests {
         purchasing.receive(id,new ReceiveInput("partial-b-"+UUID.randomUUID(),previous,null,null,false,List.of(line)));
         assertThat(purchasing.get(id).getVersion()).isGreaterThan(previous);
         assertThatThrownBy(()->purchasing.receive(id,new ReceiveInput("partial-stale-"+UUID.randomUUID(),previous,null,null,false,List.of(line)))).hasMessageContaining("reload");
-        assertThat(products.findById(p.getProductId()).orElseThrow().getStockQuantity()).isEqualTo(2);
-    }
-
-    @Test void cancellationRestoresOriginalWeightedCostAfterCheaperReplenishment() {
-        var p=stockProduct("Costed board",10,"200");p.setAveragePurchaseCost(new BigDecimal("200"));p.setLatestPurchaseCost(new BigDecimal("200"));p=products.saveAndFlush(p);
-        company.update(new CompanyService.Settings("Development store",null,null,null,null,null,false,true,"AVERAGE","VP",null));
-        try {
-            var order=sales.create(sale(p,buyer().id(),10,"300","cost-return-"+UUID.randomUUID()));
-            var v=purchasing.saveVendor(null,new VendorInput("Cheaper supplier",null,null,null,null,"33",null,true));
-            purchasing.savePrice(v.getId(),new VendorPriceInput(p.getProductId(),p.getName(),"PCS",1,new BigDecimal("100"),true));
-            var po=purchasing.save(null,new PoInput(v.getId(),null,null,List.of(new PoLine(p.getProductId(),10,"PCS",1,new BigDecimal("100")))));
-            purchasing.submit(po.getId());po=purchasing.get(po.getId());
-            purchasing.receive(po.getId(),new ReceiveInput("cost-receipt-"+UUID.randomUUID(),po.getVersion(),null,null,false,List.of(new ReceiveLine(po.getItems().getFirst().getId(),p.getProductId(),10,"PCS",1,10,new BigDecimal("100")))));
-            assertThat(products.findById(p.getProductId()).orElseThrow().getAveragePurchaseCost()).isEqualByComparingTo("100");
-            orderService.cancelOrder(order.getOrderId(),null);
-            var restored=products.findById(p.getProductId()).orElseThrow();assertThat(restored.getStockQuantity()).isEqualTo(20);
-            assertThat(restored.getAveragePurchaseCost()).isEqualByComparingTo("150");
-            assertThat(restored.getLatestPurchaseCost()).isEqualByComparingTo("100");
-            assertThat(company.cost(restored)).isEqualByComparingTo("150");
-            assertThatThrownBy(()->sales.create(sale(restored,buyer().id(),1,"150","cost-floor-"+UUID.randomUUID()))).hasMessageContaining("above purchase cost");
-        } finally {company.update(new CompanyService.Settings("Development store",null,null,null,null,null,false,true,"HIGHEST","VP",null));}
+        assertThat(products.findById(p.getProductId()).orElseThrow().getStockQuantity()).isZero();
     }
 
     @Test void liveInvoiceRejectsUnsupportedIdentityCharactersBeforeCommittingSale() {
