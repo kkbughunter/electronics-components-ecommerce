@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   getHomePathByRole,
@@ -161,6 +161,17 @@ export default function ClientHomeView() {
     };
   }, []);
 
+  // Changing the category, page or filters removes the hero, banners and collections above the
+  // catalog, so scroll once that render is on screen: a scroll started on click aims at the old
+  // position and lands at the bottom of the now shorter page.
+  const scrollAfterChange = useRef(false);
+  const showProducts = () => { scrollAfterChange.current = true; };
+  useEffect(() => {
+    if (!scrollAfterChange.current) return;
+    scrollAfterChange.current = false;
+    scrollToProducts();
+  }, [filters.categoryId, filters.page, filters.q]);
+
   useEffect(() => {
     if (!location.hash) return;
     const timer = window.setTimeout(
@@ -193,8 +204,10 @@ export default function ClientHomeView() {
     scrollToProducts();
   };
   const selectCategory = (id) => {
+    // Re-selecting the current category changes nothing, so scroll right away.
+    if ((id == null ? "" : String(id)) === filters.categoryId) scrollToProducts();
+    else showProducts();
     updateCategory(id == null ? "" : String(id));
-    scrollToProducts();
   };
 
   return (
@@ -246,27 +259,6 @@ export default function ClientHomeView() {
             </div>
           </section>
         ))}
-
-        {!filtered && !isSearchPage && (
-          <div className="store-benefits">
-            <div>
-              <StoreIcon name="chip" />
-              <span>Components for every build</span>
-            </div>
-            <div>
-              <StoreIcon name="search" />
-              <span>Find your part, faster</span>
-            </div>
-            <div>
-              <StoreIcon name="box" />
-              <span>Follow your order</span>
-            </div>
-            <a href="mailto:admin@astraval.com">
-              <StoreIcon name="help" />
-              <span>A little help, when you need it</span>
-            </a>
-          </div>
-        )}
 
         {!filtered && !isSearchPage && innovations.length > 0 && <CardRail title="Explore Innovation" eyebrow="ORIGINAL IDEAS. BUILT BY MAKERS." href="/innovation">
           {innovations.map(project => <Link className="store-innovation-card" style={themeStyle(project.content.themeColor)} key={project.id} to={`/innovation/${project.slug}`}>
@@ -423,8 +415,8 @@ export default function ClientHomeView() {
                 type="button"
                 disabled={pageMeta.first}
                 onClick={() => {
+                  showProducts();
                   goToPage(filters.page - 1);
-                  scrollToProducts();
                 }}
               >
                 Previous
@@ -436,8 +428,8 @@ export default function ClientHomeView() {
                 type="button"
                 disabled={pageMeta.last}
                 onClick={() => {
+                  showProducts();
                   goToPage(filters.page + 1);
-                  scrollToProducts();
                 }}
               >
                 Next <StoreIcon name="arrow" />
@@ -473,8 +465,10 @@ export default function ClientHomeView() {
               type="button"
               className="store-button"
               onClick={() => {
-                clearFilters();
-                scrollToProducts();
+                if (filtered) {
+                  showProducts();
+                  clearFilters();
+                } else scrollToProducts();
               }}
             >
               Let’s build something <StoreIcon name="arrow" />
