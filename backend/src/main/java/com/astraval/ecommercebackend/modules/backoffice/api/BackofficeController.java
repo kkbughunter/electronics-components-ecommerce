@@ -54,6 +54,7 @@ public class BackofficeController {
     @PostMapping("/api/backoffice/customers") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')") public Object customer(@Valid @RequestBody CustomerInput input){return ok(customers.save(null,input));}
     @PutMapping("/api/backoffice/customers/{id}") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')") public Object customer(@PathVariable Long id,@Valid @RequestBody CustomerInput input){return ok(customers.save(id,input));}
     @GetMapping("/api/backoffice/products") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')") public Object products(@RequestParam(required=false) String q){return ok(sales.catalog(q));}
+    @GetMapping("/api/admin/products/{id}/billing") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object billing(@PathVariable Long id){return ok(sales.billing(id));}
     @PutMapping("/api/admin/products/{id}/billing") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object metadata(@PathVariable Long id,@Valid @RequestBody ProductMetadata input){return ok(sales.metadata(id,input));}
     @PostMapping("/api/backoffice/orders/preview") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')") public Object preview(@Valid @RequestBody SaleInput input){return ok(sales.preview(input));}
     @PostMapping("/api/backoffice/orders") @PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN')") public Object sale(@Valid @RequestBody SaleInput input){return ok(orders.getOrderDetails(sales.create(input).getOrderId()));}
@@ -64,7 +65,11 @@ public class BackofficeController {
     @GetMapping("/api/admin/products/{id}/profit-policy") @PreAuthorize("hasRole('SUPER_ADMIN')") public Object profitPolicy(@PathVariable Long id){return ok(sales.profitPolicy(id));}
     @GetMapping("/api/orders/{id}/invoice.pdf") public ResponseEntity<byte[]> bill(@PathVariable Long id) {
         var order=orders.getOrderDetails(id);var snapshot=invoices.printable(id);
-        var dispatch=new InvoicePdfRenderer.Dispatch(order.courierName(),order.awbNumber());
+        // A completed online payment is printed for reference; its gateway fees are the shop's cost and stay off the bill.
+        var payment=order.payment();
+        boolean paidOnline=payment!=null&&payment.gateway()!=null&&payment.gatewayPaymentId()!=null&&java.util.Set.of("SUCCESS","CAPTURED","PAID").contains(payment.status());
+        String gateway=!paidOnline?null:"RAZORPAY".equals(payment.gateway())?"Razorpay":"CASHFREE".equals(payment.gateway())?"Cashfree":payment.gateway();
+        var dispatch=new InvoicePdfRenderer.PrintDetails(order.courierName(),order.awbNumber(),gateway,paidOnline?payment.gatewayPaymentId():null);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).header(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=\"invoice-"+id+".pdf\"")
             .cacheControl(CacheControl.noStore()).body(pdf.render(snapshot,dispatch));
     }

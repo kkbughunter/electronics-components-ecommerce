@@ -67,12 +67,23 @@ public class CheckoutGatewayClient {
                     || !checkout.getCurrency().equals(payment.path(isCashfree ? "payment_currency" : "currency").asText())
                     || (!isCashfree && !id.equals(payment.path("order_id").asText())))
                 throw new BadRequestException("Payment amount, currency or reference does not match checkout");
-            return Optional.of(new PaidPayment(paymentId,
-                    isCashfree ? BigDecimal.ZERO : payment.path("fee").decimalValue().movePointLeft(2),
-                    isCashfree ? BigDecimal.ZERO : payment.path("tax").decimalValue().movePointLeft(2)));
+            return Optional.of(isCashfree ? new PaidPayment(paymentId, BigDecimal.ZERO, BigDecimal.ZERO)
+                    : new PaidPayment(paymentId, rupees(payment.path("fee")), rupees(payment.path("tax"))));
         }
         return Optional.empty();
     }
+
+    /**
+     * Razorpay's fee (including its GST) and that GST for one payment, in rupees. Razorpay often fills them in
+     * only after capture, so a payment confirmed at checkout can have none yet: those are null, not zero.
+     */
+    public PaidPayment razorpayFees(String paymentId) {
+        if (paymentId == null || !paymentId.matches("pay_[a-zA-Z0-9]+")) throw new BadRequestException("Invalid Razorpay payment ID");
+        var payment = razorpayRequest("/v1/payments/" + paymentId, null);
+        if (!paymentId.equals(payment.path("id").asText())) throw new BadRequestException("Invalid payment provider response");
+        return new PaidPayment(paymentId, rupees(payment.path("fee")), rupees(payment.path("tax")));
+    }
+    private static BigDecimal rupees(JsonNode paise) { return paise.isNumber() ? paise.decimalValue().movePointLeft(2) : null; }
 
     public String keyId() { return razorpay.getKeyId(); }
     public String cashfreeMode() { return cashfree.getMode(); }

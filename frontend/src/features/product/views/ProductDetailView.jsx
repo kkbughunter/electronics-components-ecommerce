@@ -72,7 +72,8 @@ const RatingStars = ({ rating, size = "text-base" }) => (
   </span>
 );
 
-const ProductDetailView = ({ initialEditMode = false }) => {
+// embedded: shown inside the admin product workspace, which has its own header; onSaved tells it about changes.
+const ProductDetailView = ({ initialEditMode = false, embedded = false, onSaved }) => {
   const navigate = useNavigate();
   const location = useLocation();
   // The URL is "/products/<name>-<id>" (older links are just "/products/<id>"); the id is what loads the product.
@@ -410,6 +411,7 @@ const ProductDetailView = ({ initialEditMode = false }) => {
       setSuccess("Product updated successfully.");
       setIsEditMode(false);
       await loadProduct();
+      onSaved?.();
     } catch (err) {
       setError(getApiErrorMessage(err, "Unable to update product."));
     } finally {
@@ -424,6 +426,7 @@ const ProductDetailView = ({ initialEditMode = false }) => {
     try {
       await productApi.activateProduct(productId);
       await loadProduct();
+      onSaved?.();
       setSuccess("Product activated successfully.");
     } catch (err) {
       setError(getApiErrorMessage(err, "Unable to activate product. Complete the product details and save its main image first."));
@@ -440,6 +443,7 @@ const ProductDetailView = ({ initialEditMode = false }) => {
     try {
       await productApi.deactivateProduct(productId);
       await loadProduct();
+      onSaved?.();
       setSuccess("Product deactivated. It is hidden from the store.");
     } catch (err) {
       setError(getApiErrorMessage(err, "Unable to deactivate product."));
@@ -993,10 +997,11 @@ const ProductDetailView = ({ initialEditMode = false }) => {
                 </div>
   );
 
+  const Main = embedded ? "div" : "main";
   return (
-    <div className={isAdmin ? "min-h-screen bg-slate-50" : "storefront"}>
+    <div className={embedded ? "" : isAdmin ? "min-h-screen bg-slate-50" : "storefront"}>
       {/* ── TOP NAV ── */}
-      {isAdmin ? (
+      {embedded ? null : isAdmin ? (
         <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur-md">
           <div className="flex h-14 items-center justify-between px-4 md:px-6">
             <div className="flex items-center gap-2">
@@ -1035,11 +1040,13 @@ const ProductDetailView = ({ initialEditMode = false }) => {
         <ClientTopNav cartCount={isCustomer ? cartCount : null} />
       )}
 
-      <main
-        id="main-content"
-        tabIndex="-1"
+      <Main
+        id={embedded ? undefined : "main-content"}
+        tabIndex={embedded ? undefined : "-1"}
         className={
-          isAdmin
+          embedded
+            ? ""
+            : isAdmin
             ? "mx-auto max-w-6xl px-4 py-6 md:px-6"
             : "store-container store-detail-content store-page-content lg:max-w-[1280px]! lg:px-10! lg:pt-7! xl:px-12!"
         }
@@ -1493,7 +1500,7 @@ const ProductDetailView = ({ initialEditMode = false }) => {
             </button>
           </div>
         )}
-      </main>
+      </Main>
 
       {!isAdmin && <StoreFooter />}
     </div>

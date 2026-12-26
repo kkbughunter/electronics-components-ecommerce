@@ -12,6 +12,7 @@ import BillDownloadButton from "../../backoffice/billing/BillDownloadButton";
 import TaxBreakdown from "../../backoffice/billing/TaxBreakdown";
 import AdminConsoleLayout from "../components/AdminConsoleLayout";
 import OrderItemImage from "../components/OrderItemImage";
+import PaymentGatewaySummary from "../components/PaymentGatewaySummary";
 import OrderSourceBadge from "../../../core/components/OrderSourceBadge";
 import ShipmentTracking from "../../../core/components/ShipmentTracking";
 import { courierFor, couriersForShippingMethod, isValidAwbNumber, normalizeAwbNumber, requestedCouriers } from "../../../core/utils/couriers";
@@ -161,14 +162,8 @@ const AdminOrderDetailView = () => {
               <SummaryRow label="Tax (GST)" value={money(order.taxAmount, order.currency)} />
               <SummaryRow label="Total" value={money(order.totalAmount, order.currency)} strong />
             </div>
-            <div className="mt-4 space-y-2 border-t border-slate-100 pt-4 text-sm text-slate-600">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Payment gateway</p>
-              <SummaryRow label="Gateway" value={GATEWAY_LABELS[order.payment?.gateway] || order.payment?.gateway || "No payment started"} />
-              <SummaryRow label="Payment status" value={order.paymentStatus || "-"} />
-              <SummaryRow label="Gateway payment ID" value={order.payment?.gatewayPaymentId || "-"} />
-              <SummaryRow label={`${GATEWAY_LABELS[order.payment?.gateway] || "Gateway"} fee`} value={order.payment?.gatewayFee == null ? "Not reported yet" : money(order.payment.gatewayFee, order.currency)} muted={order.payment?.gatewayFee == null} />
-              <SummaryRow label="Fee GST" value={order.payment?.gatewayFeeGst == null ? "-" : money(order.payment.gatewayFeeGst, order.currency)} />
-              {order.payment?.gatewayFee != null && <SummaryRow label="Net after gateway fees" value={money(Number(order.totalAmount || 0) - Number(order.payment.gatewayFee || 0) - Number(order.payment.gatewayFeeGst || 0), order.currency)} strong />}
+            <div className="mt-4 border-t border-slate-100 pt-4 text-sm text-slate-600">
+              <PaymentGatewaySummary orderId={order.orderId} payment={order.payment} orderTotal={order.totalAmount} paymentStatus={order.paymentStatus} money={value => money(value, order.currency)} canRefresh={isSuperAdmin} />
             </div>
             <div className="mt-4"><TaxBreakdown quote={order.taxBreakdown} /></div>
           </section>

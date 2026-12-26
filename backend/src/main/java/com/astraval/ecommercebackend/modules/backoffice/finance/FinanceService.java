@@ -134,7 +134,7 @@ public class FinanceService {
     }
     // Razorpay's provider fee already includes its tax; Cashfree uses separate fields.
     // https://github.com/razorpay/markdown-docs/blob/master/api/payments/fetch-all-payments.md
-    static BigDecimal gatewayCharge(PaymentTransaction p) {return p.getGateway()==PaymentGateway.RAZORPAY?nz(p.getGatewayFee()).max(nz(p.getGatewayFeeGst())):nz(p.getGatewayFee()).add(nz(p.getGatewayFeeGst()));}
+    public static BigDecimal gatewayCharge(PaymentTransaction p) {return p.getGateway()==PaymentGateway.RAZORPAY?nz(p.getGatewayFee()).max(nz(p.getGatewayFeeGst())):nz(p.getGatewayFee()).add(nz(p.getGatewayFeeGst()));}
     private static BigDecimal nz(BigDecimal n){return n==null?BigDecimal.ZERO:n;}
     private static BigDecimal money(BigDecimal n){return n.setScale(2,RoundingMode.HALF_UP);}
     private static LocalDate today(){return LocalDate.now(ZoneId.of("Asia/Kolkata"));}

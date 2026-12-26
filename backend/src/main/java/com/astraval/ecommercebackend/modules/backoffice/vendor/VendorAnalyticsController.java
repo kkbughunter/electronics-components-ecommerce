@@ -30,7 +30,7 @@ public class VendorAnalyticsController {
     }
     public record Item(Long id, Long vendorId, String vendorName, Long productId, String productName,
             String unit, int piecesPerUnit, BigDecimal unitPrice, BigDecimal vendorPrice,
-            BigDecimal sellingPrice, BigDecimal difference, boolean active, long unitsSold) {}
+            BigDecimal sellingPrice, BigDecimal difference, boolean active, long unitsSold, String vendorProductName) {}
     public record Month(String month, long unitsSold, BigDecimal sellingPrice, BigDecimal vendorPrice) {}
     public record Detail(String productName, List<Item> items, List<Month> months) {}
     public record VendorDetail(Vendor vendor, List<Item> items, List<PurchaseOrder> purchaseOrders) {}
@@ -53,7 +53,7 @@ public class VendorAnalyticsController {
             var price=p==null?null:p.getPrice();
             return new Item(m.getId(),m.getVendorId(),v==null?"Unavailable vendor":v.getName(),m.getProductId(),
                 p==null?m.getVendorProductName():p.getName(),m.getUnit(),m.getPiecesPerUnit(),m.getUnitPrice(),cost,
-                price,price==null?null:price.subtract(cost),m.isActive(),quantities.getOrDefault(m.getProductId(),0L));
+                price,price==null?null:price.subtract(cost),m.isActive(),quantities.getOrDefault(m.getProductId(),0L),m.getVendorProductName());
         }).sorted(Comparator.comparing(Item::vendorName).thenComparing(Item::productId)).toList();
     }
     @GetMapping("/vendor-items") public Object list() {

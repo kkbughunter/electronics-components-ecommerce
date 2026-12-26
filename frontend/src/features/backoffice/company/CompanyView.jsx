@@ -83,7 +83,14 @@ function Settings({ initial, refresh }) {
     <Check label="GST registered business" checked={form.gstRegistered} onChange={v => change("gstRegistered", v)} />
     <Check label="Enable live bills using these business details" checked={form.billingEnabled} onChange={v => change("billingEnabled", v)} />
     {!form.billingEnabled && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Bills are marked DEVELOPMENT until live billing is enabled. Enter your real business details and product HSN codes before enabling.</p>}
-    <Field label="Bill declaration" multiline maxLength={1000} value={form.declaration} onChange={v => change("declaration", v)} />
+    <div>
+      <Field label="Bill declaration" multiline rows={6} maxLength={1000} value={form.declaration} onChange={v => change("declaration", v)} aria-describedby="declaration-help" />
+      <p id="declaration-help" className="mt-1 flex justify-between gap-3 text-xs text-slate-500"><span>Printed in the Declaration box of every new bill, line by line as typed (blank lines add space). Bills already issued keep the text they were issued with.</span><span className="shrink-0">{(form.declaration || "").length}/1000</span></p>
+      <div className="mt-3 rounded-lg border border-slate-300 bg-white p-3" aria-label="Bill declaration preview">
+        <p className="text-[11px] text-slate-400">Declaration (preview)</p>
+        <p className="mt-1 whitespace-pre-line text-xs leading-5 text-slate-800">{(form.declaration || "").trim() || "—"}</p>
+      </div>
+    </div>
     <Button primary type="submit">Save company details</Button>
   </fieldset></form></AdminRightPanel></>;
 }

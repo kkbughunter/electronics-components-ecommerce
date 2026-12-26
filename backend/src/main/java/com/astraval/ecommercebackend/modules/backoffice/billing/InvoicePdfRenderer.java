@@ -18,8 +18,14 @@ import org.apache.pdfbox.pdmodel.graphics.state.RenderingMode;
  */
 @Service
 public class InvoicePdfRenderer {
-    /** Shipment details, read from the order when the bill is printed: the courier is assigned after the bill is issued. */
-    public record Dispatch(String courier,String awbNumber) {}
+    /**
+     * Details read from the order when the bill is printed rather than stored with it: the courier is assigned after
+     * the bill is issued. paidVia / paymentId describe a completed online payment (e.g. "Razorpay", "pay_..."),
+     * printed for reference only; gateway fees are the shop's own cost and never appear on the bill.
+     */
+    public record PrintDetails(String courier,String awbNumber,String paidVia,String paymentId) {
+        public static PrintDetails none(){return new PrintDetails(null,null,null,null);}
+    }
 
     public void validateLiveText(InvoiceService.Snapshot bill) {
         // Reject unsupported identity text before committing a live invoice rather than
@@ -44,9 +50,9 @@ public class InvoicePdfRenderer {
 
     public byte[] render(InvoiceService.Snapshot bill){return render(bill,null);}
 
-    public byte[] render(InvoiceService.Snapshot bill,Dispatch dispatch) {
+    public byte[] render(InvoiceService.Snapshot bill,PrintDetails details) {
         try(var document=new PDDocument();var fontStream=getClass().getResourceAsStream("/fonts/NotoSans-Regular.ttf");var bytes=new ByteArrayOutputStream()) {
-            var writer=new Writer(document,PDType0Font.load(document,fontStream),bill,dispatch==null?new Dispatch(null,null):dispatch);
+            var writer=new Writer(document,PDType0Font.load(document,fontStream),bill,details==null?PrintDetails.none():details);
             writer.start();writer.header();writer.parties();writer.items();writer.amountWords();writer.taxSummary();writer.footer();
             writer.close();writer.pageNumbers();
             document.save(bytes);return bytes.toByteArray();
@@ -88,11 +94,11 @@ public class InvoicePdfRenderer {
         private static final int[] ITEM_ALIGN={C,L,C,C,R,R,C,R};
         private static final int[] TOTAL_ALIGN={C,R,C,C,R,R,C,R};
 
-        private final PDDocument document;private final PDFont font;private final InvoiceService.Snapshot bill;private final Dispatch dispatch;
+        private final PDDocument document;private final PDFont font;private final InvoiceService.Snapshot bill;private final PrintDetails dispatch;
         private final String currency;
         private PDPageContentStream out;private float y;private int page;
 
-        Writer(PDDocument document,PDFont font,InvoiceService.Snapshot bill,Dispatch dispatch) {
+        Writer(PDDocument document,PDFont font,InvoiceService.Snapshot bill,PrintDetails dispatch) {
             this.document=document;this.font=font;this.bill=bill;this.dispatch=dispatch;
             currency=encodable("\u20B9")?"\u20B9 ":"INR ";
         }
@@ -118,19 +124,23 @@ public class InvoicePdfRenderer {
             contact(shop,seller.phone(),seller.email(),leftWidth);
             if(!blank(seller.gstin()))add(shop,"GSTIN/UIN: "+seller.gstin().trim(),8,false,false,leftWidth);
             if(!blank(seller.state()))add(shop,"State Name: "+state(seller.state()),8,false,false,leftWidth);
-            String[][] cells={{"Invoice No.",bill.number()},{"Dated",date(bill.date())},
-                {"Buyer's Order No.",value(bill.orderNumber())},{"Mode/Terms of Payment",status(bill.paymentStatus())},
-                {"Dispatched through",value(dispatch.courier())},{"AWB / Tracking No.",value(dispatch.awbNumber())}};
-            float height=Math.max(height(shop),72),cellHeight=height/3,cellWidth=(RIGHT-split)/2;
+            boolean online=!blank(dispatch.paidVia());
+            List<String[]> cells=new ArrayList<>(List.of(new String[]{"Invoice No.",bill.number()},new String[]{"Dated",date(bill.date())},
+                new String[]{"Buyer's Order No.",value(bill.orderNumber())},
+                new String[]{"Mode/Terms of Payment",online?"Online · "+dispatch.paidVia().trim():status(bill.paymentStatus())}));
+            if(online){cells.add(new String[]{"Payment status",status(bill.paymentStatus())});cells.add(new String[]{"Payment ID",value(dispatch.paymentId())});}
+            cells.add(new String[]{"Dispatched through",value(dispatch.courier())});cells.add(new String[]{"AWB / Tracking No.",value(dispatch.awbNumber())});
+            int rows=cells.size()/2;
+            float height=Math.max(height(shop),24*rows),cellHeight=height/rows,cellWidth=(RIGHT-split)/2;
             ensure(height);
             out.addRect(LEFT,y-height,WIDTH,height);
             vertical(split,y,y-height);vertical(split+cellWidth,y,y-height);
-            horizontal(split,RIGHT,y-cellHeight);horizontal(split,RIGHT,y-2*cellHeight);out.stroke();
+            for(int row=1;row<rows;row++)horizontal(split,RIGHT,y-row*cellHeight);out.stroke();
             draw(shop,LEFT+PAD,y);
-            for(int i=0;i<cells.length;i++) {
+            for(int i=0;i<cells.size();i++) {
                 float x=split+(i%2)*cellWidth+4,top=y-(i/2)*cellHeight;
-                text(x,top-9,cells[i][0],6.5f,false,true);
-                text(x,top-20,fit(cells[i][1],cellWidth-8,8.5f),8.5f,true,false);
+                text(x,top-9,cells.get(i)[0],6.5f,false,true);
+                text(x,top-20,fit(cells.get(i)[1],cellWidth-8,8.5f),8.5f,true,false);
             }
             y-=height;
         }
@@ -314,7 +324,12 @@ public class InvoicePdfRenderer {
             float split=LEFT+300;
             List<Ln> declaration=new ArrayList<>();
             add(declaration,"Declaration",6.5f,false,true,300-2*PAD);
-            add(declaration,bill.seller().declaration(),7,false,false,300-2*PAD);
+            // Printed as typed in the billing settings: each line break starts a new line, blank lines add space.
+            String text=bill.seller().declaration()==null?"":bill.seller().declaration().strip();
+            for(String paragraph:text.split("\\R",-1)) {
+                if(paragraph.isBlank())declaration.add(new Ln("",7,false,false));
+                else add(declaration,paragraph,7,false,false,300-2*PAD);
+            }
             float height=Math.max(52,height(declaration));
             ensure(height+14);
             out.addRect(LEFT,y-height,WIDTH,height);vertical(split,y,y-height);out.stroke();

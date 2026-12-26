@@ -62,7 +62,7 @@ Console structure:
 - `tests/admin-mobile.browser.mjs` fails if any console page overflows sideways at phone width.
 
 Storefront:
-- Product pages are `features/product/views/ProductDetailView.jsx` (also used, with `initialEditMode`, as the super-admin product editor).
+- Product pages are `features/product/views/ProductDetailView.jsx`. The super-admin editor `/superadmin/products/:id/edit` is `features/admin/product-workspace/`: summary cards, quick price / stock / status actions and tabs (`?tab=`) for details (the product page with `initialEditMode embedded`), tax & billing (`/admin/products/{id}/billing`), vendor mapping and stock / price history. Quick actions resend the whole product via `updatePayload` because `PUT /api/products/{id}` replaces every field.
 - That page redirects to `/innovation/:slug` or `/our-products/:productId` when the product has a published showcase.
 - Login can return customers to a page via `?returnTo=`, but only paths allowed by `safeReturnPath` in `features/innovation/model.js`.
 

@@ -116,8 +116,11 @@ public class AdminDashboardService {
         }
         for (PaymentTransaction payment : payments) {
             if (payment.getStatus() == PaymentTransactionStatus.SUCCESS) {
-                gatewayFee = gatewayFee.add(payment.getGatewayFee() != null ? payment.getGatewayFee() : BigDecimal.ZERO);
-                gatewayFeeGst = gatewayFeeGst.add(payment.getGatewayFeeGst() != null ? payment.getGatewayFeeGst() : BigDecimal.ZERO);
+                // Razorpay's fee already includes its GST: split it so fee + GST is the real deduction.
+                BigDecimal charge = com.astraval.ecommercebackend.modules.backoffice.finance.FinanceService.gatewayCharge(payment);
+                BigDecimal gst = payment.getGatewayFeeGst() != null ? payment.getGatewayFeeGst().min(charge) : BigDecimal.ZERO;
+                gatewayFee = gatewayFee.add(charge.subtract(gst));
+                gatewayFeeGst = gatewayFeeGst.add(gst);
             }
         }
 

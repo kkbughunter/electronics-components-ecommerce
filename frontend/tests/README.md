@@ -28,6 +28,10 @@ Run `node tests/admin.browser.mjs` with the same setup to check nine console pag
 
 `node tests/admin-mobile.browser.mjs` opens 27 admin and super-admin console pages at 390px and fails if any page or content area overflows sideways or throws. It also checks the phone menu drawer (opens on the current page's group, takes focus, closes on Escape and after navigating), the bottom tab bar, tablet width, and that desktop keeps the sidebar without phone chrome. Requests are mocked. Screenshots go to `villpo-admin-mobile` in the OS temporary directory.
 
+## Product workspace
+
+`node tests/product-workspace.browser.mjs` opens `/superadmin/products/113/edit` at desktop and phone widths and checks the summary cards, the "Needs attention" list, every tab (Details & photos, Tax & billing, Vendors, Stock & history, kept in `?tab=`) and that nothing overflows sideways. On desktop it adds 5 to stock (the request resends every product field with `expectedStockQuantity`), saves an HSN code and a 12% GST rate, switches a vendor off and adds a new vendor, asserting each request body. Requests are mocked. Screenshots go to `villpo-product-workspace` in the OS temporary directory.
+
 ## SEO and link previews
 
 `node tests/seo.browser.mjs` checks readable product URLs and what Google and link previews read: old `/products/<id>` and `/our-products/<variant id>` links move to `/products/<name>-<id>` (keeping the chosen colour), each product page sets one canonical URL, title, description, Open Graph price and photo, and schema.org `Product` / `ProductGroup` JSON-LD with every colour's price; switching colour updates the price tags, leaving a page restores the site defaults, search results are `noindex`, and category pages share one canonical URL. Requests are mocked.

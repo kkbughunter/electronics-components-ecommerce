@@ -41,6 +41,11 @@ public class BackofficeSalesService {
         return products.findByIsActiveTrue().stream().filter(p->p.getName().toLowerCase(Locale.ROOT).contains(q)).map(p->new CatalogItem(p.getProductId(),p.getName(),p.getPrice(),p.getGstPercentage(),
             p.getStockQuantity(),company.cost(p),p.getHsnCode(),p.getBaseUnit(),p.getVersion())).toList();
     }
+    /** One product's billing details (GST, HSN, unit) and policy cost, for the admin product workspace. */
+    public CatalogItem billing(Long id) {
+        var p=products.findById(id).orElseThrow(()->new ResourceNotFoundException("Product not found"));
+        return new CatalogItem(p.getProductId(),p.getName(),p.getPrice(),p.getGstPercentage(),p.getStockQuantity(),company.cost(p),p.getHsnCode(),p.getBaseUnit(),p.getVersion());
+    }
     public CatalogItem metadata(Long id,ProductMetadata input) {
         if(input.hsnCode()!=null&&!input.hsnCode().isBlank()&&!input.hsnCode().matches("[0-9]{4,8}"))throw new BadRequestException("HSN must contain 4 to 8 digits");
         var product=stock.lock(List.of(id)).get(id);product.setHsnCode(input.hsnCode());product.setBaseUnit(input.baseUnit());
